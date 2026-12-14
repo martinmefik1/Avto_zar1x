@@ -1,3 +1,4 @@
+import { localOnly } from './runtime.ts'
 import { useEffect, useState, type FormEvent } from 'react'
 import {
   ArrowRight,
@@ -89,10 +90,12 @@ export function Profile() {
     <>
       <h3>{user?.name ?? 'Гостевой режим'}</h3>
       <p>
-        {user?.email ??
-          'Записи есть только в этом браузере. Создайте аккаунт, чтобы пользоваться гаражом на других устройствах.'}
+        {localOnly
+          ? 'Автомобиль и записи сохранены в этом браузере. Скачайте резервную копию для переноса на другое устройство или перед очисткой данных браузера.'
+          : (user?.email ??
+            'Записи есть только в этом браузере. Создайте аккаунт, чтобы пользоваться гаражом на других устройствах.')}
       </p>
-      {!user && (
+      {!localOnly && !user && (
         <div className="actions">
           <button className="btn primary" onClick={() => open({ type: 'auth', register: true })}>
             Создать аккаунт
@@ -105,7 +108,9 @@ export function Profile() {
       <div className="section-list">
         <button className="row" onClick={() => open({ type: 'pro' })}>
           <Crown className="lime" size={20} />
-          <b className="row-main">{pro ? 'Моя подписка PRO' : 'Перейти на PRO'}</b>
+          <b className="row-main">
+            {localOnly ? 'О подписке PRO' : pro ? 'Моя подписка PRO' : 'Перейти на PRO'}
+          </b>
           <ChevronRight size={17} />
         </button>
         <button
@@ -202,18 +207,22 @@ export function Pro() {
       <div className="offer">
         <Crown size={28} />
         <h3>
-          {pro
-            ? 'Подписка действует до ' + new Date(user!.proUntil).toLocaleDateString('ru-RU')
-            : !user?.trialUsed
-              ? '14 дней бесплатно'
-              : 'Пробный период завершён'}
+          {localOnly
+            ? 'Возможности полной версии'
+            : pro
+              ? 'Подписка действует до ' + new Date(user!.proUntil).toLocaleDateString('ru-RU')
+              : !user?.trialUsed
+                ? '14 дней бесплатно'
+                : 'Пробный период завершён'}
         </h3>
         <p>
-          {pro
-            ? 'Доступны все возможности AutoZar1x.'
-            : !user?.trialUsed
-              ? 'Без карты и автоматических списаний.'
-              : 'Продлите доступ к дополнительным возможностям.'}
+          {localOnly
+            ? 'На GitHub Pages гараж хранится в браузере. Для аккаунтов, синхронизации и подписки нужен сервер AutoZar1x.'
+            : pro
+              ? 'Доступны все возможности AutoZar1x.'
+              : !user?.trialUsed
+                ? 'Без карты и автоматических списаний.'
+                : 'Продлите доступ к дополнительным возможностям.'}
         </p>
       </div>
       <div className="perks">
@@ -240,7 +249,11 @@ export function Pro() {
         </div>
       </div>
       <div className="stack">
-        {!user ? (
+        {localOnly ? (
+          <button className="btn secondary" onClick={() => open(null)}>
+            Вернуться
+          </button>
+        ) : !user ? (
           <button
             className="btn primary"
             onClick={() => open({ type: 'auth', register: true, thenPro: true })}
@@ -275,7 +288,7 @@ export function Pro() {
             )}
           </>
         )}
-        {!user && (
+        {!localOnly && !user && (
           <button className="text-button center" onClick={() => open({ type: 'auth', thenPro: true })}>
             Уже есть аккаунт? Войти
           </button>

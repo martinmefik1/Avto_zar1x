@@ -1,3 +1,4 @@
+import { mediaRoot } from './runtime.ts'
 import { type ReactNode, useId } from 'react'
 import {
   ArrowRight,
@@ -92,7 +93,7 @@ export function Plate({ text }: { text: string }) {
   )
 }
 export function CarImage({ car }: { car: Car }) {
-  const src = car.photo || (car.id === demoId ? './bmw.webp' : './cover.webp')
+  const src = car.photo || mediaRoot + (car.id === demoId ? 'bmw.webp' : 'cover.webp')
   return <img src={src} alt={car.name} className={'car-image ' + (car.photo ? 'personal' : '')} />
 }
 export function Health({ car }: { car: Car }) {

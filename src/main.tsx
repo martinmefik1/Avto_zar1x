@@ -21,6 +21,7 @@ import {
   schedule,
 } from '../shared/model.ts'
 import { api, Store, pages, type Page, type Popup, useApp } from './context.ts'
+import { localOnly, mediaRoot } from './runtime.ts'
 import { example } from './demo.ts'
 import { Overview } from './Overview.tsx'
 import { Costs, GaragePage, Journal, Service } from './Pages.tsx'
@@ -135,7 +136,7 @@ function App() {
     async function load() {
       try {
         const paying = new URLSearchParams(location.search).has('payment')
-        const data = await api<Snapshot | null>('session')
+        const data = localOnly ? null : await api<Snapshot | null>('session')
         account(data)
         if (data && paying) {
           history.replaceState(null, '', location.pathname + location.hash)
@@ -149,7 +150,9 @@ function App() {
         }
       } catch {
         setFailure(
-          'Не удалось загрузить гараж. Проверьте подключение к серверу и доступ к хранилищу браузера.',
+          localOnly
+            ? 'Не удалось открыть гараж. Проверьте, разрешено ли сохранение данных в браузере.'
+            : 'Не удалось загрузить гараж. Проверьте подключение к серверу и доступ к хранилищу браузера.',
         )
       } finally {
         setLoading(false)
@@ -229,7 +232,7 @@ function App() {
   if (loading || failure)
     return (
       <div className="splash">
-        <img alt="" src="./icon.svg" width="56" />
+        <img alt="" src={mediaRoot + 'icon.svg'} width="56" />
         {failure || 'Загрузка гаража…'}
         {failure && (
           <button className="btn primary" onClick={() => location.reload()}>
@@ -279,6 +282,8 @@ function App() {
             </span>
             {car?.id === demoId ? (
               <button onClick={newCar}>Добавить свой автомобиль</button>
+            ) : localOnly ? (
+              <button onClick={() => open({ type: 'profile' })}>Резервные копии</button>
             ) : (
               <button onClick={() => open({ type: 'auth', register: true })}>Создать аккаунт</button>
             )}
