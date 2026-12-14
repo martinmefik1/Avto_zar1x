@@ -1,0 +1,301 @@
+import { createRoot } from 'react-dom/client'
+import { useEffect, useRef, useState } from 'react'
+import {
+  Bell,
+  BookOpen,
+  CarFront,
+  ChevronDown,
+  Crown,
+  LayoutGrid,
+  UserRound,
+  Wallet,
+  Wrench,
+} from 'lucide-react'
+import {
+  type Garage,
+  type Kind,
+  type Snapshot,
+  demoId,
+  garageSchema,
+  localDate,
+  schedule,
+} from '../shared/model.ts'
+import { api, Store, pages, type Page, type Popup, useApp } from './context.ts'
+import { example } from './demo.ts'
+import { Overview } from './Overview.tsx'
+import { Costs, GaragePage, Journal, Service } from './Pages.tsx'
+import { Modal } from './Modal.tsx'
+import '@fontsource-variable/onest'
+import './style.css'
+
+const key = 'autozar1x-guest-v1'
+const routes = Object.keys(pages) as Page[]
+const icons = {
+  overview: LayoutGrid,
+  journal: BookOpen,
+  costs: Wallet,
+  service: Wrench,
+  garage: CarFront,
+}
+function route() {
+  const hash = location.hash.slice(1) as Page
+  return routes.includes(hash) ? hash : 'overview'
+}
+function guest() {
+  const raw = localStorage.getItem(key)
+  if (raw) return garageSchema.parse(JSON.parse(raw))
+  const demo = example(localDate())
+  localStorage.setItem(key, JSON.stringify(demo))
+  return demo
+}
+
+function Header({ page }: { page: Page }) {
+  const { open, go, car, user, pro, day } = useApp()
+  const alert = car && (schedule(car, day).some((s) => s.soon) || car.condition !== 'ok')
+  return (
+    <header>
+      <div className="frame top">
+        <button className="wordmark" aria-label="AutoZar1x" onClick={() => go('overview')}>
+          <svg viewBox="0 0 47 34" aria-hidden="true">
+            <path fill="currentColor" d="M10 1h37l-4 8-24 16h20l-4 8H1l4-8L29 9H6zM6 13h13l-9 6H3z" />
+          </svg>
+          <span>AutoZar1x</span>
+        </button>
+        <nav aria-label="Основная навигация">
+          {routes.map((id) => {
+            const Icon = icons[id]
+            return (
+              <a
+                href={'#' + id}
+                key={id}
+                aria-current={page === id ? 'page' : undefined}
+                onClick={(e) => {
+                  e.preventDefault()
+                  go(id)
+                }}
+              >
+                <Icon size={21} />
+                {pages[id]}
+              </a>
+            )
+          })}
+        </nav>
+        <div className="utilities">
+          <button className={'pro ' + (pro ? 'paid' : '')} onClick={() => open({ type: 'pro' })}>
+            <Crown size={16} />
+            PRO
+          </button>
+          <span className="separator" />
+          <button className="bell" aria-label="Уведомления" onClick={() => open({ type: 'bell' })}>
+            <Bell size={22} />
+            {alert && <i />}
+          </button>
+          <button className="account" aria-label="Профиль" onClick={() => open({ type: 'profile' })}>
+            <span>{user ? user.name[0].toUpperCase() : <UserRound size={20} />}</span>
+            <ChevronDown size={16} />
+          </button>
+        </div>
+      </div>
+    </header>
+  )
+}
+
+function App() {
+  const [day, setDay] = useState(localDate)
+  const [session, setSession] = useState<Snapshot | null>(null)
+  const [garage, setGarage] = useState<Garage>({ selected: '', cars: [] })
+  const [loading, setLoading] = useState(true)
+  const [failure, setFailure] = useState('')
+  const [page, setPage] = useState<Page>(route)
+  const [filter, setFilter] = useState<Kind | 'important'>()
+  const [popup, setPopup] = useState<Popup | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [msg, setMessage] = useState('')
+  const timeout = useRef<number>(0)
+  const lock = useRef(false)
+  const user = session?.user ?? null
+  const pro = !!user && user.proUntil > Date.now()
+  const car = garage.cars.find((c) => c.id === garage.selected) ?? garage.cars[0]
+  function toast(s: string) {
+    clearTimeout(timeout.current)
+    setMessage(s)
+    timeout.current = window.setTimeout(() => setMessage(''), 4600)
+  }
+  function open(m: Popup | null) {
+    if (lock.current && m == null) return
+    setMessage('')
+    setPopup(m)
+  }
+  function account(data: Snapshot | null) {
+    setSession(data)
+    setGarage(data ? data.garage : guest())
+    setPopup(null)
+  }
+  useEffect(() => {
+    async function load() {
+      try {
+        const paying = new URLSearchParams(location.search).has('payment')
+        const data = await api<Snapshot | null>('session')
+        account(data)
+        if (data && paying) {
+          history.replaceState(null, '', location.pathname + location.hash)
+          setPopup({ type: 'pro' })
+          try {
+            account(await api<Snapshot>('billing/check', {}))
+            setPopup({ type: 'pro' })
+          } catch {
+            toast('Проверьте статус платежа в разделе PRO.')
+          }
+        }
+      } catch {
+        setFailure(
+          'Не удалось загрузить гараж. Проверьте подключение к серверу и доступ к хранилищу браузера.',
+        )
+      } finally {
+        setLoading(false)
+      }
+    }
+    void load()
+    const refresh = () => {
+      setPage(route())
+      setFilter(undefined)
+      setPopup(null)
+      window.scrollTo(0, 0)
+    }
+    const storage = (event: StorageEvent) => {
+      if (event.key === key && !lock.current) window.location.reload()
+    }
+    const timer = setInterval(() => setDay(localDate()), 60000)
+    window.addEventListener('popstate', refresh)
+    window.addEventListener('storage', storage)
+    return () => {
+      window.removeEventListener('popstate', refresh)
+      window.removeEventListener('storage', storage)
+      clearInterval(timer)
+    }
+  }, [])
+  function go(p: Page, f?: Kind | 'important') {
+    if (lock.current) return
+    setFilter(f)
+    setPopup(null)
+    setPage(p)
+    if (route() !== p) history.pushState(null, '', '#' + p)
+    window.scrollTo(0, 0)
+  }
+  async function run(fn: () => Promise<void>) {
+    if (lock.current) return
+    lock.current = true
+    setBusy(true)
+    try {
+      await fn()
+    } catch (error) {
+      toast(
+        error instanceof Error && !(error instanceof TypeError || error instanceof DOMException)
+          ? error.message
+          : 'Не удалось сохранить. Проверьте сеть и свободное место.',
+      )
+    } finally {
+      lock.current = false
+      setBusy(false)
+    }
+  }
+  async function save(next: Garage, msg = 'Изменения сохранены') {
+    let success = false
+    await run(async () => {
+      const parsed = garageSchema.safeParse(next)
+      if (!parsed.success)
+        throw Error('Проверьте поля и допустимые значения. В гараже может быть до 15 автомобилей.')
+      if (session) {
+        account(await api<Snapshot>('garage', { garage: parsed.data, version: session.version }, 'PUT'))
+      } else {
+        localStorage.setItem(key, JSON.stringify(parsed.data))
+        setGarage(parsed.data)
+        setPopup(null)
+      }
+      toast(msg)
+      success = true
+    })
+    return success
+  }
+  function newCar() {
+    if (!pro && garage.cars.some((c) => c.id !== demoId)) return open({ type: 'pro' })
+    open({ type: 'car' })
+  }
+  async function select(id: string) {
+    if (id === garage.selected || (await save({ ...garage, selected: id }, 'Автомобиль выбран')))
+      go('overview')
+  }
+  const current = car ? page : 'garage'
+  if (loading || failure)
+    return (
+      <div className="splash">
+        <img alt="" src="./icon.svg" width="56" />
+        {failure || 'Загрузка гаража…'}
+        {failure && (
+          <button className="btn primary" onClick={() => location.reload()}>
+            Повторить
+          </button>
+        )}
+      </div>
+    )
+  return (
+    <Store.Provider
+      value={{
+        garage,
+        car,
+        user,
+        pro,
+        day,
+        go,
+        toast,
+        busy,
+        run,
+        account,
+        save,
+        select,
+        newCar,
+        open,
+        change: (c, m) => save({ ...garage, cars: garage.cars.map((i) => (i.id === c.id ? c : i)) }, m),
+      }}
+    >
+      <Header page={current} />
+      <main className="frame" key={current + car?.id + filter}>
+        {current === 'overview' ? (
+          <Overview />
+        ) : current === 'journal' ? (
+          <Journal filter={filter} />
+        ) : current === 'costs' ? (
+          <Costs />
+        ) : current === 'service' ? (
+          <Service />
+        ) : (
+          <GaragePage />
+        )}
+        {(!user || car?.id === demoId) && (
+          <footer>
+            <span>
+              {car?.id === demoId ? 'Демонстрационный автомобиль' : 'Гостевой режим'}
+              {!user && '  ·  Данные хранятся в этом браузере'}
+            </span>
+            {car?.id === demoId ? (
+              <button onClick={newCar}>Добавить свой автомобиль</button>
+            ) : (
+              <button onClick={() => open({ type: 'auth', register: true })}>Создать аккаунт</button>
+            )}
+          </footer>
+        )}
+      </main>
+      {popup ? (
+        <Modal key={popup.type} popup={popup} message={msg} />
+      ) : (
+        msg && (
+          <div role="status" className="toast">
+            {msg}
+          </div>
+        )
+      )}
+    </Store.Provider>
+  )
+}
+
+createRoot(document.getElementById('root')!).render(<App />)
