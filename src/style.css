@@ -2077,3 +2077,197 @@ input::-webkit-calendar-picker-indicator {
 .metric-value.long {
   font-size: clamp(19px, 2.1vw, 29px);
 }
+
+/* Driver profile and creator credit */
+.account b {
+  max-width: 88px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 510;
+  color: #e3e4e7;
+}
+.driver-avatar {
+  background: #282a30;
+  display: grid;
+  flex: none;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 50%;
+  font-weight: 650;
+  border: 1px solid #44464b;
+  color: #cccfd5;
+  line-height: 1;
+}
+.driver-avatar.personal {
+  color: var(--lime);
+  border-color: #bdff4c40;
+  background: linear-gradient(140deg, #343f26, #232923);
+}
+.driver-avatar img {
+  object-fit: cover;
+  border-radius: 50%;
+  width: 100%;
+  height: 100%;
+}
+.driver-summary {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  margin-block: 2px 18px;
+}
+.driver-summary > div {
+  min-width: 0;
+  display: grid;
+  gap: 5px;
+  overflow-wrap: anywhere;
+}
+.driver-summary .driver-avatar,
+.driver-form .driver-avatar {
+  width: 72px;
+  height: 72px;
+  font-size: 24px;
+  letter-spacing: -0.04em;
+}
+.driver-summary .driver-avatar svg,
+.driver-form .driver-avatar svg {
+  width: 32px;
+  height: 32px;
+}
+.driver-summary .text-button {
+  padding-block: 3px;
+  justify-self: start;
+}
+.driver-form .photo-input {
+  gap: 16px;
+}
+.driver-form .photo-input .text-button {
+  margin: 9px auto 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.driver-form input:not([type='file']) {
+  font-size: 16px;
+}
+.creator,
+.storage {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.creator {
+  color: #a4a7b1;
+  font-size: 13px;
+  padding-block: 7px;
+  min-height: 38px;
+}
+.creator b {
+  color: #e6e7eb;
+}
+.creator:hover b,
+.creator:hover {
+  color: var(--lime);
+}
+.creator svg:first-of-type {
+  margin-left: 4px;
+}
+.creator svg:last-child {
+  margin-left: -3px;
+}
+.dialog-inner > .creator {
+  border-top: 1px solid var(--line);
+  width: 100%;
+  justify-content: center;
+  padding: 20px 0 1px;
+}
+.storage {
+  justify-content: flex-end;
+  gap: 8px 18px;
+}
+.car-status,
+.demo-label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.demo-label {
+  gap: 6px;
+  border-radius: 100px;
+  color: #ffcc83;
+  background: #ffb25718;
+  font-size: 12px;
+  letter-spacing: 0.045em;
+  font-weight: 660;
+  line-height: 1;
+  text-transform: uppercase;
+  padding: 8px 12px;
+}
+.demo-label:hover {
+  background: #ffb25729;
+}
+.garage-photo .demo-label {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  background: #2b2217eb;
+}
+@media (min-width: 851px) and (max-width: 1150px) {
+  .account b {
+    display: none;
+  }
+}
+@media (max-width: 850px) {
+  footer {
+    flex-direction: column;
+    gap: 7px;
+  }
+  .storage {
+    justify-content: center;
+  }
+  .account b {
+    max-width: 76px;
+  }
+}
+@media (max-width: 680px) {
+  .storage {
+    flex-direction: column;
+  }
+  .account {
+    gap: 6px;
+  }
+  .account b {
+    font-size: 12px;
+    max-width: 60px;
+  }
+  .demo-label {
+    font-size: 10px;
+    gap: 4px;
+    padding: 6px 9px;
+  }
+  .demo-label svg {
+    height: 12px;
+    width: 12px;
+  }
+  .driver-summary .driver-avatar,
+  .driver-form .driver-avatar {
+    width: 64px;
+    height: 64px;
+    font-size: 22px;
+  }
+  .driver-summary {
+    gap: 12px;
+  }
+  .creator {
+    font-size: 12px;
+  }
+  .account .driver-avatar {
+    font-size: 13px;
+  }
+}
+@media (max-width: 379px) {
+  .account b {
+    display: none;
+  }
+}

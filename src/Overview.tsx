@@ -8,8 +8,19 @@ import {
   NotebookText,
   Wallet,
   Camera,
+  Info,
 } from 'lucide-react'
-import { average, distance, mileage, recent, schedule, shift, tanks, total } from '../shared/model.ts'
+import {
+  average,
+  demoId,
+  distance,
+  mileage,
+  recent,
+  schedule,
+  shift,
+  tanks,
+  total,
+} from '../shared/model.ts'
 import { fmt, useApp } from './context.ts'
 import {
   AddEntry,
@@ -135,7 +146,19 @@ export function Overview() {
       <section className="hero">
         <CarImage car={car} />
         <div className="hero-body">
-          <Health car={car} />
+          <div className="car-status">
+            {car.id === demoId && (
+              <button
+                className="demo-label"
+                title="О демо-автомобиле"
+                onClick={() => open({ type: 'demo' })}
+              >
+                <Info size={14} />
+                Демо
+              </button>
+            )}
+            <Health car={car} />
+          </div>
           <h1>
             <button onClick={() => open({ type: 'selector' })}>
               {car.name}

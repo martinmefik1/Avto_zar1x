@@ -3,25 +3,7 @@ import { Camera, X } from 'lucide-react'
 import { conditions, demoId, uid, type Car, type Entry } from '../shared/model.ts'
 import { useApp } from './context.ts'
 import { Field, Actions, Notes, number, read } from './EntryForm.tsx'
-
-async function resize(file: File) {
-  if (!/^image\/(jpeg|png|webp)$/.test(file.type) || file.size > 15_000_000) throw Error()
-  const bitmap = await createImageBitmap(file)
-  try {
-    const canvas = document.createElement('canvas')
-    const ratio = Math.min(1, 1600 / bitmap.width, 1000 / bitmap.height)
-    canvas.width = bitmap.width * ratio
-    canvas.height = bitmap.height * ratio
-    canvas.getContext('2d')!.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
-    for (const quality of [0.86, 0.7, 0.5, 0.3]) {
-      const url = canvas.toDataURL('image/webp', quality)
-      if (url.length < 380000) return url
-    }
-    throw Error()
-  } finally {
-    bitmap.close()
-  }
-}
+import { resizePhoto } from './photo.ts'
 
 export function CarForm({ vehicle: c }: { vehicle?: Car }) {
   const { garage, save, open, toast, day } = useApp()
@@ -62,7 +44,7 @@ export function CarForm({ vehicle: c }: { vehicle?: Car }) {
       ? garage.cars.map((v) => (v.id === c.id ? car : v))
       : [...garage.cars.filter((v) => v.id !== demoId), car]
     void save(
-      { selected: c ? garage.selected : car.id, cars },
+      { ...garage, selected: c ? garage.selected : car.id, cars },
       c ? 'Автомобиль обновлён' : 'Автомобиль добавлен',
     )
   }
@@ -77,7 +59,11 @@ export function CarForm({ vehicle: c }: { vehicle?: Car }) {
         ', все его записи и напоминания будут удалены без возможности восстановления.',
       action: () =>
         save(
-          { cars, selected: c!.id === garage.selected ? (cars[0]?.id ?? '') : garage.selected },
+          {
+            ...garage,
+            cars,
+            selected: c!.id === garage.selected ? (cars[0]?.id ?? '') : garage.selected,
+          },
           'Автомобиль удалён',
         ),
     })
@@ -86,13 +72,13 @@ export function CarForm({ vehicle: c }: { vehicle?: Car }) {
     <form onSubmit={submit}>
       {replaces && (
         <p className="hint">
-          Свой автомобиль заменит демонстрационный BMW вместе с его записями и напоминаниями. Ваш журнал
+          Ваш автомобиль заменит демо-автомобиль вместе с его записями и напоминаниями. Ваш журнал
           начнётся с нуля.
         </p>
       )}
       {c?.id === demoId && (
         <p className="hint">
-          Вы редактируете пример с историей BMW. Для чистого журнала добавьте свой автомобиль в гараже.
+          Вы редактируете демо-автомобиль. Для чистого журнала добавьте свой автомобиль в гараже.
         </p>
       )}
       <div className="form-grid">
@@ -111,7 +97,7 @@ export function CarForm({ vehicle: c }: { vehicle?: Car }) {
                 if (file) {
                   setBusy(true)
                   try {
-                    setPhoto(await resize(file))
+                    setPhoto(await resizePhoto(file, 'car'))
                   } catch {
                     toast('Выберите фото в JPG, WebP или PNG до 15 МБ.')
                   } finally {

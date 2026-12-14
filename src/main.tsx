@@ -1,16 +1,6 @@
 import { createRoot } from 'react-dom/client'
 import { useEffect, useRef, useState } from 'react'
-import {
-  Bell,
-  BookOpen,
-  CarFront,
-  ChevronDown,
-  Crown,
-  LayoutGrid,
-  UserRound,
-  Wallet,
-  Wrench,
-} from 'lucide-react'
+import { Bell, BookOpen, CarFront, ChevronDown, Crown, LayoutGrid, Wallet, Wrench } from 'lucide-react'
 import {
   type Garage,
   type Kind,
@@ -25,6 +15,7 @@ import { localOnly, mediaRoot } from './runtime.ts'
 import { example } from './demo.ts'
 import { Overview } from './Overview.tsx'
 import { Costs, GaragePage, Journal, Service } from './Pages.tsx'
+import { Avatar, Creator } from './Driver.tsx'
 import { Modal } from './Modal.tsx'
 import '@fontsource-variable/onest'
 import './style.css'
@@ -51,7 +42,16 @@ function guest() {
 }
 
 function Header({ page }: { page: Page }) {
-  const { open, go, car, user, pro, day } = useApp()
+  const {
+    open,
+    go,
+    car,
+    user,
+    pro,
+    day,
+    garage: { profile },
+  } = useApp()
+  const name = profile?.name ?? user?.name
   const alert = car && (schedule(car, day).some((s) => s.soon) || car.condition !== 'ok')
   return (
     <header>
@@ -92,7 +92,8 @@ function Header({ page }: { page: Page }) {
             {alert && <i />}
           </button>
           <button className="account" aria-label="Профиль" onClick={() => open({ type: 'profile' })}>
-            <span>{user ? user.name[0].toUpperCase() : <UserRound size={20} />}</span>
+            <Avatar name={name} photo={profile?.avatar} />
+            <b>{name?.split(' ')[0] || 'Профиль'}</b>
             <ChevronDown size={16} />
           </button>
         </div>
@@ -274,21 +275,19 @@ function App() {
         ) : (
           <GaragePage />
         )}
-        {(!user || car?.id === demoId) && (
-          <footer>
-            <span>
-              {car?.id === demoId ? 'Демонстрационный автомобиль' : 'Гостевой режим'}
-              {!user && '  ·  Данные хранятся в этом браузере'}
-            </span>
+        <footer>
+          <Creator />
+          <div className="storage">
+            {!user && <span>Данные хранятся в этом браузере</span>}
             {car?.id === demoId ? (
               <button onClick={newCar}>Добавить свой автомобиль</button>
-            ) : localOnly ? (
+            ) : localOnly || user ? (
               <button onClick={() => open({ type: 'profile' })}>Резервные копии</button>
             ) : (
               <button onClick={() => open({ type: 'auth', register: true })}>Создать аккаунт</button>
             )}
-          </footer>
-        )}
+          </div>
+        </footer>
       </main>
       {popup ? (
         <Modal key={popup.type} popup={popup} message={msg} />

@@ -133,6 +133,10 @@ test('Восстановление гостевого гаража из JSON', a
     page.waitForEvent('download'),
     dialog.getByText('Скачать резервную копию').click(),
   ])
+  await dialog.getByText('Создать профиль').click()
+  await dialog.locator('[name=name]').fill('Сергей')
+  await dialog.getByText('Сохранить профиль').click()
+  await expect(dialog).toContainText('Сергей')
   await dialog.getByLabel('Закрыть').click()
   await page.getByText('Добавить свой автомобиль').click()
   await addCar(page, 'Honda CR-V')
@@ -140,4 +144,5 @@ test('Восстановление гостевого гаража из JSON', a
   await dialog.locator('input[type=file]').setInputFiles(await backup.path())
   await dialog.getByRole('button', { name: 'Восстановить' }).click()
   await expect(page.locator('h1')).toHaveText('BMW 320i')
+  await expect(page.locator('header .account')).toContainText('Сергей')
 })

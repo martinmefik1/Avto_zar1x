@@ -16,6 +16,7 @@ import {
 import { garageSchema, type Snapshot } from '../shared/model.ts'
 import type { Forecast } from '../server/report.ts'
 import { api, useApp, fmt, showDate, money, download } from './context.ts'
+import { Creator, ProfileSummary } from './Driver.tsx'
 import { Field, Actions, read } from './EntryForm.tsx'
 
 export function Auth({ register, thenPro }: { register: boolean; thenPro?: boolean }) {
@@ -28,7 +29,11 @@ export function Auth({ register, thenPro }: { register: boolean; thenPro?: boole
         name: read(fd, 'name'),
         email: read(fd, 'email'),
         password: fd.get('password'),
-        garage: register ? garage : undefined,
+        garage: register
+          ? garage.profile
+            ? { ...garage, profile: { ...garage.profile, name: read(fd, 'name') } }
+            : garage
+          : undefined,
       })
       if (register) localStorage.removeItem('autozar1x-guest-v1')
       account(result)
@@ -42,7 +47,13 @@ export function Auth({ register, thenPro }: { register: boolean; thenPro?: boole
         <div className="stack">
           {register && (
             <Field title="Имя">
-              <input name="name" autoComplete="name" required maxLength={48} />
+              <input
+                name="name"
+                autoComplete="name"
+                defaultValue={garage.profile?.name}
+                required
+                maxLength={48}
+              />
             </Field>
           )}
           <Field title="Электронная почта">
@@ -88,13 +99,14 @@ export function Profile() {
   }
   return (
     <>
-      <h3>{user?.name ?? 'Гостевой режим'}</h3>
-      <p>
-        {localOnly
-          ? 'Автомобиль и записи сохранены в этом браузере. Скачайте резервную копию для переноса на другое устройство или перед очисткой данных браузера.'
-          : (user?.email ??
-            'Записи есть только в этом браузере. Создайте аккаунт, чтобы пользоваться гаражом на других устройствах.')}
-      </p>
+      <ProfileSummary />
+      {!user && (
+        <p className="hint">
+          {localOnly
+            ? 'Данные хранятся в этом браузере. Для переноса на другое устройство скачайте резервную копию.'
+            : 'Создайте аккаунт, чтобы пользоваться гаражом на других устройствах.'}
+        </p>
+      )}
       {!localOnly && !user && (
         <div className="actions">
           <button className="btn primary" onClick={() => open({ type: 'auth', register: true })}>
@@ -141,11 +153,14 @@ export function Profile() {
                   type: 'confirm',
                   title: 'Восстановить гараж?',
                   description:
-                    'Текущий гараж и его журнал будут заменены данными из файла. Автомобилей в копии — ' +
+                    'Гараж и журнал будут заменены данными из файла. ' +
+                    (data.profile ? 'Профиль также будет восстановлен. ' : '') +
+                    'Автомобилей в копии — ' +
                     data.cars.length +
                     '.',
                   positive: 'Восстановить',
-                  action: () => save(data, 'Гараж восстановлен'),
+                  action: () =>
+                    save({ ...data, profile: data.profile ?? garage.profile }, 'Гараж восстановлен'),
                 })
               } catch {
                 toast('Выберите корректную копию AutoZar1x в формате JSON до 8 МБ.')
@@ -177,6 +192,7 @@ export function Profile() {
           </>
         )}
       </div>
+      <Creator />
     </>
   )
 }

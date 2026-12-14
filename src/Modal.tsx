@@ -6,6 +6,7 @@ import { EntryForm } from './EntryForm.tsx'
 import { CarForm } from './CarForm.tsx'
 import { TaskDetails, TaskForm } from './Tasks.tsx'
 import { Empty, Row, TaskRow } from './components.tsx'
+import { DriverForm } from './Driver.tsx'
 import { Auth, Pro, Profile, Report } from './Account.tsx'
 
 function content(m: Popup): [string, ReactNode] {
@@ -34,6 +35,10 @@ function content(m: Popup): [string, ReactNode] {
         m.register ? 'Создать аккаунт' : 'Войти в AutoZar1x',
         <Auth register={!!m.register} thenPro={m.thenPro} />,
       ]
+    case 'editProfile':
+      return [m.editing ? 'Изменить профиль' : 'Создать профиль', <DriverForm />]
+    case 'demo':
+      return ['Демо-автомобиль', <DemoInfo />]
     case 'profile':
       return ['Профиль', <Profile />]
     case 'pro':
@@ -117,6 +122,25 @@ export function Modal({ popup, message }: { popup: Popup; message: string }) {
   )
 }
 
+function DemoInfo() {
+  const { newCar } = useApp()
+  return (
+    <>
+      <p>
+        BMW 320i показывает, как работают журнал, расходы и напоминания. Все исходные данные этого
+        автомобиля вымышлены.
+      </p>
+      <p>
+        Добавьте свой автомобиль, чтобы начать с чистого журнала. Демо-записи будут удалены, ваш профиль
+        сохранится.
+      </p>
+      <button className="btn primary full" onClick={newCar}>
+        <Plus size={18} />
+        Добавить свой автомобиль
+      </button>
+    </>
+  )
+}
 function Selector() {
   const { garage, newCar, select } = useApp()
   return (
@@ -130,7 +154,7 @@ function Selector() {
             <span className="row-main">
               <b>{c.name}</b>
               <small>
-                {c.id === demoId ? 'Пример · ' : ''}
+                {c.id === demoId ? 'Демо · ' : ''}
                 {c.plate} · {fmt(mileage(c))} км
               </small>
             </span>
@@ -152,7 +176,8 @@ function Notifications({ health = false }: { health?: boolean }) {
   return (
     <>
       <p>
-        {car.name} · {fmt(mileage(car))} км
+        {car.name} · {car.id === demoId ? 'Демо · ' : ''}
+        {fmt(mileage(car))} км
       </p>
       {(health || car.condition !== 'ok') && (
         <>

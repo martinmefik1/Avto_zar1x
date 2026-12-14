@@ -241,7 +241,8 @@ export function PageTitle({ title, children }: { title: string; children?: React
         <h1>{title}</h1>
         {car && title !== 'Гараж' && (
           <button className="text-button muted" onClick={() => open({ type: 'selector' })}>
-            {car.name} · {fmt(mileage(car))} км <ChevronRight size={16} />
+            {car.name} · {car.id === demoId ? 'Демо · ' : ''}
+            {fmt(mileage(car))} км <ChevronRight size={16} />
           </button>
         )}
       </div>

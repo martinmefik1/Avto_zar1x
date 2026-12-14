@@ -19,10 +19,14 @@ test.afterAll(() => {
 })
 test.use({ viewport: { width: 393, height: 852 }, hasTouch: true, isMobile: true })
 
-test('GitHub Pages запускается в подкаталоге и сохраняет гараж без API', async ({ page }) => {
+function siteUrl() {
   const address = server.address()
   if (!address || typeof address === 'string') throw Error('Локальный сервер недоступен.')
-  const url = 'http://127.0.0.1:' + address.port + prefix
+  return 'http://127.0.0.1:' + address.port + prefix
+}
+
+test('GitHub Pages запускается в подкаталоге и сохраняет гараж без API', async ({ page }) => {
+  const url = siteUrl()
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
   page.on('response', (r) => {
@@ -59,4 +63,56 @@ test('GitHub Pages запускается в подкаталоге и сохр�
   await page.reload()
   await expect(page.locator('.entry').first()).toContainText('30 200')
   expect(errors).toEqual([])
+})
+
+test('Профиль сохраняется при замене демо, а его удаление не затрагивает автомобиль', async ({
+  page,
+}) => {
+  await page.goto(siteUrl())
+  const channel = 'https://youtube.com/@zarix_pro?si=jyfzdo8BPskD7wIH'
+  const profile = page.locator('header .account')
+  const modal = page.getByRole('dialog')
+  const demo = page.locator('.hero .demo-label')
+  await expect(demo).toHaveText('Демо')
+  await expect(page.locator('footer .creator')).toHaveAttribute('href', channel)
+  await profile.click()
+  await expect(modal.getByRole('link', { name: /@zarix_pro/ })).toHaveAttribute('href', channel)
+  await modal.getByText('Создать профиль').click()
+  await modal.locator('[name=name]').fill('Анна Орлова')
+  await modal.locator('[name=city]').fill('Омск')
+  await modal.locator('[name=drivingSince]').fill('2018')
+  await modal.getByLabel('Фото профиля').setInputFiles('public/bmw.webp')
+  await expect(modal.getByText('Убрать фото')).toBeVisible()
+  await modal.getByText('Сохранить профиль').click()
+  await expect(modal).toContainText('Омск · За рулём с 2018 г.')
+  await page.reload()
+  await expect(profile.locator('img')).toHaveJSProperty('naturalWidth', 256)
+  await profile.click()
+  await modal.getByText('Изменить профиль').click()
+  await modal.getByText('Убрать фото').click()
+  await modal.locator('[name=name]').fill('Анна Волкова')
+  await modal.getByText('Сохранить профиль').click()
+  await expect(modal).toContainText('Анна Волкова')
+  await modal.getByLabel('Закрыть').click()
+
+  await demo.click()
+  await modal.getByText('Добавить свой автомобиль').click()
+  await modal.locator('[name=name]').fill('BMW 320i')
+  await modal.locator('[name=year]').fill('2020')
+  await modal.locator('[name=km]').fill('54000')
+  await modal.getByText('Добавить автомобиль', { exact: true }).click()
+  await expect(demo).toHaveCount(0)
+  await page.reload()
+  await expect(profile.locator('.driver-avatar')).toHaveText('АВ')
+  await expect(page.locator('h1')).toHaveText('BMW 320i')
+  await expect(demo).toHaveCount(0)
+  await profile.click()
+  await modal.getByText('Изменить профиль').click()
+  await modal.getByLabel('Удалить').click()
+  await modal.getByRole('button', { name: 'Удалить' }).click()
+  await expect(modal).toHaveCount(0)
+  await page.reload()
+  await expect(page.locator('.metric.lime')).toContainText('54 000')
+  await profile.click()
+  await expect(modal.getByText('Создать профиль')).toBeVisible()
 })

@@ -39,13 +39,15 @@ function browser() {
 test('Права, отдельные аккаунты, конфликты версий, пробный период и выход', async () => {
   const alice = browser(),
     other = browser()
-  const garage = example('2026-06-01')
+  const driver = { name: 'Анна', city: 'Владимир', drivingSince: 2019 }
+  const garage = { ...example('2026-06-01'), profile: driver }
   const profile = { name: 'Анна', email: 'anna@example.org', password: 'Long-Test-Password-1', garage }
   const id = garage.selected
   const url = 'report/' + id
   const twoCars = { ...garage, cars: [...garage.cars, { ...garage.cars[0], id: 'second' }] }
   assert.equal(await (await alice('session', 200)).json(), null)
-  await alice('register', 200, profile)
+  const registered = await (await alice('register', 200, profile)).json()
+  assert.deepEqual(registered.garage.profile, driver)
   await alice('register', 409, profile)
   await other('login', 401, { email: profile.email, password: 'Wrong321!' })
   await other('register', 200, {
@@ -69,6 +71,8 @@ test('Права, отдельные аккаунты, конфликты вер
   await alice('login', 200, { email: profile.email, password: profile.password })
   const state = await (await alice('session', 200)).json()
   assert.equal(state.garage.cars.length, 2)
+  assert.deepEqual(state.garage.profile, driver)
+  assert.equal((await (await other('session', 200)).json()).garage.profile, undefined)
   assert.equal(state.user.password, undefined)
   await alice('account', 200, {}, 'DELETE')
   await alice('login', 401, { email: profile.email, password: profile.password })

@@ -271,11 +271,17 @@ export function GaragePage() {
             <section className="card garage-car" key={c.id}>
               <div className="garage-photo">
                 <CarImage car={c} />
-                {c.id === garage.selected && (
-                  <span className="status green">
-                    <Check size={14} />
-                    Выбран
-                  </span>
+                {c.id === demoId ? (
+                  <button className="demo-label" onClick={() => open({ type: 'demo' })}>
+                    Демо
+                  </button>
+                ) : (
+                  c.id === garage.selected && (
+                    <span className="status green">
+                      <Check size={14} />
+                      Выбран
+                    </span>
+                  )
                 )}
               </div>
               <div className="garage-body">
@@ -292,7 +298,7 @@ export function GaragePage() {
                   {c.id === demoId && (
                     <div>
                       <dt>Режим</dt>
-                      <dd>Пример данных</dd>
+                      <dd>Демо-автомобиль</dd>
                     </div>
                   )}
                   <div>

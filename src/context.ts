@@ -22,9 +22,12 @@ export type Popup =
   | { type: 'editTask'; task?: Task }
   | { type: 'task'; task: Task }
   | { type: 'car'; vehicle?: Car }
+  | { type: 'editProfile'; editing: boolean }
   | { type: 'auth'; register?: boolean; thenPro?: boolean }
   | { type: 'confirm'; title: string; description: string; action: () => unknown; positive?: string }
-  | { type: 'selector' | 'bell' | 'profile' | 'pro' | 'report' | 'fuel' | 'odometer' | 'health' }
+  | {
+      type: 'selector' | 'demo' | 'bell' | 'profile' | 'pro' | 'report' | 'fuel' | 'odometer' | 'health'
+    }
 export interface AppContext {
   car: Car
   garage: Garage

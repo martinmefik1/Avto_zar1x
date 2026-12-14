@@ -52,6 +52,16 @@ const task = z
 function unique(items: { id: string }[]) {
   return items.length === new Set(items.map((i) => i.id)).size
 }
+const photo = z
+  .string()
+  .max(380000)
+  .regex(/^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/]+=*$/)
+const driver = z.object({
+  name: z.string().trim().min(1).max(48),
+  city: z.string().trim().max(64).optional(),
+  drivingSince: z.int().min(1900).max(2100).optional(),
+  avatar: photo.max(120000).optional(),
+})
 const vehicle = z.object({
   id,
   name: z.string().trim().min(1).max(48),
@@ -63,16 +73,16 @@ const vehicle = z.object({
   vin: z.string().max(30),
   condition: z.enum(['ok', 'check', 'repair']),
   details: note,
-  photo: z
-    .string()
-    .max(380000)
-    .regex(/^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/]+=*$/)
-    .optional(),
+  photo: photo.optional(),
   entries: z.array(record).max(15000).refine(unique).refine(orderedMileage),
   tasks: z.array(task).max(300).refine(unique),
 })
 export const garageSchema = z
-  .object({ selected: id.or(z.literal('')), cars: z.array(vehicle).max(15).refine(unique) })
+  .object({
+    profile: driver.optional(),
+    selected: id.or(z.literal('')),
+    cars: z.array(vehicle).max(15).refine(unique),
+  })
   .refine((g) => !g.cars.length || g.cars.some((c) => c.id === g.selected))
 export type Kind = keyof typeof categories
 export type Entry = z.infer<typeof record>
