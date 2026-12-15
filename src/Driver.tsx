@@ -45,7 +45,7 @@ export function ProfileSummary() {
     user,
     open,
   } = useApp()
-  const name = profile?.name ?? user?.name
+  const name = profile?.name ?? (user?.id ? undefined : user?.name)
   const details = [
     profile?.city,
     profile?.drivingSince ? 'За рулём с ' + profile.drivingSince + ' г.' : null,
@@ -56,9 +56,9 @@ export function ProfileSummary() {
     <div className="driver-summary">
       <Avatar name={name} photo={profile?.avatar} />
       <div>
-        <h3>{name || 'Гость'}</h3>
+        <h3>{name || (user ? 'Водитель' : 'Гость')}</h3>
         {details && <small>{details}</small>}
-        {user && <small>{user.email}</small>}
+        {user && <small>{user.email || 'Личный гараж в облаке'}</small>}
         <button className="text-button" onClick={() => open({ type: 'editProfile', editing: !!name })}>
           {name ? <Pencil size={15} /> : <UserRoundPlus size={17} />}
           {name ? 'Изменить профиль' : 'Создать профиль'}
@@ -71,7 +71,7 @@ export function ProfileSummary() {
 export function DriverForm() {
   const { garage, user, day, save, open, toast } = useApp()
   const { profile } = garage
-  const [name, setName] = useState(profile?.name ?? user?.name ?? '')
+  const [name, setName] = useState(profile?.name ?? (user?.id ? undefined : user?.name) ?? '')
   const [avatar, setAvatar] = useState(profile?.avatar)
   const [uploading, setUploading] = useState(false)
   async function submit(e: FormEvent<HTMLFormElement>) {
@@ -93,7 +93,7 @@ export function DriverForm() {
       title: 'Убрать данные профиля?',
       description:
         'Имя профиля, фото, город и год начала вождения будут удалены. Автомобили, журнал и напоминания сохранятся.' +
-        (user ? ' В профиле останется имя из аккаунта.' : ''),
+        (user && !user.id ? ' В профиле останется имя из аккаунта.' : ''),
       action: () => save({ ...garage, profile: undefined }, 'Данные профиля удалены'),
     })
   }

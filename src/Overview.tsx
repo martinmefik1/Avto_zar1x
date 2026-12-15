@@ -173,6 +173,9 @@ export function Overview() {
             </span>
             <Plate text={car.plate} />
           </div>
+          {(car.generation || car.color) && (
+            <div className="car-meta">{[car.generation, car.color].filter(Boolean).join(' · ')}</div>
+          )}
           <div className="actions">
             <AddEntry />
             <button className="btn glass" onClick={() => open({ type: 'entry', kind: 'mileage' })}>

@@ -25,7 +25,9 @@ function siteUrl() {
   return 'http://127.0.0.1:' + address.port + prefix
 }
 
-test('GitHub Pages запускается в подкаталоге и сохраняет гараж без API', async ({ page }) => {
+test('GitHub Pages открывает регистрацию до добавления машины и проверяет пароли до отправки', async ({
+  page,
+}) => {
   const url = siteUrl()
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
@@ -42,29 +44,28 @@ test('GitHub Pages запускается в подкаталоге и сохр�
   await expect(page.locator('html')).toHaveCSS('background-color', 'rgb(12, 13, 15)')
   await page.getByText('Добавить свой автомобиль').click()
   const modal = page.getByRole('dialog')
-  await modal.locator('[name=name]').fill('Toyota Camry')
-  await modal.locator('[name=year]').fill('2020')
-  await modal.locator('[name=km]').fill('30100')
-  await modal.getByText('Добавить автомобиль', { exact: true }).click()
-  await page.getByText('Обновить пробег').click()
-  await modal.locator('[name=km]').fill('30200')
-  await modal.getByText('Сохранить пробег').click()
-  await page.reload()
-  await expect(page.locator('h1')).toHaveText('Toyota Camry')
-  await expect(page.locator('.metric.lime')).toContainText('30 200')
+  await expect(modal.locator('[name=make]')).toHaveCount(0)
+  await modal.locator('[name=email]').fill('mismatch@example.org')
+  await modal.locator('[name=password]').fill('abc-12345')
+  await modal.locator('[name=repeat]').fill('abc-12346')
+  await modal.getByRole('button', { name: 'Создать аккаунт' }).click()
+  await expect(modal).toContainText('Пароли не совпадают')
+  await modal.getByRole('button', { name: 'Войти', exact: true }).click()
+  await expect(modal.locator('[name=repeat]')).toHaveCount(0)
+  await modal.getByText('Забыли пароль?').click()
+  await expect(modal.locator('[name=code]')).toBeVisible()
+  await modal.getByLabel('Закрыть').click()
   await page.getByLabel('Профиль').click()
-  await expect(modal.getByText('Создать аккаунт')).toHaveCount(0)
+  await expect(modal.getByText('Создать аккаунт')).toBeVisible()
   await expect(modal.getByText('Скачать резервную копию')).toBeVisible()
-  await modal.getByText('О подписке PRO').click()
-  await expect(modal).toContainText('На GitHub Pages')
-  await modal.getByText('Вернуться').click()
-  await page.getByRole('link', { name: 'Журнал' }).click()
-  await page.reload()
-  await expect(page.locator('.entry').first()).toContainText('30 200')
+  await modal.getByText('Перейти на PRO').click()
+  await expect(modal).toContainText('14 дней бесплатно')
+  await modal.getByText('Создать аккаунт для PRO').click()
+  await expect(modal.locator('[name=email]')).toBeVisible()
   expect(errors).toEqual([])
 })
 
-test('Профиль сохраняется при замене демо, а его удаление не затрагивает автомобиль', async ({
+test('Переход из демо требует входа. Старый локальный гараж и профиль остаются доступны', async ({
   page,
 }) => {
   await page.goto(siteUrl())
@@ -98,11 +99,17 @@ test('Профиль сохраняется при замене демо, а е�
   await expect(demo).toHaveText('Демо')
   await demo.click()
   await modal.getByText('Добавить свой автомобиль').click()
-  await modal.locator('[name=name]').fill('BMW 320i')
-  await modal.locator('[name=year]').fill('2020')
-  await modal.locator('[name=km]').fill('54000')
-  await modal.getByText('Добавить автомобиль', { exact: true }).click()
-  await expect(demo).toHaveCount(0)
+  await expect(modal.locator('[name=email]')).toBeVisible()
+  await modal.getByLabel('Закрыть').click()
+  // Simulate a personal garage saved by a version that predated cloud accounts.
+  await page.evaluate(() => {
+    const key = 'autozar1x-guest-v1'
+    const garage = JSON.parse(localStorage.getItem(key)!)
+    garage.selected = garage.cars[0].id = 'personal-test'
+    garage.cars[0].entries = [{ ...garage.cars[0].entries[0], kind: 'mileage', km: 54000 }]
+    garage.cars[0].tasks = []
+    localStorage.setItem(key, JSON.stringify(garage))
+  })
   await page.reload()
   await expect(profile.locator('.driver-avatar')).toHaveText('АВ')
   await expect(page.locator('h1')).toHaveText('BMW 320i')

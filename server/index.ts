@@ -21,7 +21,14 @@ app.use(
       : {
           directives: {
             'upgrade-insecure-requests': null,
-            'img-src': ["'self'", 'data:'],
+            'img-src': [
+              "'self'",
+              'data:',
+              'https://s.auto.drom.ru',
+              'https://cdcssl.ibsrv.net',
+              'https://imgd.aeplcdn.com',
+            ],
+            'connect-src': ["'self'", 'https://dprtswpgpiooxwqolqvn.supabase.co'],
             'style-src': ["'self'", "'unsafe-inline'"],
             'script-src': ["'self'"],
           },

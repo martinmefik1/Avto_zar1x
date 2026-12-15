@@ -62,9 +62,45 @@ const driver = z.object({
   drivingSince: z.int().min(1900).max(2100).optional(),
   avatar: photo.max(120000).optional(),
 })
+const catalogImage = z
+  .string()
+  .max(300)
+  .regex(
+    /^https:\/\/(?:cdcssl\.ibsrv\.net\/autodata\/images\/\?img=[A-Z0-9]+\.jpg&width=1024|s\.auto\.drom\.ru\/[a-z0-9_/-]+\.jpg|imgd\.aeplcdn\.com\/[a-z0-9_/-]+\.(?:jpe?g|png)(?:\?q=80)?)$/i,
+  )
+export const catalogMedia = z.object({
+  image: catalogImage.optional(),
+  colors: z
+    .array(
+      z.object({
+        name: z.string().max(96),
+        hex: z
+          .string()
+          .regex(/^[a-f0-9]{6}$/i)
+          .optional(),
+        image: catalogImage.optional(),
+      }),
+    )
+    .max(80),
+  source: z
+    .string()
+    .regex(/^https:\/\/www\.(?:carwale|carsdirect|autopadre|drom)\.(?:ru|com)\//)
+    .optional(),
+  photoSource: z
+    .string()
+    .regex(/^https:\/\/www\.(?:carwale|carsdirect|autopadre|drom)\.(?:ru|com)\//)
+    .optional(),
+})
+export type CatalogMedia = z.infer<typeof catalogMedia>
 const vehicle = z.object({
   id,
-  name: z.string().trim().min(1).max(48),
+  name: z.string().trim().min(1).max(112),
+  make: z.string().max(48).optional(),
+  model: z.string().max(64).optional(),
+  generation: z.string().max(96).optional(),
+  color: z.string().max(96).optional(),
+  catalogImage: catalogImage.optional(),
+  baseImage: catalogImage.optional(),
   plate: z.string().max(16),
   year: z.int().min(1886).max(2100),
   engine: z.string().max(28),
@@ -90,6 +126,7 @@ export type Task = z.infer<typeof task>
 export type Car = z.infer<typeof vehicle>
 export type Garage = z.infer<typeof garageSchema>
 export interface Account {
+  id?: string
   name: string
   email: string
   proUntil: number

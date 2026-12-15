@@ -8,7 +8,22 @@ await build({
 })
 
 const html = await readFile('site/index.html', 'utf8')
+const policy = [
+  "default-src 'self'",
+  "object-src 'none'",
+  "base-uri 'none'",
+  "form-action 'none'",
+  "style-src 'self' 'unsafe-inline'",
+  "connect-src 'self' https://dprtswpgpiooxwqolqvn.supabase.co",
+  "img-src 'self' data: https://s.auto.drom.ru https://imgd.aeplcdn.com https://cdcssl.ibsrv.net",
+].join('; ')
 const published = html
+  .replace(
+    '<head>',
+    `<head>
+    <meta name="referrer" content="no-referrer" />
+    <meta http-equiv="Content-Security-Policy" content="${policy}" />`,
+  )
   .replaceAll('./assets/', './site/assets/')
   .replace('./icon.svg', './public/icon.svg')
 if (!published.includes('src="./site/assets/') || !published.includes('href="./public/icon.svg"')) {

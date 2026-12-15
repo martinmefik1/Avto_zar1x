@@ -21,7 +21,7 @@ import {
   schedule,
 } from '../shared/model.ts'
 import { api, Store, pages, type Page, type Popup, useApp } from './context.ts'
-import { localOnly, mediaRoot } from './runtime.ts'
+import { pagesBuild, mediaRoot } from './runtime.ts'
 import { example } from './demo.ts'
 import { Welcome, logoPath } from './Welcome.tsx'
 import { Overview } from './Overview.tsx'
@@ -151,7 +151,7 @@ function App() {
     setPopup(m)
   }
   function account(data: Snapshot | null) {
-    if (data?.user.email !== user?.email) setDemoOpen(false)
+    if ((data?.user.id ?? data?.user.email) !== (user?.id ?? user?.email)) setDemoOpen(false)
     setSession(data)
     setGarage(data ? data.garage : guest())
     setPopup(null)
@@ -160,9 +160,13 @@ function App() {
     async function load() {
       try {
         const paying = new URLSearchParams(location.search).has('payment')
-        const data = localOnly ? null : await api<Snapshot | null>('session')
+        const data = pagesBuild
+          ? sessionStorage.getItem('az1-auth-v1')
+            ? await (await import('./cloud.ts')).resume()
+            : null
+          : await api<Snapshot | null>('session')
         account(data)
-        if (data && paying) {
+        if (!pagesBuild && data && paying) {
           history.replaceState(null, '', location.pathname + location.hash)
           setPopup({ type: 'pro' })
           try {
@@ -172,10 +176,12 @@ function App() {
             toast('Проверьте статус платежа в разделе PRO.')
           }
         }
-      } catch {
+      } catch (err) {
         setFailure(
-          localOnly
-            ? 'Не удалось открыть гараж. Проверьте, разрешено ли сохранение данных в браузере.'
+          pagesBuild &&
+            err instanceof Error &&
+            !(err instanceof TypeError || err instanceof DOMException || err.name === 'ZodError')
+            ? err.message
             : 'Не удалось загрузить гараж. Проверьте подключение к серверу и доступ к хранилищу браузера.',
         )
       } finally {
@@ -233,7 +239,11 @@ function App() {
       if (!parsed.success)
         throw Error('Проверьте поля и допустимые значения. В гараже может быть до 15 автомобилей.')
       if (session) {
-        account(await api<Snapshot>('garage', { garage: parsed.data, version: session.version }, 'PUT'))
+        account(
+          pagesBuild
+            ? await (await import('./cloud.ts')).storeGarage(parsed.data, session.version)
+            : await api<Snapshot>('garage', { garage: parsed.data, version: session.version }, 'PUT'),
+        )
       } else {
         localStorage.setItem(key, JSON.stringify(parsed.data))
         setGarage(parsed.data)
@@ -256,6 +266,7 @@ function App() {
     go('overview')
   }
   function newCar() {
+    if (!user) return open({ type: 'auth', register: true, thenCar: true })
     if (!pro && garage.cars.some((c) => c.id !== demoId)) return open({ type: 'pro' })
     open({ type: 'car' })
   }
@@ -318,7 +329,7 @@ function App() {
               {!user && <span>Данные хранятся в этом браузере</span>}
               {car?.id === demoId ? (
                 <button onClick={newCar}>Добавить свой автомобиль</button>
-              ) : localOnly || user ? (
+              ) : user ? (
                 <button onClick={() => open({ type: 'profile' })}>Резервные копии</button>
               ) : (
                 <button onClick={() => open({ type: 'auth', register: true })}>Создать аккаунт</button>

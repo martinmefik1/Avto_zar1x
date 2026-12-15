@@ -1,7 +1,6 @@
-import { localOnly } from './runtime.ts'
+import { pagesBuild } from './runtime.ts'
 import { useEffect, useState, type FormEvent } from 'react'
 import {
-  ArrowRight,
   ChartSpline,
   ChevronRight,
   CarFront,
@@ -13,77 +12,209 @@ import {
   Trash2,
   RefreshCw,
 } from 'lucide-react'
-import { garageSchema, type Snapshot } from '../shared/model.ts'
-import type { Forecast } from '../server/report.ts'
+import { demoId, garageSchema, type Snapshot } from '../shared/model.ts'
+import { type Forecast, forecast, journalCSV } from '../server/report.ts'
 import { api, useApp, fmt, showDate, money, download } from './context.ts'
 import { Creator, ProfileSummary } from './Driver.tsx'
-import { Field, Actions, read } from './EntryForm.tsx'
+import { Field, Actions } from './EntryForm.tsx'
 
-export function Auth({ register, thenPro }: { register: boolean; thenPro?: boolean }) {
-  const { account, open, toast, run, garage } = useApp()
+export function Auth({
+  register,
+  thenPro,
+  thenCar,
+}: {
+  register: boolean
+  thenPro?: boolean
+  thenCar?: boolean
+}) {
+  const { account, open, toast, run, garage, busy } = useApp()
+  const [reset, setReset] = useState(false)
+  const [email, setEmail] = useState('')
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const fd = new FormData(event.currentTarget)
+    const password = String(fd.get('password'))
+    const address = email.trim().toLowerCase()
+    const code = reset ? String(fd.get('code')).trim() : undefined
+    if (reset && !code) return toast('Укажите резервный код.')
+    if ((register || reset) && password !== fd.get('repeat'))
+      return toast('Пароли не совпадают. Повторите пароль.')
+    if (!/^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/.test(address)) return toast('Введите электронную почту.')
     void run(async () => {
-      const result = await api<Snapshot>(register ? 'register' : 'login', {
-        name: read(fd, 'name'),
-        email: read(fd, 'email'),
-        password: fd.get('password'),
-        garage: register
-          ? garage.profile
-            ? { ...garage, profile: { ...garage.profile, name: read(fd, 'name') } }
-            : garage
-          : undefined,
-      })
+      const cars = garage.cars.filter((c) => c.id !== demoId)
+      const initial = {
+        profile: garage.profile,
+        cars,
+        selected: cars.find((c) => c.id === garage.selected)?.id ?? cars[0]?.id ?? '',
+      }
+      const result = pagesBuild
+        ? await (await import('./cloud.ts')).signIn(register, address, password, initial, code)
+        : await api<Snapshot>(register ? 'register' : 'login', {
+            email: address,
+            password,
+            name: garage.profile?.name || 'Водитель',
+            garage: register ? initial : undefined,
+          })
       if (register) localStorage.removeItem('autozar1x-guest-v1')
+      const add = thenCar && !result.garage.cars.some((c) => c.id !== demoId)
+      const needsCode = pagesBuild && (register || reset)
+      const recovery = needsCode
+        ? await (await import('./cloud.ts')).recoveryCode().catch(() => null)
+        : null
       account(result)
-      if (thenPro) open({ type: 'pro' })
-      toast(register ? 'Аккаунт создан' : 'Вы вошли в аккаунт')
+      if (recovery) {
+        open({ type: 'recovery', code: recovery, thenCar: add, thenPro })
+        return
+      }
+      if (add) open({ type: 'car' })
+      else if (thenPro) open({ type: 'pro' })
+      else toast(register ? 'Аккаунт создан' : 'Вы вошли в аккаунт')
+      if (needsCode) toast('Не удалось получить резервный код. Выпустите новый в профиле.')
     })
   }
   return (
     <>
-      <form onSubmit={submit} key={String(register)}>
+      {thenCar && (
+        <p>Зарегистрируйтесь или войдите, чтобы добавить автомобиль и сохранить его в личном гараже.</p>
+      )}
+      <div className="auth-tabs">
+        {[true, false].map((signup) => (
+          <button
+            key={String(signup)}
+            disabled={busy}
+            aria-pressed={signup === register}
+            onClick={() => {
+              setReset(false)
+              if (signup !== register) open({ type: 'auth', register: signup, thenPro, thenCar })
+            }}
+          >
+            {signup ? 'Регистрация' : 'Войти'}
+          </button>
+        ))}
+      </div>
+      <form onSubmit={submit} key={String(register) + reset}>
         <div className="stack">
-          {register && (
-            <Field title="Имя">
+          <Field title="Электронная почта">
+            <input
+              type="email"
+              name="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              autoComplete="email"
+              placeholder="name@example.com"
+              autoCapitalize="none"
+              spellCheck={false}
+              required
+              maxLength={240}
+            />
+          </Field>
+          {reset && (
+            <Field title="Одноразовый резервный код">
               <input
-                name="name"
-                autoComplete="name"
-                defaultValue={garage.profile?.name}
+                autoComplete="off"
+                name="code"
+                spellCheck={false}
                 required
-                maxLength={48}
+                maxLength={60}
+                placeholder="Код, полученный при регистрации"
               />
             </Field>
           )}
-          <Field title="Электронная почта">
-            <input type="email" name="email" autoComplete="email" required maxLength={240} />
-          </Field>
-          <Field title="Пароль">
+          <Field title={reset ? 'Новый пароль' : 'Пароль'}>
             <input
               name="password"
               placeholder="Не менее 8 символов"
               type="password"
-              autoComplete={register ? 'new-password' : 'current-password'}
+              autoComplete={register || reset ? 'new-password' : 'current-password'}
               minLength={8}
               maxLength={128}
               required
             />
           </Field>
+          {(register || reset) && (
+            <Field title="Повторите пароль">
+              <input
+                name="repeat"
+                placeholder="Ещё раз тот же пароль"
+                type="password"
+                autoComplete="new-password"
+                minLength={8}
+                maxLength={128}
+                required
+              />
+            </Field>
+          )}
         </div>
         <p className="hint">
           {register
-            ? 'Текущий гараж и записи перенесутся в ваш аккаунт. Сохраните пароль, восстановление по почте пока недоступно.'
-            : 'Гостевой гараж останется в этом браузере и снова станет доступен после выхода.'}
+            ? (garage.cars.some((c) => c.id !== demoId) ? 'Текущий гараж перенесётся в аккаунт. ' : '') +
+              'Письмо с подтверждением не потребуется. ' +
+              (pagesBuild ? 'После регистрации сохраните резервный код.' : 'Сохраните пароль.')
+            : reset
+              ? 'Прежний пароль и код перестанут действовать. Данные гаража сохранятся.'
+              : 'Используйте почту и пароль, указанные при регистрации.'}
         </p>
-        <Actions label={register ? 'Создать аккаунт' : 'Войти'} />
+        <Actions
+          label={
+            busy
+              ? 'Подождите…'
+              : reset
+                ? 'Сменить пароль и войти'
+                : register
+                  ? 'Создать аккаунт'
+                  : 'Войти в аккаунт'
+          }
+        />
       </form>
+      {pagesBuild && !register && (
+        <button disabled={busy} className="text-button center" onClick={() => setReset(!reset)}>
+          {reset ? 'Вспомнил пароль' : 'Забыли пароль?'}
+        </button>
+      )}
+    </>
+  )
+}
+
+export function Recovery({
+  code,
+  thenCar,
+  thenPro,
+}: {
+  code: string
+  thenCar?: boolean
+  thenPro?: boolean
+}) {
+  const { open, toast } = useApp()
+  return (
+    <>
+      <p>
+        Сохраните код в менеджере паролей. Он понадобится, если вы забудете пароль и захотите вернуть
+        доступ ко всем записям.
+      </p>
+      <div className="backup-code">
+        <code>{code}</code>
+        <button
+          className="text-button center"
+          onClick={async () => {
+            try {
+              await navigator.clipboard.writeText(code)
+              toast('Код скопирован')
+            } catch {
+              toast('Выделите код и скопируйте вручную.')
+            }
+          }}
+        >
+          Скопировать код
+        </button>
+      </div>
+      <small>
+        Код действует один раз. Не передавайте его другим людям. В профиле можно выпустить новый.
+      </small>
       <button
-        className="text-button center"
-        onClick={() => open({ type: 'auth', register: !register, thenPro })}
+        className="btn primary full"
+        onClick={() => open(thenCar ? { type: 'car' } : thenPro ? { type: 'pro' } : null)}
       >
-        {register ? 'Уже есть аккаунт? Войти' : 'Создать аккаунт'}
-        <ArrowRight size={16} />
+        {thenCar ? 'Перейти к автомобилю' : 'Готово'}
       </button>
     </>
   )
@@ -92,7 +223,8 @@ export function Profile() {
   const { user, account, toast, open, garage, day, save, pro, run } = useApp()
   function logout(remove = false) {
     void run(async () => {
-      await api(remove ? 'account' : 'logout', {}, remove ? 'DELETE' : 'POST')
+      if (pagesBuild) await (await import('./cloud.ts')).logout(remove)
+      else await api(remove ? 'account' : 'logout', {}, remove ? 'DELETE' : 'POST')
       account(null)
       toast(remove ? 'Аккаунт удалён' : 'Вы вышли из аккаунта')
     })
@@ -102,12 +234,10 @@ export function Profile() {
       <ProfileSummary />
       {!user && (
         <p className="hint">
-          {localOnly
-            ? 'Данные хранятся в этом браузере. Для переноса на другое устройство скачайте резервную копию.'
-            : 'Создайте аккаунт, чтобы пользоваться гаражом на других устройствах.'}
+          Войдите, чтобы пользоваться личным гаражом на разных устройствах. Демо доступно без входа.
         </p>
       )}
-      {!localOnly && !user && (
+      {!user && (
         <div className="actions">
           <button className="btn primary" onClick={() => open({ type: 'auth', register: true })}>
             Создать аккаунт
@@ -120,15 +250,21 @@ export function Profile() {
       <div className="section-list">
         <button className="row" onClick={() => open({ type: 'pro' })}>
           <Crown className="lime" size={20} />
-          <b className="row-main">
-            {localOnly ? 'О подписке PRO' : pro ? 'Моя подписка PRO' : 'Перейти на PRO'}
-          </b>
+          <b className="row-main">{pro ? 'Моя подписка PRO' : 'Перейти на PRO'}</b>
           <ChevronRight size={17} />
         </button>
         <button
           className="row"
           onClick={() =>
-            download(JSON.stringify(garage), 'application/json', 'AutoZar1x-' + day + '.json')
+            void run(async () => {
+              const data =
+                user && pagesBuild
+                  ? await (await import('./cloud.ts')).backup(garage)
+                  : JSON.stringify(garage)
+              download(data, 'application/json', 'AutoZar1x-' + day + '.json')
+              if (user && pagesBuild)
+                toast('Копия зашифрована. Открыть её можно только в этом аккаунте.')
+            })
           }
         >
           <Download size={20} />
@@ -145,8 +281,15 @@ export function Profile() {
               if (!file) return
               e.target.value = ''
               try {
-                if (file.size > 8_000_000) throw Error()
-                const data = garageSchema.parse(JSON.parse(await file.text()))
+                if (file.size > 11_300_000) throw Error()
+                const raw = JSON.parse(await file.text())
+                if (raw?.alg && (!user || !pagesBuild))
+                  return toast('Войдите в аккаунт, в котором создана зашифрованная копия.')
+                const data = raw?.alg
+                  ? await (await import('./cloud.ts')).restore(raw)
+                  : garageSchema.parse(raw)
+                if (!user && data.cars.some((c) => c.id !== demoId))
+                  return toast('Сначала войдите в аккаунт. Затем выберите файл ещё раз.')
                 if (data.cars.length > Math.max(1, garage.cars.length) && !pro)
                   return open({ type: 'pro' })
                 open({
@@ -163,13 +306,37 @@ export function Profile() {
                     save({ ...data, profile: data.profile ?? garage.profile }, 'Гараж восстановлен'),
                 })
               } catch {
-                toast('Выберите корректную копию AutoZar1x в формате JSON до 8 МБ.')
+                toast('Проверьте файл и аккаунт, из которого была сохранена копия.')
               }
             }}
           />
         </label>
         {user && (
           <>
+            {pagesBuild && (
+              <button
+                className="row"
+                onClick={() =>
+                  open({
+                    type: 'confirm',
+                    title: 'Выпустить новый код?',
+                    description:
+                      'Старый код восстановления перестанет действовать. Сохраните новый код в безопасном месте.',
+                    positive: 'Выпустить',
+                    action: () =>
+                      run(async () =>
+                        open({
+                          type: 'recovery',
+                          code: await (await import('./cloud.ts')).recoveryCode(),
+                        }),
+                      ),
+                  })
+                }
+              >
+                <RefreshCw size={20} />
+                Новый резервный код
+              </button>
+            )}
             <button className="row" onClick={() => logout()}>
               <LogOut size={20} />
               Выйти
@@ -206,7 +373,9 @@ export function Pro() {
         location.assign(url)
         return
       }
-      const result = await api<Snapshot>('billing/' + path, {})
+      const result = pagesBuild
+        ? await (await import('./cloud.ts')).startTrial()
+        : await api<Snapshot>('billing/' + path, {})
       account(result)
       open({ type: 'pro' })
       toast(
@@ -223,22 +392,20 @@ export function Pro() {
       <div className="offer">
         <Crown size={28} />
         <h3>
-          {localOnly
-            ? 'Возможности полной версии'
-            : pro
-              ? 'Подписка действует до ' + new Date(user!.proUntil).toLocaleDateString('ru-RU')
-              : !user?.trialUsed
-                ? '14 дней бесплатно'
-                : 'Пробный период завершён'}
+          {pro
+            ? 'Подписка действует до ' + new Date(user!.proUntil).toLocaleDateString('ru-RU')
+            : !user?.trialUsed
+              ? '14 дней бесплатно'
+              : 'Пробный период завершён'}
         </h3>
         <p>
-          {localOnly
-            ? 'На GitHub Pages гараж хранится в браузере. Для аккаунтов, синхронизации и подписки нужен сервер AutoZar1x.'
-            : pro
-              ? 'Доступны все возможности AutoZar1x.'
-              : !user?.trialUsed
-                ? 'Без карты и автоматических списаний.'
-                : 'Продлите доступ к дополнительным возможностям.'}
+          {pro
+            ? 'Доступны все возможности AutoZar1x.'
+            : !user?.trialUsed
+              ? 'Без карты и автоматических списаний.'
+              : user?.price
+                ? 'Продлите доступ к дополнительным возможностям.'
+                : 'Ваши автомобили и записи остались в гараже.'}
         </p>
       </div>
       <div className="perks">
@@ -265,11 +432,7 @@ export function Pro() {
         </div>
       </div>
       <div className="stack">
-        {localOnly ? (
-          <button className="btn secondary" onClick={() => open(null)}>
-            Вернуться
-          </button>
-        ) : !user ? (
+        {!user ? (
           <button
             className="btn primary"
             onClick={() => open({ type: 'auth', register: true, thenPro: true })}
@@ -304,7 +467,7 @@ export function Pro() {
             )}
           </>
         )}
-        {!localOnly && !user && (
+        {!user && (
           <button className="text-button center" onClick={() => open({ type: 'auth', thenPro: true })}>
             Уже есть аккаунт? Войти
           </button>
@@ -319,9 +482,13 @@ export function Report() {
   const [error, fail] = useState('')
   const url = 'report/' + car.id
   useEffect(() => {
-    api<Forecast>(url + '?date=' + day)
-      .then(set)
-      .catch((e) => fail(e.message))
+    const request = pagesBuild
+      ? import('./cloud.ts').then(async (cloud) => {
+          await cloud.requirePro()
+          return forecast(car, day)
+        })
+      : api<Forecast>(url + '?date=' + day)
+    request.then(set).catch((e) => fail(e.message))
   }, [url, day])
   if (!result) return <p>{error || 'Считаем прогноз…'}</p>
   return (
@@ -351,10 +518,23 @@ export function Report() {
         Оценка по заправкам, мойке и парковке за последние 90 дней и бюджетам ближайших работ. Срок по
         пробегу приблизительный. Работы без цены не входят в сумму.
       </p>
-      <a className="btn primary full" href={'./api/' + url + '/csv'} download>
-        <Download size={18} />
-        Выгрузить журнал в CSV
-      </a>
+      {pagesBuild ? (
+        <>
+          <small>CSV содержит записи и заметки в открытом виде. Храните файл в безопасном месте.</small>
+          <button
+            className="btn primary full"
+            onClick={() => download(journalCSV(car), 'text/csv;charset=utf-8', 'AutoZar1x.csv')}
+          >
+            <Download size={18} />
+            Выгрузить журнал в CSV
+          </button>
+        </>
+      ) : (
+        <a className="btn primary full" href={'./api/' + url + '/csv'} download>
+          <Download size={18} />
+          Выгрузить журнал в CSV
+        </a>
+      )}
     </>
   )
 }

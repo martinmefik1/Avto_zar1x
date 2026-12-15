@@ -23,7 +23,8 @@ export type Popup =
   | { type: 'task'; task: Task }
   | { type: 'car'; vehicle?: Car }
   | { type: 'editProfile'; editing: boolean }
-  | { type: 'auth'; register?: boolean; thenPro?: boolean }
+  | { type: 'recovery'; code: string; thenCar?: boolean; thenPro?: boolean }
+  | { type: 'auth'; register?: boolean; thenPro?: boolean; thenCar?: boolean }
   | { type: 'confirm'; title: string; description: string; action: () => unknown; positive?: string }
   | {
       type: 'selector' | 'demo' | 'bell' | 'profile' | 'pro' | 'report' | 'fuel' | 'odometer' | 'health'

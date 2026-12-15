@@ -1,3 +1,4 @@
+import { CatalogPhoto } from './CarPicker.tsx'
 import { mediaRoot } from './runtime.ts'
 import { type ReactNode, useId } from 'react'
 import {
@@ -93,6 +94,12 @@ export function Plate({ text }: { text: string }) {
   )
 }
 export function CarImage({ car }: { car: Car }) {
+  if (!car.photo && (car.catalogImage || car.baseImage))
+    return (
+      <div className="car-image plate-photo">
+        <CatalogPhoto image={car.catalogImage} base={car.baseImage} alt={car.name} />
+      </div>
+    )
   const src = car.photo || mediaRoot + (car.id === demoId ? 'bmw.webp' : 'cover.webp')
   return <img src={src} alt={car.name} className={'car-image ' + (car.photo ? 'personal' : '')} />
 }

@@ -1,3 +1,5 @@
-// Pages has no application server. Never send account data to a static host.
-export const localOnly = import.meta.env.MODE === 'pages'
-export const mediaRoot = localOnly ? './public/' : './'
+export const pagesBuild = import.meta.env?.MODE === 'pages'
+export const mediaRoot = pagesBuild ? './public/' : './'
+export const cloudUrl = 'https://dprtswpgpiooxwqolqvn.supabase.co'
+// Safe for frontend use. All garage reads and writes require a user session and RLS.
+export const publishableKey = 'sb_publishable_9vPT6kgdXwmi9nbl1ohY_w_HvFFDSrW'

@@ -7,7 +7,7 @@ import { CarForm } from './CarForm.tsx'
 import { TaskDetails, TaskForm } from './Tasks.tsx'
 import { Empty, Row, TaskRow } from './components.tsx'
 import { DriverForm } from './Driver.tsx'
-import { Auth, Pro, Profile, Report } from './Account.tsx'
+import { Auth, Pro, Profile, Report, Recovery } from './Account.tsx'
 
 function content(m: Popup): [string, ReactNode] {
   switch (m.type) {
@@ -30,10 +30,12 @@ function content(m: Popup): [string, ReactNode] {
       return [m.task ? 'Изменить напоминание' : 'Новое напоминание', <TaskForm task={m.task} />]
     case 'task':
       return [m.task.title, <TaskDetails task={m.task} />]
+    case 'recovery':
+      return ['Резервный код', <Recovery code={m.code} thenCar={m.thenCar} thenPro={m.thenPro} />]
     case 'auth':
       return [
-        m.register ? 'Создать аккаунт' : 'Войти в AutoZar1x',
-        <Auth register={!!m.register} thenPro={m.thenPro} />,
+        m.thenCar ? 'Личный гараж' : 'Аккаунт AutoZar1x',
+        <Auth register={!!m.register} thenPro={m.thenPro} thenCar={m.thenCar} />,
       ]
     case 'editProfile':
       return [m.editing ? 'Изменить профиль' : 'Создать профиль', <DriverForm />]

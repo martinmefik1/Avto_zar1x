@@ -3,15 +3,18 @@ import { Camera, X } from 'lucide-react'
 import { conditions, demoId, uid, type Car, type Entry } from '../shared/model.ts'
 import { useApp } from './context.ts'
 import { Field, Actions, Notes, number, read } from './EntryForm.tsx'
+import { usePicker } from './CarPicker.tsx'
 import { resizePhoto } from './photo.ts'
 
 export function CarForm({ vehicle: c }: { vehicle?: Car }) {
   const { garage, save, open, toast, day, car: active } = useApp()
   const [photo, setPhoto] = useState(c?.photo)
   const [busy, setBusy] = useState(false)
+  const picker = usePicker(c, photo)
   const replaces = !c && active?.id === demoId
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (picker.issue) return toast(picker.issue)
     const fd = new FormData(event.currentTarget)
     const start: Entry = {
       id: uid(),
@@ -26,7 +29,7 @@ export function CarForm({ vehicle: c }: { vehicle?: Car }) {
     }
     const car: Car = {
       id: c?.id ?? uid(),
-      name: read(fd, 'name'),
+      ...picker.choice,
       plate: read(fd, 'plate').toUpperCase(),
       year: number(fd, 'year')!,
       power: number(fd, 'power'),
@@ -81,7 +84,8 @@ export function CarForm({ vehicle: c }: { vehicle?: Car }) {
           Вы редактируете демо-автомобиль. Для чистого журнала добавьте свой автомобиль в гараже.
         </p>
       )}
-      <div className="form-grid">
+      <div className="form-grid car-fields">
+        {picker.fields}
         <div className="photo-input wide">
           {photo && <img src={photo} alt="Выбранное фото" />}
           <label className="btn secondary">
@@ -94,6 +98,7 @@ export function CarForm({ vehicle: c }: { vehicle?: Car }) {
               disabled={busy}
               onChange={async (e) => {
                 const file = e.target.files?.[0]
+                e.target.value = ''
                 if (file) {
                   setBusy(true)
                   try {
@@ -118,31 +123,6 @@ export function CarForm({ vehicle: c }: { vehicle?: Car }) {
             </button>
           )}
         </div>
-        <Field title="Марка и модель" wide>
-          <input
-            required
-            name="name"
-            maxLength={48}
-            placeholder="Например, Toyota Camry"
-            defaultValue={c?.name}
-          />
-        </Field>
-        <Field title="Год выпуска">
-          <input
-            required
-            type="number"
-            name="year"
-            min={1886}
-            max={+day.slice(0, 4) + 1}
-            placeholder="2022"
-            defaultValue={c?.year}
-          />
-        </Field>
-        {!c && (
-          <Field title="Текущий пробег, км">
-            <input required type="number" name="km" min={0} max={9999999} placeholder="0" />
-          </Field>
-        )}
         <Field title="Госномер">
           <input name="plate" maxLength={16} placeholder="А 123 ВС 77" defaultValue={c?.plate} />
         </Field>
@@ -183,7 +163,7 @@ export function CarForm({ vehicle: c }: { vehicle?: Car }) {
       <Actions
         remove={c ? remove : undefined}
         label={c ? 'Сохранить изменения' : 'Добавить автомобиль'}
-        disabled={busy}
+        disabled={busy || picker.loading}
       />
     </form>
   )

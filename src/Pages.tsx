@@ -301,6 +301,18 @@ export function GaragePage() {
                       <dd>Демо-автомобиль</dd>
                     </div>
                   )}
+                  {c.generation && (
+                    <div>
+                      <dt>Поколение</dt>
+                      <dd>{c.generation}</dd>
+                    </div>
+                  )}
+                  {c.color && (
+                    <div>
+                      <dt>Цвет кузова</dt>
+                      <dd>{c.color}</dd>
+                    </div>
+                  )}
                   <div>
                     <dt>Пробег</dt>
                     <dd>{fmt(mileage(c))} км</dd>

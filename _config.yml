@@ -2,6 +2,7 @@
 exclude:
   - src/
   - server/
+  - supabase/
   - shared/
   - scripts/
   - tests/
