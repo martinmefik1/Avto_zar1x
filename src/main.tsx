@@ -23,6 +23,7 @@ import {
 import { api, Store, pages, type Page, type Popup, useApp } from './context.ts'
 import { pagesBuild, mediaRoot } from './runtime.ts'
 import { example } from './demo.ts'
+import { Intro, firstWatch } from './Intro.tsx'
 import { Welcome, logoPath } from './Welcome.tsx'
 import { Overview } from './Overview.tsx'
 import { Costs, GaragePage, Journal, Service } from './Pages.tsx'
@@ -122,6 +123,7 @@ function Header({ page, exitDemo }: { page: Page | 'welcome'; exitDemo: () => vo
 }
 
 function App() {
+  const [intro, setIntro] = useState<'first' | 'replay' | null>(() => (firstWatch() ? 'first' : null))
   const [day, setDay] = useState(localDate)
   const [session, setSession] = useState<Snapshot | null>(null)
   const [garage, setGarage] = useState<Garage>({ selected: '', cars: [] })
@@ -165,6 +167,7 @@ function App() {
             ? await (await import('./cloud.ts')).resume()
             : null
           : await api<Snapshot | null>('session')
+        if (data && location.hash !== '#intro') setIntro(null)
         account(data)
         if (!pagesBuild && data && paying) {
           history.replaceState(null, '', location.pathname + location.hash)
@@ -190,6 +193,7 @@ function App() {
     }
     void load()
     const refresh = () => {
+      if (location.hash === '#intro') setIntro('first')
       setPage(route())
       setFilter(undefined)
       setPopup(null)
@@ -287,6 +291,18 @@ function App() {
         )}
       </div>
     )
+  if (intro && (intro === 'replay' || !user || location.hash === '#intro')) {
+    return (
+      <Intro
+        replay={intro === 'replay'}
+        finish={() => {
+          if (location.hash === '#intro')
+            history.replaceState(null, '', location.pathname + location.search)
+          setIntro(null)
+        }}
+      />
+    )
+  }
   return (
     <Store.Provider
       value={{
@@ -303,6 +319,11 @@ function App() {
         save,
         select,
         newCar,
+        watchIntro: () => {
+          if (lock.current) return
+          setPopup(null)
+          setIntro('replay')
+        },
         open,
         change: (c, m) => save({ ...garage, cars: garage.cars.map((i) => (i.id === c.id ? c : i)) }, m),
       }}

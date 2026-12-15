@@ -35,9 +35,13 @@ test('GitHub Pages открывает регистрацию до добавле
     if (r.status() >= 400) errors.push(r.url())
   })
   page.on('request', (req) => {
+    // WebKit exposes its own local media buffers as same-origin blob requests.
+    const target = new URL(req.url())
+    if (target.protocol === 'blob:' && target.origin === new URL(url).origin) return
     if (req.url().includes('/api/') || !req.url().startsWith(url)) errors.push(req.url())
   })
   await page.goto(url)
+  await page.getByRole('button', { name: 'Пропустить' }).click()
   await expect(page.getByRole('button', { name: 'Демо-режим' })).toBeVisible()
   await expect(page.locator('body')).not.toContainText('BMW')
   await expect(page.locator('.hero, .metric, .car-image, nav')).toHaveCount(0)
@@ -69,6 +73,7 @@ test('Переход из демо требует входа. Старый ло�
   page,
 }) => {
   await page.goto(siteUrl())
+  await page.getByRole('button', { name: 'Пропустить' }).click()
   const channel = 'https://youtube.com/@zarix_pro?si=jyfzdo8BPskD7wIH'
   const profile = page.locator('header .account')
   const modal = page.getByRole('dialog')
@@ -135,6 +140,7 @@ test('Демо открывается только по кнопке, в том 
   const start = page.getByRole('button', { name: 'Демо-режим' })
   const leave = page.getByRole('button', { name: 'Выйти из демо' })
   await page.goto(siteUrl() + '#journal')
+  await page.getByRole('button', { name: 'Пропустить' }).click()
   await expect(start).toBeVisible()
   await expect(page.locator('.entry, .task, .car-image')).toHaveCount(0)
   expect(photos).toHaveLength(0)
@@ -154,4 +160,57 @@ test('Демо открывается только по кнопке, в том 
   await expect(start).toBeVisible()
   await expect(page.locator('nav, .hero, .car-image, .metric')).toHaveCount(0)
   await expect(leave).toHaveCount(0)
+})
+
+test('Приветствие показывается один раз, звук, субтитры, перемотка и повторный просмотр работают', async ({
+  page,
+}) => {
+  const files: string[] = []
+  page.on('request', (req) => {
+    if (req.url().endsWith('.mp4')) files.push(req.url())
+  })
+  await page.goto(siteUrl())
+  const video = page.locator('video')
+  await expect(video).toHaveAttribute('src', './public/intro/v.mp4')
+  await expect(video).toHaveJSProperty('muted', true)
+  await expect
+    .poll(() => video.evaluate((v) => (v as HTMLVideoElement).currentTime), { timeout: 10000 })
+    .toBeGreaterThan(0.1)
+  await expect(page.locator('.intro-cue')).toContainText('заправку')
+  await page.getByRole('button', { name: 'Включить звук' }).click()
+  await expect(video).toHaveJSProperty('muted', false)
+  await page.getByRole('button', { name: 'Субтитры' }).click()
+  await expect(page.locator('.intro-cue')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Пауза' }).click()
+  await expect(video).toHaveJSProperty('paused', true)
+  await page.getByRole('slider').fill('44')
+  await page.getByRole('button', { name: 'Продолжить просмотр' }).click()
+  await expect(page.locator('.welcome')).toBeVisible({ timeout: 8000 })
+  expect(files.every((f) => f.endsWith('/v.mp4'))).toBe(true)
+  await page.reload()
+  await expect(page.locator('.welcome')).toBeVisible()
+  await expect(video).toHaveCount(0)
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.getByText('О проекте · 0:45').click()
+  await expect(video).toHaveAttribute('src', './public/intro/h.mp4')
+  await page.getByRole('button', { name: 'Закрыть' }).click()
+  await page.getByLabel('Профиль').click()
+  await page.getByText('Видео о проекте').click()
+  await expect(video).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.welcome')).toBeVisible()
+})
+test('Если видео не загрузилось, можно продолжить работу, а заставка не повторяется', async ({
+  page,
+}) => {
+  await page.route('**/*.mp4', (r) => r.abort())
+  await page.goto(siteUrl())
+  await page.getByText('Перейти на сайт').click()
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Демо-режим' })).toBeVisible()
+  await page.goto(siteUrl() + '#intro')
+  await page.reload()
+  await expect(page.getByText('Видео не загрузилось.', { exact: false })).toBeVisible()
+  await page.getByText('Перейти на сайт').click()
+  await expect(page.locator('.welcome')).toBeVisible()
 })

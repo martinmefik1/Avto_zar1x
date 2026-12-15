@@ -41,6 +41,7 @@ export interface AppContext {
   save: (g: Garage, message?: string) => Promise<boolean>
   change: (c: Car, message?: string) => Promise<boolean>
   newCar: () => void
+  watchIntro: () => void
   select: (id: string) => Promise<void>
   account: (data: Snapshot | null) => void
   toast: (s: string) => void

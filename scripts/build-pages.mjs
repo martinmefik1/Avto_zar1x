@@ -10,6 +10,7 @@ await build({
 const html = await readFile('site/index.html', 'utf8')
 const policy = [
   "default-src 'self'",
+  "script-src 'self'",
   "object-src 'none'",
   "base-uri 'none'",
   "form-action 'none'",

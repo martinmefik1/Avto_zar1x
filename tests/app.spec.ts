@@ -4,6 +4,7 @@ test.beforeEach(async ({ page }) => {
   page.on('pageerror', (e) => {
     throw e
   })
+  await page.addInitScript(() => localStorage.setItem('autozar1x-intro-v1', '1'))
   await page.goto('/')
   await expect(page.getByRole('button', { name: 'Демо-режим' })).toBeVisible()
 })

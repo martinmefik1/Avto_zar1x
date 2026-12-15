@@ -1,4 +1,4 @@
-import { Play, Plus } from 'lucide-react'
+import { Play, Plus, CirclePlay } from 'lucide-react'
 import { useApp } from './context.ts'
 
 export const logoPath = 'M10 1h37l-4 8-24 16h20l-4 8H1l4-8L29 9H6zM6 13h13l-9 6H3z'
@@ -33,7 +33,7 @@ function Dial() {
 }
 
 export function Welcome({ startDemo }: { startDemo: () => void }) {
-  const { newCar, busy } = useApp()
+  const { newCar, busy, watchIntro } = useApp()
   return (
     <section className="welcome" aria-labelledby="welcome-title">
       <Dial />
@@ -49,6 +49,9 @@ export function Welcome({ startDemo }: { startDemo: () => void }) {
           Демо-режим
         </button>
       </div>
+      <button className="replay-intro" disabled={busy} onClick={watchIntro}>
+        <CirclePlay size={16} />О проекте · 0:45
+      </button>
     </section>
   )
 }

@@ -1,6 +1,7 @@
 import { pagesBuild } from './runtime.ts'
 import { useEffect, useState, type FormEvent } from 'react'
 import {
+  CirclePlay,
   ChartSpline,
   ChevronRight,
   CarFront,
@@ -220,7 +221,7 @@ export function Recovery({
   )
 }
 export function Profile() {
-  const { user, account, toast, open, garage, day, save, pro, run } = useApp()
+  const { user, account, toast, open, garage, day, save, pro, run, watchIntro } = useApp()
   function logout(remove = false) {
     void run(async () => {
       if (pagesBuild) await (await import('./cloud.ts')).logout(remove)
@@ -248,6 +249,12 @@ export function Profile() {
         </div>
       )}
       <div className="section-list">
+        <button className="row" onClick={watchIntro}>
+          <CirclePlay size={20} />
+          <b className="row-main">Видео о проекте</b>
+          <small>0:45</small>
+          <ChevronRight size={17} />
+        </button>
         <button className="row" onClick={() => open({ type: 'pro' })}>
           <Crown className="lime" size={20} />
           <b className="row-main">{pro ? 'Моя подписка PRO' : 'Перейти на PRO'}</b>
