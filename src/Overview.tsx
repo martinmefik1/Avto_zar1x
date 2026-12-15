@@ -1,3 +1,4 @@
+import { Tools } from './Estimate.tsx'
 import { Assistant } from './Assistant.tsx'
 import {
   ArrowDownRight,
@@ -194,6 +195,7 @@ export function Overview() {
         </button>
       </section>
       <Metrics />
+      <Tools />
       <div className="lists">
         <section className="card panel">
           <PanelTitle title="Ближайшее ТО" page="service" />

@@ -4,7 +4,7 @@ test.beforeEach(async ({ page }) => {
   page.on('pageerror', (e) => {
     throw e
   })
-  await page.addInitScript(() => localStorage.setItem('autozar1x-intro-v1', '1'))
+  await page.addInitScript(() => localStorage.setItem('autozar1x-intro-v2', '1'))
   await page.goto('/')
   await expect(page.getByRole('button', { name: 'Демо-режим' })).toBeVisible()
 })
@@ -67,7 +67,10 @@ test('Автомобиль, история, повторное ТО, расхо�
   await page.getByRole('link', { name: 'Расходы' }).click()
   await expect(page.locator('.donut')).toContainText('29 400')
   await page.getByText('Прогноз и отчёт').click()
-  await dialog.getByText('Попробовать бесплатно').click()
+  await dialog
+    .locator('input[id=promo]')
+    .fill((await import('node:fs')).readFileSync('data/local-code.txt', 'utf8'))
+  await dialog.getByRole('button', { name: 'Активировать', exact: true }).click()
   await dialog.getByText('Открыть прогноз и отчёт').click()
   const [report] = await Promise.all([
     page.waitForEvent('download'),

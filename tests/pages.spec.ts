@@ -52,6 +52,7 @@ test('GitHub Pages открывает регистрацию до добавле
   await modal.locator('[name=email]').fill('mismatch@example.org')
   await modal.locator('[name=password]').fill('abc-12345')
   await modal.locator('[name=repeat]').fill('abc-12346')
+  await modal.locator('[name=word]').fill('фраза для теста входа')
   await modal.getByRole('button', { name: 'Создать аккаунт' }).click()
   await expect(modal).toContainText('Пароли не совпадают')
   await modal.getByRole('button', { name: 'Войти', exact: true }).click()
@@ -63,7 +64,7 @@ test('GitHub Pages открывает регистрацию до добавле
   await expect(modal.getByText('Создать аккаунт')).toBeVisible()
   await expect(modal.getByText('Скачать резервную копию')).toBeVisible()
   await modal.getByText('Тарифы и промокоды').click()
-  await expect(modal).toContainText('14 дней бесплатно')
+  await expect(modal).toContainText('Бесплатный тариф рассчитан на один автомобиль')
   await modal.getByText('Создать аккаунт').click()
   await expect(modal.locator('[name=email]')).toBeVisible()
   expect(errors).toEqual([])
@@ -171,28 +172,28 @@ test('Приветствие показывается один раз, звук,
   })
   await page.goto(siteUrl())
   const video = page.locator('video')
-  await expect(video).toHaveAttribute('src', './public/intro/v.mp4')
+  await expect(video).toHaveAttribute('src', './public/intro/road-v.mp4')
   await expect(video).toHaveJSProperty('muted', true)
   await expect
     .poll(() => video.evaluate((v) => (v as HTMLVideoElement).currentTime), { timeout: 10000 })
     .toBeGreaterThan(0.5)
-  await expect(page.locator('.intro-cue')).toContainText('заправку')
+  await expect(page.locator('.intro-cue')).toContainText('тысяча километров')
   await page.getByRole('button', { name: 'Включить звук' }).click()
   await expect(video).toHaveJSProperty('muted', false)
   await page.getByRole('button', { name: 'Субтитры' }).click()
   await expect(page.locator('.intro-cue')).toHaveCount(0)
   await page.getByRole('button', { name: 'Пауза' }).click()
   await expect(video).toHaveJSProperty('paused', true)
-  await page.getByRole('slider').fill('44')
+  await page.getByRole('slider').fill('59')
   await page.getByRole('button', { name: 'Продолжить просмотр' }).click()
   await expect(page.locator('.welcome')).toBeVisible({ timeout: 8000 })
-  expect(files.every((f) => f.endsWith('/v.mp4'))).toBe(true)
+  expect(files.every((f) => f.endsWith('/road-v.mp4'))).toBe(true)
   await page.reload()
   await expect(page.locator('.welcome')).toBeVisible()
   await expect(video).toHaveCount(0)
   await page.setViewportSize({ width: 1280, height: 720 })
-  await page.getByText('О проекте · 0:45').click()
-  await expect(video).toHaveAttribute('src', './public/intro/h.mp4')
+  await page.getByText('О проекте · 1:00').click()
+  await expect(video).toHaveAttribute('src', './public/intro/road-h.mp4')
   await page.getByRole('button', { name: 'Закрыть' }).click()
   await expect(page.locator('.welcome')).toBeVisible()
 })
@@ -202,7 +203,7 @@ test('О проекте возвращает в профиль после про
   await page.getByLabel('Профиль').click()
   const about = page.getByRole('region', { name: 'О проекте' })
   const replay = about.getByRole('button', { name: /Смотреть ещё раз/ })
-  await expect(about.locator('img')).toHaveJSProperty('naturalWidth', 368)
+  await expect(about.locator('img')).toHaveJSProperty('naturalWidth', 3840)
   await replay.click()
   const player = page.getByRole('dialog', { name: 'Видео о проекте' })
   const video = player.locator('video')
@@ -210,7 +211,7 @@ test('О проекте возвращает в профиль после про
   await expect
     .poll(() => video.evaluate((v) => (v as HTMLVideoElement).currentTime))
     .toBeGreaterThan(0.5)
-  await player.getByRole('slider').fill('44')
+  await player.getByRole('slider').fill('59')
   await expect(player).toHaveCount(0, { timeout: 8000 })
   await expect(replay).toBeVisible()
   await replay.click()
@@ -244,12 +245,12 @@ test('Если видео не загрузилось, можно продолж
 })
 
 test('При сбое основного видео загружается лёгкий MP4, перемотка доступна', async ({ page }) => {
-  await page.route('**/v.mp4', (r) => r.abort())
+  await page.route('**/road-v.mp4', (r) => r.abort())
   await page.goto(siteUrl())
   const playback = () =>
     page.locator('video').evaluate((el) => {
       const v = el as HTMLVideoElement
-      return v.currentSrc.endsWith('/v-lite.mp4') && v.videoWidth === 480 && !v.paused
+      return v.currentSrc.endsWith('/road-v-lite.mp4') && v.videoWidth === 480 && !v.paused
         ? v.currentTime
         : 0
     })
@@ -277,7 +278,7 @@ test('После восстановления сети видео можно з�
 test('Кольцо расходов круглое с записями и без них, поездка в демо, выбор Go и Pro', async ({
   page,
 }) => {
-  await page.addInitScript(() => localStorage.setItem('autozar1x-intro-v1', '1'))
+  await page.addInitScript(() => localStorage.setItem('autozar1x-intro-v2', '1'))
   await page.goto(siteUrl())
   await page.getByText('Демо-режим', { exact: true }).click()
   async function checkCircle() {
@@ -357,7 +358,7 @@ test('Если горизонтальное видео зависло без о�
   const stuck = new Promise<void>((r) => {
     release = r
   })
-  await page.route('**/h.mp4', async (route) => {
+  await page.route('**/road-h.mp4', async (route) => {
     await stuck
     await route.abort().catch(() => {})
   })
@@ -368,7 +369,7 @@ test('Если горизонтальное видео зависло без о�
         () =>
           page.locator('video').evaluate((v) => {
             const video = v as HTMLVideoElement
-            return video.currentSrc.endsWith('/h-lite.mp4') && video.videoHeight === 480
+            return video.currentSrc.endsWith('/road-h-lite.mp4') && video.videoHeight === 480
               ? video.currentTime
               : 0
           }),

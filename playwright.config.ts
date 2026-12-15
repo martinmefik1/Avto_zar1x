@@ -11,7 +11,7 @@ export default defineConfig({
     launchOptions: { executablePath: process.env.CHROMIUM_PATH },
   },
   webServer: {
-    command: 'node server/index.ts',
+    command: 'node tests/local-server.mjs',
     env: {
       PORT: '3123',
       DATABASE_PATH: ':memory:',

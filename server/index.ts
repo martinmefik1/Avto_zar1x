@@ -187,17 +187,6 @@ api.post('/billing/redeem', limit(12), express.json({ limit: '2kb' }), (req, res
   redeem(user.id, z.string().max(80).parse(req.body.promo))
   respond(res, user.id)
 })
-api.post('/billing/trial', (req, res) => {
-  const user = authenticated(req)
-  const now = Date.now()
-  const r = db
-    .prepare(
-      'UPDATE users SET trial_used=1,pro_until=?,go_until=CASE WHEN go_until>? THEN go_until+? ELSE go_until END WHERE id=? AND trial_used=0 AND pro_until<=?',
-    )
-    .run(now + 14 * DAY, now, 14 * DAY, user.id, now)
-  if (!r.changes) throw new Problem(409, 'Пробный период уже использован.')
-  respond(res, user.id)
-})
 api.post('/billing/pay', limit(15), async (req, res) =>
   res.json(await createPayment(authenticated(req).id)),
 )

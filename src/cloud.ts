@@ -2,10 +2,17 @@ import { createClient } from '@supabase/supabase-js'
 import { garageSchema, type Garage, type Snapshot, type Account } from '../shared/model.ts'
 import { cloudUrl, publishableKey } from './runtime.ts'
 
+// Migrate sessions in place. Never persist a password, phrase or unwrapped garage key.
+const keyName = 'az1-auth-v1'
+const prior = sessionStorage.getItem(keyName)
+if (prior) {
+  if (!localStorage.getItem(keyName)) localStorage.setItem(keyName, prior)
+  sessionStorage.removeItem(keyName)
+}
 const client = createClient(cloudUrl, publishableKey, {
   auth: {
     storageKey: 'az1-auth-v1',
-    storage: window.sessionStorage,
+    storage: window.localStorage,
     detectSessionInUrl: false,
     persistSession: true,
     autoRefreshToken: true,
@@ -19,7 +26,7 @@ let current: ({ id: string; key: CryptoKey } & Access) | undefined
 function hex(bytes: Uint8Array) {
   return Array.from(bytes, (n) => n.toString(16).padStart(2, '0')).join('')
 }
-async function derive(email: string, password: string) {
+async function derive(email: string, password: string, purpose = 'az1-key-v1:') {
   const address = email.trim().toLowerCase()
   const digest = hex(
     new Uint8Array(await crypto.subtle.digest('SHA-256', encoder.encode('az1-email-v1:' + address))),
@@ -32,7 +39,7 @@ async function derive(email: string, password: string) {
       {
         name: 'PBKDF2',
         hash: 'SHA-256',
-        salt: encoder.encode('az1-key-v1:' + address),
+        salt: encoder.encode(purpose + address),
         iterations: 600000,
       },
       material,
@@ -95,7 +102,7 @@ async function openKey(token: string, id: string) {
   material.fill(0)
 }
 
-async function membership(operation: 'trial' | 'status' | 'redeem', promo?: string): Promise<Access> {
+async function membership(operation: 'status' | 'redeem', promo?: string): Promise<Access> {
   const { data, error } = await client.rpc('autozar1x_membership', { operation, promo: promo ?? null })
   if (error)
     throw Error(
@@ -104,7 +111,7 @@ async function membership(operation: 'trial' | 'status' | 'redeem', promo?: stri
         : 'Не удалось проверить тариф. Повторите позже.',
     )
   if (data?.error === 'limit') throw Error('Слишком много попыток. Попробуйте через 15 минут.')
-  if (data?.error === 'used_trial') throw Error('Пробный период уже использован или Pro активен.')
+  if (data?.error === 'covered') throw Error('Подписка уже бессрочная. Промокод не списан.')
   if (data?.error) throw Error('Промокод недействителен, истёк или уже использован.')
   if (
     !Number.isSafeInteger(data?.proUntil) ||
@@ -114,7 +121,7 @@ async function membership(operation: 'trial' | 'status' | 'redeem', promo?: stri
     throw Error('Не удалось проверить тариф.')
   return { proUntil: data.proUntil, goUntil: data.goUntil, trialUsed: data.trialUsed }
 }
-async function checkMembership(operation: 'trial' | 'status' | 'redeem', promo?: string) {
+async function checkMembership(operation: 'status' | 'redeem', promo?: string) {
   const {
     data: { session },
   } = await client.auth.getSession()
@@ -125,7 +132,7 @@ async function checkMembership(operation: 'trial' | 'status' | 'redeem', promo?:
   Object.assign(current, access)
   return current
 }
-export async function activate(operation: 'trial' | 'redeem' | 'status', promo?: string) {
+export async function activate(operation: 'redeem' | 'status', promo?: string) {
   const { id } = await checkMembership(operation, promo)
   return load(id)
 }
@@ -167,7 +174,7 @@ async function callAccount(body: Record<string, string>, token?: string) {
   const data = await res.json()
   if (!res.ok) {
     const msgs: Record<string, string> = {
-      recovery: 'Проверьте почту и одноразовый код восстановления.',
+      recovery: 'Проверьте почту и код или кодовое слово. Если данные утеряны, обратитесь в поддержку.',
       credentials: 'Неверная почта или пароль.',
       unavailable: 'Не удалось создать аккаунт. Если вы уже регистрировались, войдите.',
       limit: 'Слишком много попыток. Повторите через 15 минут.',
@@ -216,7 +223,7 @@ export async function resume() {
     await openKey(session.access_token, id)
     return await load(id)
   } catch (e) {
-    await logout()
+    current = undefined
     throw e
   }
 }
@@ -227,10 +234,12 @@ export async function signIn(
   password: string,
   initial: Garage,
   code?: string,
+  word?: string,
 ) {
   const { digest, credential } = await derive(email, password)
   const tokens = await callAccount({
-    action: code ? 'reset' : register ? 'register' : 'login',
+    ...(word ? { word: await wordProof(word) } : {}),
+    action: code || (!register && word) ? 'reset' : register ? 'register' : 'login',
     digest,
     credential,
     ...(code ? { code: code.toLowerCase().replace(/[-\s]/g, '') } : {}),
@@ -275,5 +284,67 @@ export async function logout(remove = false) {
   }
   current = undefined
   await client.auth.signOut({ scope: 'local' })
-  sessionStorage.removeItem('az1-auth-v1')
+  sessionStorage.removeItem(keyName)
+  localStorage.removeItem(keyName)
+}
+
+async function wordProof(value: string) {
+  const phrase = value.normalize('NFKC').trim().toLowerCase().replace(/\s+/g, ' ')
+  if (phrase.length < 10) throw Error('Кодовое слово или фраза должны содержать хотя бы 10 символов.')
+  return (await derive('', phrase, 'az1-word-v1:')).credential
+}
+async function sessionForOwner() {
+  const {
+    data: { session },
+  } = await client.auth.getSession()
+  if (!current || !session || current.id !== session.user.id) throw Error('Войдите снова.')
+  return session
+}
+export async function setWord(value: string) {
+  const session = await sessionForOwner()
+  await callAccount({ action: 'word', word: await wordProof(value) }, session.access_token)
+}
+export async function social<T>(op: string, args: Record<string, unknown> = {}): Promise<T> {
+  const session = await sessionForOwner()
+  const { data, error } = await client.rpc('autozar1x_social', { op, args })
+  const messages: Record<string, string> = {
+    taken: 'Этот ID уже занят. Выберите другой.',
+    slug: 'Выберите другой ID. От 3 до 24 латинских букв, цифр или знаков _.',
+    limit: 'Слишком много запросов. Повторите через 15 минут.',
+    missing: 'Публикация или профиль недоступны.',
+    profile: 'Сначала создайте профиль водителя.',
+    plan: 'Лимит публикаций исчерпан. В Pro нет месячного лимита.',
+  }
+  if (error || data?.error)
+    throw Error(messages[data?.error] || 'Действие не выполнено. Проверьте поля и подключение.')
+  if (op === 'post' || (op === 'feed' && !args.slug && data.mine && !args.before))
+    void fetch(cloudUrl + '/functions/v1/telegram-admin/dispatch', {
+      method: 'POST',
+      headers: { apikey: publishableKey, Authorization: 'Bearer ' + session.access_token },
+    }).catch(() => {})
+  if (['comment', 'post', 'seen'].includes(op)) window.dispatchEvent(new Event('az-inbox'))
+  return data as T
+}
+export async function sbp(op: 'config' | 'create' | 'check', tier?: string, id?: string) {
+  const session = await sessionForOwner()
+  const { data, error } = await client.functions.invoke('sbp', {
+    body: { op, tier: tier?.toLowerCase(), id },
+    headers: { Authorization: 'Bearer ' + session.access_token },
+  })
+  if (error || data?.error || (!data?.ready && op === 'create' && !data?.url))
+    throw Error(
+      data?.error === 'covered'
+        ? 'Бессрочная подписка уже действует.'
+        : 'Не удалось проверить платёж. Повторите проверку позже.',
+    )
+  return data as {
+    url?: string
+    ready?: boolean
+    tier: 'go' | 'pro'
+    id?: string
+    test?: boolean
+    canceled?: boolean
+    paid?: boolean
+    untilMs?: number
+  }
 }

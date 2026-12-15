@@ -19,12 +19,13 @@ export const pages = {
 }
 export type Page = keyof typeof pages
 export type Popup =
-  | { type: 'entry'; entry?: Entry; kind?: Kind; task?: Task }
+  | { type: 'community' }
+  | { type: 'entry'; scan?: boolean; entry?: Entry; kind?: Kind; task?: Task }
   | { type: 'editTask'; task?: Task }
   | { type: 'task'; task: Task }
   | { type: 'car'; vehicle?: Car }
   | { type: 'editProfile'; editing: boolean }
-  | { type: 'budget' | 'trip' | 'book' }
+  | { type: 'budget' | 'trip' | 'book' | 'estimate' }
   | { type: 'pro'; tier?: 'Go' | 'Pro' }
   | { type: 'recovery'; code: string; thenCar?: boolean; thenPro?: boolean }
   | { type: 'auth'; register?: boolean; thenPro?: boolean; thenCar?: boolean }

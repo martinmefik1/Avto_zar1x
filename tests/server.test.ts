@@ -36,7 +36,7 @@ function browser() {
     return result
   }
 }
-test('Права, отдельные аккаунты, конфликты версий, пробный период и выход', async () => {
+test('Права, отдельные аккаунты, конфликты версий, отключение пробного периода и выход', async () => {
   const alice = browser(),
     other = browser()
   const driver = { name: 'Анна', city: 'Владимир', drivingSince: 2019 }
@@ -58,13 +58,14 @@ test('Права, отдельные аккаунты, конфликты вер
   await alice('garage', 403, { garage: twoCars, version: 1 }, 'PUT')
   await alice(url, 403)
   await alice('billing/pay', 503, {})
-  await alice('billing/trial', 200, {})
-  await alice('billing/trial', 409, {})
+  const { issue } = await import('../server/promo.ts')
+  await alice('billing/trial', 404, {})
+  await alice('billing/redeem', 200, { promo: issue('Pro', 14, 1) })
   await alice('garage', 200, { version: 1, garage: twoCars }, 'PUT')
   await alice('garage', 409, { version: 1, garage }, 'PUT')
   await alice(url, 200)
   await alice(url + '/csv', 200)
-  await other('billing/trial', 200, {})
+  await other('billing/redeem', 200, { promo: issue('Pro', 14, 1) })
   await other(url, 404)
   await alice('logout', 200, {})
   await alice(url, 401)

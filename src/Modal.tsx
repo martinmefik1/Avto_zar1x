@@ -8,10 +8,18 @@ import { TaskDetails, TaskForm } from './Tasks.tsx'
 import { Empty, Row, TaskRow } from './components.tsx'
 import { DriverForm } from './Driver.tsx'
 import { Auth, Pro, Profile, Report, Recovery } from './Account.tsx'
+import { Estimate } from './Estimate.tsx'
+import { Help } from './Support.tsx'
+import { Community } from './Community.tsx'
+import { Inbox } from './Inbox.tsx'
 import { Budget, Book, Trip } from './Planning.tsx'
 
 function content(m: Popup): [string, ReactNode] {
   switch (m.type) {
+    case 'estimate':
+      return ['Проверка сметы', <Estimate />]
+    case 'community':
+      return ['Сообщество', <Community />]
     case 'car':
       return [m.vehicle ? 'Изменить автомобиль' : 'Новый автомобиль', <CarForm vehicle={m.vehicle} />]
     case 'entry':
@@ -95,7 +103,8 @@ export function Modal({ popup, message }: { popup: Popup; message: string }) {
     popup.type === 'budget' && plan === 'Free'
       ? 'Go'
       : !pro &&
-          (popup.type === 'book' ||
+          (popup.type === 'estimate' ||
+            popup.type === 'book' ||
             popup.type === 'report' ||
             (popup.type === 'trip' && car?.id !== demoId))
         ? 'Pro'
@@ -125,6 +134,7 @@ export function Modal({ popup, message }: { popup: Popup; message: string }) {
       <div className="dialog-inner">
         <div className="panel-title dialog-title">
           <h2 id="modal-title">{title}</h2>
+          <Help />
           <button className="close" onClick={() => open(null)} aria-label="Закрыть" disabled={busy}>
             <X size={21} />
           </button>
@@ -189,10 +199,17 @@ function Selector() {
 }
 function Notifications({ health = false }: { health?: boolean }) {
   const { car, go, day, open } = useApp()
-  if (!car) return <Empty icon={Bell}>Добавьте автомобиль для уведомлений</Empty>
+  if (!car)
+    return (
+      <>
+        <Inbox />
+        <Empty icon={Bell}>Добавьте автомобиль для уведомлений о ТО</Empty>
+      </>
+    )
   const items = schedule(car, day).filter((s) => s.soon)
   return (
     <>
+      {!health && <Inbox />}
       <p>
         {car.name} · {car.id === demoId ? 'Демо · ' : ''}
         {fmt(mileage(car))} км

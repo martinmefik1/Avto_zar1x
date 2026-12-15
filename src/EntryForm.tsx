@@ -11,6 +11,7 @@ import {
   uid,
 } from '../shared/model.ts'
 import { fmt, useApp } from './context.ts'
+import { Scanner } from './Scanner.tsx'
 import { icons } from './components.tsx'
 
 export function Field({
@@ -76,7 +77,17 @@ export const read = (fd: FormData, key: string) => String(fd.get(key) ?? '').tri
 export const number = (fd: FormData, key: string) => (read(fd, key) ? Number(read(fd, key)) : undefined)
 
 const quick: Kind[] = ['fuel', 'service', 'repair']
-export function EntryForm({ entry, kind, task }: { entry?: Entry; kind?: Kind; task?: Task }) {
+export function EntryForm({
+  entry,
+  kind,
+  task,
+  scan,
+}: {
+  scan?: boolean
+  entry?: Entry
+  kind?: Kind
+  task?: Task
+}) {
   const { car, change, open, toast, day } = useApp()
   const [type, set] = useState<Kind>(
     entry?.kind ??
@@ -92,6 +103,7 @@ export function EntryForm({ entry, kind, task }: { entry?: Entry; kind?: Kind; t
     entry?.km?.toString() ?? (!entry && !isKm && km ? String(km) : ''),
   )
   const [title, setTitle] = useState(entry?.title ?? task?.title ?? '')
+  const [receipt, link] = useState(entry?.receipt)
   const [cost, setCost] = useState(String(entry?.cost || task?.budget || ''))
   const [liters, setLiters] = useState(String(entry?.liters || ''))
   const needsKm = isKm || isFuel || !!task?.intervalKm
@@ -111,6 +123,7 @@ export function EntryForm({ entry, kind, task }: { entry?: Entry; kind?: Kind; t
       kind: type,
       title: isKm ? 'Обновление пробега' : title.trim() || categories[type],
       km: odometer,
+      receipt: isKm || isNote ? undefined : receipt,
       cost: isNote || isKm ? 0 : Number(cost),
       place: read(fd, 'place'),
       note: read(fd, 'note'),
@@ -191,6 +204,21 @@ export function EntryForm({ entry, kind, task }: { entry?: Entry; kind?: Kind; t
             </select>
           </Field>
         )
+      )}
+      {!isKm && !isNote && (
+        <Scanner
+          auto={scan}
+          linked={receipt}
+          exclude={entry?.id}
+          clear={() => link(undefined)}
+          apply={(r) => {
+            if (r.date !== day && !entry && reading === String(km)) setReading('')
+            setDate(r.date)
+            setCost(String(r.cost))
+            link(r.id)
+            if (!isFuel && !title) setTitle(categories[type])
+          }}
+        />
       )}
       {isKm && <p className="hint">Сейчас на одометре {fmt(km)} км</p>}
       <div className="form-grid">

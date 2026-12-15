@@ -1,3 +1,5 @@
+import { Support, Contacts } from './Support.tsx'
+import { UsersRound, ScanLine, KeyRound } from 'lucide-react'
 import { mediaRoot, pagesBuild } from './runtime.ts'
 import { useEffect, useState, type FormEvent } from 'react'
 import {
@@ -29,6 +31,7 @@ export function Auth({
   thenCar?: boolean
 }) {
   const { account, open, toast, run, garage, busy } = useApp()
+  const [byWord, useWord] = useState(false)
   const [reset, setReset] = useState(false)
   const [email, setEmail] = useState('')
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -36,8 +39,17 @@ export function Auth({
     const fd = new FormData(event.currentTarget)
     const password = String(fd.get('password'))
     const address = email.trim().toLowerCase()
-    const code = reset ? String(fd.get('code')).trim() : undefined
-    if (reset && !code) return toast('Укажите резервный код.')
+    const word =
+      pagesBuild && (register || (reset && byWord)) ? String(fd.get('word') || '').trim() : undefined
+    const code = reset && !byWord ? String(fd.get('code')).trim() : undefined
+    if (
+      word !== undefined &&
+      (word.length < 10 ||
+        word.toLowerCase() === password.toLowerCase() ||
+        word.toLowerCase() === address)
+    )
+      return toast('Придумайте отдельную кодовую фразу от 10 символов.')
+    if (reset && !byWord && !code) return toast('Укажите резервный код.')
     if ((register || reset) && password !== fd.get('repeat'))
       return toast('Пароли не совпадают. Повторите пароль.')
     if (!/^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/.test(address)) return toast('Введите электронную почту.')
@@ -49,7 +61,7 @@ export function Auth({
         selected: cars.find((c) => c.id === garage.selected)?.id ?? cars[0]?.id ?? '',
       }
       const result = pagesBuild
-        ? await (await import('./cloud.ts')).signIn(register, address, password, initial, code)
+        ? await (await import('./cloud.ts')).signIn(register, address, password, initial, code, word)
         : await api<Snapshot>(register ? 'register' : 'login', {
             email: address,
             password,
@@ -110,6 +122,15 @@ export function Auth({
             />
           </Field>
           {reset && (
+            <div className="auth-tabs">
+              {['Резервный код', 'Кодовое слово'].map((l, i) => (
+                <button type="button" key={l} aria-pressed={byWord === !!i} onClick={() => useWord(!!i)}>
+                  {l}
+                </button>
+              ))}
+            </div>
+          )}
+          {reset && !byWord && (
             <Field title="Одноразовый резервный код">
               <input
                 autoComplete="off"
@@ -145,14 +166,38 @@ export function Auth({
               />
             </Field>
           )}
+          {pagesBuild && (register || (reset && byWord)) && (
+            <Field title={register ? 'Придумайте кодовое слово' : 'Кодовое слово'}>
+              <input
+                name="word"
+                type="password"
+                autoComplete="off"
+                minLength={10}
+                maxLength={128}
+                placeholder="Секретная фраза от 10 символов"
+                required
+              />
+              {register && (
+                <small>
+                  Для восстановления доступа. Выберите длинную фразу, которую знаете только вы.
+                  Используйте её отдельно от пароля.
+                </small>
+              )}
+            </Field>
+          )}
         </div>
+        {reset && (
+          <div className="recover-help">
+            Нет ни кода, ни кодового слова? Обратитесь в поддержку. <Contacts />
+          </div>
+        )}
         <p className="hint">
           {register
             ? (garage.cars.some((c) => c.id !== demoId) ? 'Текущий гараж перенесётся в аккаунт. ' : '') +
               'Письмо с подтверждением не потребуется. ' +
               (pagesBuild ? 'После регистрации сохраните резервный код.' : 'Сохраните пароль.')
             : reset
-              ? 'Прежний пароль и код перестанут действовать. Данные гаража сохранятся.'
+              ? 'Пароль и резервный код изменятся. Данные гаража сохранятся.'
               : 'Используйте почту и пароль, указанные при регистрации.'}
         </p>
         <Actions
@@ -233,6 +278,16 @@ export function Profile() {
   return (
     <>
       <ProfileSummary />
+      {pagesBuild && user && (
+        <button className="tool-row" onClick={() => open({ type: 'community' })}>
+          <UsersRound />
+          <span>
+            <b>Профиль водителя и лента</b>
+            <small>Публичный ID, автомобили и публикации</small>
+          </span>
+          <ChevronRight />
+        </button>
+      )}
       {!user && (
         <p className="hint">
           Войдите, чтобы пользоваться личным гаражом на разных устройствах. Демо доступно без входа.
@@ -257,8 +312,8 @@ export function Profile() {
             <b id="about-title">О проекте</b>
             <span>Смотреть ещё раз</span>
           </span>
-          <img src={mediaRoot + 'intro/about.webp'} alt="" width="368" height="184" />
-          <small>0:45</small>
+          <img src={mediaRoot + 'intro/studio.webp'} alt="" width="368" height="184" />
+          <small>1:00</small>
         </button>
       </section>
       <div className="section-list">
@@ -373,32 +428,116 @@ export function Profile() {
           </>
         )}
       </div>
+      {pagesBuild && user && (
+        <details className="phrase">
+          <summary>
+            <KeyRound size={18} /> Изменить кодовое слово
+          </summary>
+          <form
+            className="stack"
+            onSubmit={(e) => {
+              e.preventDefault()
+              const form = e.currentTarget
+              const value = String(new FormData(form).get('phrase') || '')
+              void run(async () => {
+                await (await import('./cloud.ts')).setWord(value)
+                form.reset()
+                toast('Кодовое слово сохранено')
+              })
+            }}
+          >
+            <input
+              aria-label="Новое кодовое слово"
+              placeholder="Новая секретная фраза"
+              autoComplete="off"
+              name="phrase"
+              type="password"
+              minLength={10}
+              maxLength={128}
+              required
+            />
+            <button className="btn secondary" disabled={busy}>
+              Сохранить фразу
+            </button>
+          </form>
+        </details>
+      )}
+      <Support />
       <Creator />
+      <small className="credits">
+        <a
+          href="https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept"
+          target="_blank"
+          rel="noreferrer"
+        >
+          Car Concept
+        </a>{' '}
+        · Eric Chadwick © 2024 Darmstadt Graphics Group GmbH ·{' '}
+        <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">
+          CC BY 4.0
+        </a>
+        . Адаптация модели, свет и материалы AutoZar1x.
+      </small>
     </>
   )
 }
 
 const benefits = {
   Go: [
+    ...(pagesBuild ? ['До 5 постов в месяц в сообществе'] : []),
     'Два автомобиля с отдельными журналами',
     'Месячный бюджет, остаток на день и предупреждения о перерасходе',
   ],
   Pro: [
+    'Проверка сметы СТО по журналу и плану ТО',
+    'Сканер чеков с защитой от повторного учёта',
+    ...(pagesBuild ? ['Публикации без месячного лимита'] : []),
     'Всё из Go и до 15 автомобилей',
     'Стоимость поездки и проверка сроков ТО до выезда',
     'Сервисная книжка для продажи без VIN и номера',
     'Прогноз расходов на 30 дней и журнал в CSV',
   ],
 }
-function until(ms: number) {
-  return new Date(ms).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' })
+export function until(ms: number) {
+  return ms >= 8640000000000000
+    ? 'бессрочно'
+    : 'до ' +
+        new Date(ms).toLocaleString('ru-RU', {
+          dateStyle: 'long',
+          timeStyle: 'short',
+          timeZone: 'Europe/Moscow',
+        }) +
+        ' МСК'
+}
+export function activated(tier: string, ms: number) {
+  return 'Подписка ' + tier + ' активирована ' + until(ms)
 }
 export function Pro({ tier }: { tier?: 'Go' | 'Pro' }) {
   const { user, plan, pro, car, run, account, open, toast, busy } = useApp()
   const [selected, select] = useState(tier ?? (plan === 'Go' ? 'Go' : 'Pro'))
   const [code, setCode] = useState('')
-  function update(op: 'trial' | 'redeem' | 'pay' | 'check') {
+  const [sbp, configure] = useState<{ ready?: boolean; test?: boolean }>({})
+  useEffect(() => {
+    if (pagesBuild && user)
+      void import('./cloud.ts')
+        .then((c) => c.sbp('config'))
+        .then(configure)
+        .catch(() => {})
+  }, [user?.id])
+  function update(op: 'redeem' | 'pay' | 'check') {
     void run(async () => {
+      if (pagesBuild && op === 'pay') {
+        const r = await (await import('./cloud.ts')).sbp('create', selected)
+        if (!r.url) throw Error('Ссылка на оплату недоступна.')
+        if (r.id) localStorage.setItem('az-order-' + user?.id, r.id)
+        location.assign(r.url)
+        return
+      }
+      const pending = pagesBuild && op === 'check' ? localStorage.getItem('az-order-' + user?.id) : null
+      const checked = pending
+        ? await (await import('./cloud.ts')).sbp('check', undefined, pending)
+        : null
+      if (checked?.canceled || checked?.paid) localStorage.removeItem('az-order-' + user?.id)
       if (op === 'pay') {
         const { url } = await api<{ url: string }>('billing/pay', {})
         location.assign(url)
@@ -414,12 +553,19 @@ export function Pro({ tier }: { tier?: 'Go' | 'Pro' }) {
       open({ type: 'pro' })
       select(active === 'Free' ? 'Pro' : active)
       setCode('')
+      const upgraded = result.user.proUntil > (user?.proUntil || 0)
+      const gained = upgraded ? 'Pro' : 'Go'
+      const valid = upgraded ? result.user.proUntil : result.user.goUntil
       toast(
-        op === 'trial'
-          ? 'Пробный период Pro начался'
-          : op === 'redeem'
-            ? 'Промокод активирован'
-            : 'Статус подписки обновлён',
+        checked?.paid && checked.untilMs
+          ? activated(checked.tier === 'go' ? 'Go' : 'Pro', checked.untilMs)
+          : checked?.canceled
+            ? 'Оплата отменена.'
+            : checked
+              ? 'Платёж пока не подтверждён.'
+              : op === 'redeem' || upgraded || result.user.goUntil > (user?.goUntil || 0)
+                ? activated(gained, valid)
+                : 'Статус подписки обновлён',
       )
     })
   }
@@ -429,10 +575,10 @@ export function Pro({ tier }: { tier?: 'Go' | 'Pro' }) {
         <div className="active-plan" role="status">
           <strong>
             <Check size={18} />
-            {plan} до {until(pro ? user.proUntil : user.goUntil)}
+            {plan} {until(pro ? user.proUntil : user.goUntil)}
           </strong>
           {pro && user.goUntil > user.proUntil && (
-            <small>Затем Go до {until(user.goUntil)} · Дни Go сохранены</small>
+            <small>Затем Go {until(user.goUntil)} · Дни Go сохранены</small>
           )}
         </div>
       )}
@@ -454,6 +600,18 @@ export function Pro({ tier }: { tier?: 'Go' | 'Pro' }) {
           </button>
         ))}
       </div>
+      {selected === 'Pro' && (
+        <div className="scan-ad">
+          <ScanLine />
+          <span>
+            <b>Из чека в журнал за секунды</b>
+            <small>
+              Сканируйте QR-код. Дата и сумма заполнятся автоматически. Повторный чек заметим до
+              сохранения.
+            </small>
+          </span>
+        </div>
+      )}
       <ul className="plan-benefits" aria-live="polite">
         {benefits[selected].map((item) => (
           <li key={item}>
@@ -469,6 +627,12 @@ export function Pro({ tier }: { tier?: 'Go' | 'Pro' }) {
           </button>
           {pro && (
             <>
+              <button onClick={() => open({ type: 'estimate' })}>
+                Проверка сметы <ArrowRight size={16} />
+              </button>
+              <button onClick={() => open({ type: 'entry', kind: 'other', scan: true })}>
+                Сканер чеков <ArrowRight size={16} />
+              </button>
               <button onClick={() => open({ type: 'trip' })}>
                 План поездки <ArrowRight size={16} />
               </button>
@@ -486,7 +650,7 @@ export function Pro({ tier }: { tier?: 'Go' | 'Pro' }) {
         {!user ? (
           <>
             <p className="hint">
-              Войдите для активации промокода. Новым аккаунтам доступен Pro на 14 дней бесплатно.
+              Войдите для активации промокода. Бесплатный тариф рассчитан на один автомобиль.
             </p>
             <button
               className="btn primary"
@@ -529,23 +693,18 @@ export function Pro({ tier }: { tier?: 'Go' | 'Pro' }) {
               </div>
               <small>Тариф и срок заданы в коде. Оставшиеся дни сохранятся.</small>
             </form>
-            {selected === 'Pro' && !user.trialUsed && !pro && (
-              <>
-                <button className="btn primary" disabled={busy} onClick={() => update('trial')}>
-                  Попробовать бесплатно
-                </button>
-                <small>Pro на 14 дней без карты и автопродления.</small>
-              </>
-            )}
-            {user.price && selected === 'Pro' ? (
+            {pagesBuild && sbp.ready ? (
               <button className="btn primary" disabled={busy} onClick={() => update('pay')}>
-                {pro ? 'Продлить' : 'Оплатить'} на 30 дней за {money(user.price)}
+                {sbp.test ? 'Тест · ' : ''}Оплатить по СБП · {money(planPrice[selected])}
+              </button>
+            ) : user.price && selected === 'Pro' ? (
+              <button className="btn primary" disabled={busy} onClick={() => update('pay')}>
+                Оплатить на 30 дней за {money(user.price)}
               </button>
             ) : (
-              <small>
-                Оплата пока не подключена. Бесплатный гараж на одну машину остаётся доступен.
-              </small>
+              <small>Оплата пока не подключена. Активировать подписку можно по промокоду.</small>
             )}
+            <small>Разовый платёж за 30 дней без автопродления. ИНН 500124268460</small>
             {(pagesBuild || user.price) && (
               <button className="text-button center" disabled={busy} onClick={() => update('check')}>
                 <RefreshCw size={15} />

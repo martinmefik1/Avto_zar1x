@@ -1,3 +1,4 @@
+import { Tools } from './Estimate.tsx'
 import { useState } from 'react'
 import { BudgetCard, PlanningTools } from './Planning.tsx'
 import {
@@ -167,6 +168,7 @@ export function Costs() {
           <AddEntry />
         </div>
       </PageTitle>
+      <Tools focus="scan" />
       <div className="lists cost-layout">
         <section className="card panel">
           <PanelTitle title="По категориям">
@@ -232,6 +234,7 @@ export function Service() {
           Напоминание
         </button>
       </PageTitle>
+      <Tools focus="estimate" />
       <PlanningTools />
       <div className="lists">
         <section className="panel card">

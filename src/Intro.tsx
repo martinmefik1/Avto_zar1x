@@ -1,5 +1,6 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { ArrowRight, Captions, Pause, Play, Volume2, VolumeX } from 'lucide-react'
+import { Help } from './Support.tsx'
 import { mediaRoot } from './runtime.ts'
 import { logoPath } from './Welcome.tsx'
 import './intro.css'
@@ -20,7 +21,7 @@ const cues = russian
     return { start, end, text: lines.join(' ') }
   })
 
-const mark = 'autozar1x-intro-v1'
+const mark = 'autozar1x-intro-v2'
 export function firstWatch() {
   if (location.hash === '#intro') return true
   if (location.search.includes('payment=')) return false
@@ -28,7 +29,8 @@ export function firstWatch() {
     return (
       !localStorage.getItem(mark) &&
       !localStorage.getItem('autozar1x-guest-v1') &&
-      !sessionStorage.getItem('az1-auth-v1')
+      !sessionStorage.getItem('az1-auth-v1') &&
+      !localStorage.getItem('az1-auth-v1')
     )
   } catch {
     return false
@@ -57,10 +59,10 @@ export function Intro({ replay, finish }: { replay: boolean; finish: () => void 
   const [captions, setCaptions] = useState(!replay)
   const [now, setNow] = useState(0)
   const subtitle = cues.find((cue) => now >= cue.start && now < cue.end)?.text
-  const [duration, setDuration] = useState(44.8)
+  const [duration, setDuration] = useState(60)
   const [failed, setFailed] = useState(false)
   const [waiting, setWaiting] = useState(false)
-  const path = mediaRoot + 'intro/' + cut
+  const path = mediaRoot + 'intro/road-' + cut
   const retry = useRef<() => void>(() => {})
   const wantsPlay = useRef(!blocked)
   const [light, setLight] = useState(false)
@@ -93,7 +95,7 @@ export function Intro({ replay, finish }: { replay: boolean; finish: () => void 
     setMuted(!muted)
     if (muted && el.paused) play(el)
   }
-  useEffect(() => {
+  useLayoutEffect(() => {
     try {
       localStorage.setItem(mark, '1')
     } catch {
@@ -200,7 +202,8 @@ export function Intro({ replay, finish }: { replay: boolean; finish: () => void 
     window.addEventListener('keydown', keys)
     el.addEventListener('waiting', checkStartup)
     el.addEventListener('stalled', checkStartup)
-    if (!blocked) play(el)
+    if (el.error) fallback()
+    else if (!blocked) play(el)
     return () => {
       window.clearInterval(watchdog)
       el.removeEventListener('error', fallback)
@@ -252,10 +255,21 @@ export function Intro({ replay, finish }: { replay: boolean; finish: () => void 
           </svg>{' '}
           AutoZar1x
         </span>
+        <Help />
         <button className="intro-skip" onClick={finish}>
           {replay ? 'Закрыть' : 'Пропустить'} <ArrowRight size={17} />
         </button>
       </div>
+      {now >= 51.8 && (
+        <a
+          className="film-channel"
+          href="https://youtube.com/@zarix_pro?si=jyfzdo8BPskD7wIH"
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="YouTube @zarix_pro"
+          onClick={() => ref.current?.pause()}
+        />
+      )}
       {failed ? (
         <div className="intro-error" role="status">
           <p>Видео не загрузилось. Проверьте подключение и повторите попытку.</p>

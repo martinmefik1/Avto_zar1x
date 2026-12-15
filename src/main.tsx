@@ -1,6 +1,7 @@
 import { createRoot } from 'react-dom/client'
 import { useEffect, useRef, useState } from 'react'
 import {
+  UsersRound,
   Bell,
   BookOpen,
   CarFront,
@@ -34,6 +35,10 @@ import { Modal } from './Modal.tsx'
 import '@fontsource-variable/onest'
 import './style.css'
 import './plans.css'
+import './premium.css'
+import { Help, Contacts } from './Support.tsx'
+import { useUnread } from './Inbox.tsx'
+import { activated } from './Account.tsx'
 
 const key = 'autozar1x-guest-v1'
 const routes = Object.keys(pages) as Page[]
@@ -64,6 +69,7 @@ function Header({ page, exitDemo }: { page: Page | 'welcome'; exitDemo: () => vo
     garage: { profile },
   } = useApp()
   const name = profile?.name ?? user?.name
+  const unread = useUnread()
   const alert = car && (schedule(car, day).some((s) => s.soon) || car.condition !== 'ok')
   return (
     <header>
@@ -111,10 +117,21 @@ function Header({ page, exitDemo }: { page: Page | 'welcome'; exitDemo: () => vo
             </button>
           )}
           <span className="separator" />
-          {car && (
+          {pagesBuild && (
+            <button
+              className="utility"
+              aria-label="Сообщество"
+              title="Сообщество"
+              onClick={() => open({ type: 'community' })}
+            >
+              <UsersRound size={20} />
+            </button>
+          )}
+          <Help />
+          {(car || user) && (
             <button className="bell" aria-label="Уведомления" onClick={() => open({ type: 'bell' })}>
               <Bell size={22} />
-              {alert && <i />}
+              {(alert || unread) && <i />}
             </button>
           )}
           <button className="account" aria-label="Профиль" onClick={() => open({ type: 'profile' })}>
@@ -182,17 +199,42 @@ function App() {
       try {
         const paying = new URLSearchParams(location.search).has('payment')
         const data = pagesBuild
-          ? sessionStorage.getItem('az1-auth-v1')
+          ? localStorage.getItem('az1-auth-v1') || sessionStorage.getItem('az1-auth-v1')
             ? await (await import('./cloud.ts')).resume()
             : null
           : await api<Snapshot | null>('session')
         if (data && location.hash !== '#intro') setIntro(null)
         account(data)
+        if (pagesBuild && data && paying) {
+          const id = new URLSearchParams(location.search).get('payment')!
+          const key = 'az-order-' + data.user.id
+          history.replaceState(null, '', location.pathname + location.hash)
+          setPopup({ type: 'pro' })
+          try {
+            const cloud = await import('./cloud.ts')
+            const payment = await cloud.sbp('check', undefined, id)
+            if (payment.paid && payment.untilMs) {
+              account(await cloud.activate('status'))
+              setPopup({ type: 'pro', tier: payment.tier === 'go' ? 'Go' : 'Pro' })
+              toast(activated(payment.tier === 'go' ? 'Go' : 'Pro', payment.untilMs))
+            } else
+              toast(
+                payment.canceled
+                  ? 'Оплата отменена.'
+                  : 'Ждём подтверждения банка. Обновите статус через минуту.',
+              )
+            if (payment.paid || payment.canceled) localStorage.removeItem(key)
+          } catch {
+            toast('Проверьте статус оплаты в разделе подписки.')
+          }
+        }
         if (!pagesBuild && data && paying) {
           history.replaceState(null, '', location.pathname + location.hash)
           setPopup({ type: 'pro' })
           try {
-            account(await api<Snapshot>('billing/check', {}))
+            const paid = await api<Snapshot>('billing/check', {})
+            account(paid)
+            if (paid.user.proUntil > data.user.proUntil) toast(activated('Pro', paid.user.proUntil))
             setPopup({ type: 'pro' })
           } catch {
             toast('Проверьте статус платежа в разделе «Тарифы и промокоды».')
@@ -219,6 +261,17 @@ function App() {
       window.scrollTo(0, 0)
     }
     const storage = (event: StorageEvent) => {
+      if (event.key === 'az1-auth-v1') {
+        try {
+          if (
+            JSON.parse(event.oldValue || 'null')?.user?.id !==
+            JSON.parse(event.newValue || 'null')?.user?.id
+          )
+            window.location.reload()
+        } catch {
+          window.location.reload()
+        }
+      }
       if (event.key === key && !lock.current) window.location.reload()
     }
     const timer = setInterval(() => setDay(localDate()), 60000)
@@ -308,6 +361,19 @@ function App() {
       <div className="splash">
         <img alt="" src={mediaRoot + 'icon.svg'} width="56" />
         {failure || 'Загрузка гаража…'}
+        {failure && <Contacts />}
+        {failure && pagesBuild && (
+          <button
+            className="text-button"
+            onClick={() => {
+              localStorage.removeItem('az1-auth-v1')
+              sessionStorage.removeItem('az1-auth-v1')
+              location.reload()
+            }}
+          >
+            Войти заново
+          </button>
+        )}
         {failure && (
           <button className="btn primary" onClick={() => location.reload()}>
             Повторить
@@ -369,6 +435,8 @@ function App() {
         )}
         <footer>
           <Creator />
+          <span className="tax">ИНН 500124268460</span>
+          <Contacts />
           {car && <AboutVideo />}
           {car && (
             <div className="storage">

@@ -27,6 +27,10 @@ const record = z
     kind: z.enum(Object.keys(categories) as Kind[]),
     km: km.optional(),
     cost: amount,
+    receipt: z
+      .string()
+      .regex(/^[a-f0-9]{64}$/)
+      .optional(),
     liters: z.number().positive().max(5000).optional(),
     full: z.boolean().optional(),
     important: z.boolean(),

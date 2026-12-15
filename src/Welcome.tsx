@@ -1,64 +1,100 @@
-import { Play, Plus, CirclePlay } from 'lucide-react'
+import { mediaRoot, pagesBuild } from './runtime.ts'
+import {
+  Play,
+  Plus,
+  CirclePlay,
+  ArrowUpRight,
+  ScanLine,
+  ClipboardCheck,
+  UsersRound,
+  MapPinned,
+} from 'lucide-react'
 import { useApp } from './context.ts'
 
 export const logoPath = 'M10 1h37l-4 8-24 16h20l-4 8H1l4-8L29 9H6zM6 13h13l-9 6H3z'
-
-function Dial() {
-  return (
-    <svg className="welcome-dial" viewBox="0 0 240 196" aria-hidden="true">
-      <defs>
-        <radialGradient id="dial-face">
-          <stop stopColor="#22282a" />
-          <stop offset="1" stopColor="#121417" />
-        </radialGradient>
-        <linearGradient id="dial-ring" x1="0" y1="0" x2="0" y2="1">
-          <stop stopColor="#484f52" />
-          <stop offset="1" stopColor="#1b1e20" stopOpacity="0" />
-        </linearGradient>
-      </defs>
-      <path d="M38 184a104 104 0 1 1 164 0" fill="none" stroke="url(#dial-ring)" />
-      {Array.from({ length: 61 }, (_, i) => (
-        <path
-          key={i}
-          d={i % 5 ? 'M120 25v8' : 'M120 24v16'}
-          transform={'rotate(' + (i * 4.25 - 127.5) + ' 120 120)'}
-          stroke={i > 43 ? '#41464b' : 'currentColor'}
-          strokeWidth={i % 5 ? 2 : 3.5}
-        />
-      ))}
-      <circle cx="120" cy="120" r="65" fill="url(#dial-face)" stroke="url(#dial-ring)" />
-      <path d={logoPath} transform="translate(84 94) scale(1.52)" fill="currentColor" />
-    </svg>
-  )
-}
 
 export function AboutVideo() {
   const { busy, watchIntro } = useApp()
   return (
     <button className="replay-intro" disabled={busy} onClick={watchIntro} aria-haspopup="dialog">
-      <CirclePlay size={16} />О проекте · 0:45
+      <CirclePlay size={16} />О проекте · 1:00
     </button>
   )
 }
 
 export function Welcome({ startDemo }: { startDemo: () => void }) {
-  const { newCar, busy } = useApp()
+  const { newCar, busy, open } = useApp()
   return (
     <section className="welcome" aria-labelledby="welcome-title">
-      <Dial />
-      <h1 id="welcome-title">Ваш автоассистент</h1>
-      <p>Ведите журнал расходов, следите за пробегом и планируйте ТО.</p>
-      <div className="actions">
-        <button className="btn primary" onClick={newCar} disabled={busy}>
-          <Plus size={20} />
-          Добавить свой автомобиль
-        </button>
-        <button className="btn secondary" onClick={startDemo} disabled={busy}>
-          <Play size={17} />
-          Демо-режим
-        </button>
+      <div className="stage">
+        <div className="veil" aria-hidden="true">
+          <img src={mediaRoot + 'intro/veil.webp'} fetchPriority="high" alt="" />
+        </div>
+        <div className="welcome-copy">
+          <div className="eyebrow">
+            <i />
+            Личный автоассистент
+          </div>
+          <h1 id="welcome-title">
+            Меньше забот.
+            <br />
+            <span>Больше дороги.</span>
+          </h1>
+          <p>Помните каждую замену, следите за расходами и узнавайте о ближайшем ТО до поездки.</p>
+          <div className="actions">
+            <button className="btn primary" onClick={newCar} disabled={busy}>
+              <Plus size={19} />
+              Добавить свой автомобиль
+            </button>
+            <button className="btn secondary" onClick={startDemo} disabled={busy}>
+              <Play size={16} />
+              Демо-режим
+            </button>
+          </div>
+          <AboutVideo />
+        </div>
       </div>
-      <AboutVideo />
+      <div className="features">
+        <button onClick={() => open({ type: 'pro', tier: 'Pro' })}>
+          <ScanLine />
+          <span>
+            <b>
+              Сканер чеков <em>PRO</em>
+            </b>
+            <small>Покупка попадёт в журнал по QR-коду.</small>
+          </span>
+          <ArrowUpRight />
+        </button>
+        <button onClick={() => open({ type: 'pro', tier: 'Pro' })}>
+          <ClipboardCheck />
+          <span>
+            <b>
+              Проверка сметы <em>PRO</em>
+            </b>
+            <small>Сравните цены СТО с историей работ.</small>
+          </span>
+          <ArrowUpRight />
+        </button>
+        {pagesBuild ? (
+          <button onClick={() => open({ type: 'community' })}>
+            <UsersRound />
+            <span>
+              <b>Сообщество водителей</b>
+              <small>Решения из опыта других владельцев.</small>
+            </span>
+            <ArrowUpRight />
+          </button>
+        ) : (
+          <button onClick={() => open({ type: 'pro', tier: 'Pro' })}>
+            <MapPinned />
+            <span>
+              <b>План поездки</b>
+              <small>Рассчитайте стоимость дороги.</small>
+            </span>
+            <ArrowUpRight />
+          </button>
+        )}
+      </div>
     </section>
   )
 }
