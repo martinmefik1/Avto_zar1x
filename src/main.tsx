@@ -24,7 +24,7 @@ import { api, Store, pages, type Page, type Popup, useApp } from './context.ts'
 import { pagesBuild, mediaRoot } from './runtime.ts'
 import { example } from './demo.ts'
 import { Intro, firstWatch } from './Intro.tsx'
-import { Welcome, logoPath } from './Welcome.tsx'
+import { AboutVideo, Welcome, logoPath } from './Welcome.tsx'
 import { Overview } from './Overview.tsx'
 import { Costs, GaragePage, Journal, Service } from './Pages.tsx'
 import { Avatar, Creator } from './Driver.tsx'
@@ -291,10 +291,10 @@ function App() {
         )}
       </div>
     )
-  if (intro && (intro === 'replay' || !user || location.hash === '#intro')) {
+  if (intro === 'first' && (!user || location.hash === '#intro')) {
     return (
       <Intro
-        replay={intro === 'replay'}
+        replay={false}
         finish={() => {
           if (location.hash === '#intro')
             history.replaceState(null, '', location.pathname + location.search)
@@ -321,7 +321,6 @@ function App() {
         newCar,
         watchIntro: () => {
           if (lock.current) return
-          setPopup(null)
           setIntro('replay')
         },
         open,
@@ -345,6 +344,7 @@ function App() {
         )}
         <footer>
           <Creator />
+          {car && <AboutVideo />}
           {car && (
             <div className="storage">
               {!user && <span>Данные хранятся в этом браузере</span>}
@@ -368,6 +368,7 @@ function App() {
           </div>
         )
       )}
+      {intro === 'replay' && <Intro replay finish={() => setIntro(null)} />}
     </Store.Provider>
   )
 }

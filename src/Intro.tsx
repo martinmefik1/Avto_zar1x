@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ArrowRight, Captions, Pause, Play, Volume2, VolumeX } from 'lucide-react'
 import { mediaRoot } from './runtime.ts'
 import { logoPath } from './Welcome.tsx'
@@ -41,6 +41,14 @@ function time(seconds: number) {
 
 export function Intro({ replay, finish }: { replay: boolean; finish: () => void }) {
   const ref = useRef<HTMLVideoElement>(null)
+  const overlay = useRef<HTMLDialogElement>(null)
+  // Keep the profile, current page and any search filters in place during replay.
+  useLayoutEffect(() => {
+    const dialog = overlay.current
+    if (!dialog) return
+    dialog.showModal()
+    return () => dialog.close()
+  }, [])
   const [cut] = useState(() => (matchMedia('(orientation: portrait)').matches ? 'v' : 'h'))
   const [blocked, setBlocked] = useState(
     () => !replay && matchMedia('(prefers-reduced-motion: reduce)').matches,
@@ -108,7 +116,7 @@ export function Intro({ replay, finish }: { replay: boolean; finish: () => void 
       if (document.hidden) el.pause()
     }
     const keys = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') finish()
+      if (event.key === 'Escape' && !replay) finish()
       else if (
         event.key === ' ' &&
         !(event.target instanceof HTMLButtonElement || event.target instanceof HTMLInputElement)
@@ -131,8 +139,9 @@ export function Intro({ replay, finish }: { replay: boolean; finish: () => void 
       el.pause()
     }
   }, [])
-  return (
-    <main className="intro" aria-label="Знакомство с AutoZar1x">
+  const Screen = replay ? 'section' : 'main'
+  const player = (
+    <Screen className="intro" aria-label="Знакомство с AutoZar1x">
       <video
         ref={ref}
         className="intro-film"
@@ -248,6 +257,20 @@ export function Intro({ replay, finish }: { replay: boolean; finish: () => void 
           </div>
         </>
       )}
-    </main>
+    </Screen>
+  )
+  if (!replay) return player
+  return (
+    <dialog
+      className="intro-overlay"
+      ref={overlay}
+      aria-label="Видео о проекте"
+      onCancel={(event) => {
+        event.preventDefault()
+        finish()
+      }}
+    >
+      {player}
+    </dialog>
   )
 }

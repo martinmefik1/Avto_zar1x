@@ -1,4 +1,16 @@
-main.intro {
+html:has(.intro-overlay[open]) {
+  overflow: hidden;
+}
+dialog.intro-overlay[open] {
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  background: #080a0d;
+  border-radius: 0;
+  animation: none;
+}
+main.intro,
+section.intro {
   position: fixed;
   inset: 0;
   display: block;
@@ -291,16 +303,86 @@ main.intro {
     gap: 4px;
   }
 }
-.welcome .replay-intro {
-  margin-top: 14px;
-  min-height: 37px;
+.replay-intro {
+  min-height: 44px;
   display: inline-flex;
   align-items: center;
   gap: 7px;
+  white-space: nowrap;
+}
+.welcome .replay-intro {
+  margin-top: 12px;
   font-size: 14px;
   color: #b8bec7;
   font-weight: 500;
 }
 .welcome .replay-intro:hover {
   color: var(--lime);
+}
+.about-project button {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 88px;
+  padding: 14px;
+  margin-top: 20px;
+  overflow: hidden;
+  text-align: left;
+  background: #11181e;
+  border: 1px solid #354149;
+  border-radius: 16px;
+}
+.about-project button:hover {
+  border-color: var(--lime);
+}
+.about-play {
+  display: grid;
+  place-items: center;
+  background: var(--lime);
+  color: #0c1404;
+  border-radius: 50%;
+  width: 38px;
+  height: 38px;
+  padding-left: 2px;
+}
+.about-project b {
+  display: block;
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+.about-project b + span {
+  font-size: 13px;
+  color: #c4cbd0;
+}
+.about-project img {
+  position: absolute;
+  z-index: -1;
+  right: 0;
+  width: min(202px, 100% - 174px);
+  height: auto;
+  mask-image: radial-gradient(ellipse 68% 63% at 50% 49%, black 57%, transparent 95%);
+}
+.about-project small {
+  position: absolute;
+  bottom: 7px;
+  right: 8px;
+  color: white;
+  font-size: 12px;
+  background: #06080ac9;
+  padding: 1px 6px;
+  border-radius: 5px;
+}
+@media (max-width: 440px) {
+  .about-project button {
+    min-height: 78px;
+    padding: 10px;
+    gap: 9px;
+  }
+  .about-project img {
+    transform: translateY(-4px);
+  }
 }

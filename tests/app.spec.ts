@@ -87,6 +87,22 @@ test('Автомобиль, история, повторное ТО, расхо�
   await expect(page.getByRole('button', { name: 'Демо-режим' })).toBeVisible()
 })
 
+test('Просмотр из личного гаража сохраняет поиск по журналу', async ({ page }) => {
+  await page.getByText('Добавить свой автомобиль').click()
+  await register(page, 'replay@example.org')
+  await addCar(page, 'Моя машина')
+  await page.getByRole('link', { name: 'Журнал' }).click()
+  await page.getByLabel('Поиск').fill('Масло')
+  await page.getByLabel('Профиль').click()
+  const profile = page.getByRole('dialog', { name: 'Профиль' })
+  await profile.getByRole('button', { name: /О проекте/ }).click()
+  const player = page.getByRole('dialog', { name: 'Видео о проекте' })
+  await expect(player.locator('video')).toHaveJSProperty('paused', false)
+  await player.getByRole('button', { name: 'Закрыть' }).click()
+  await profile.getByLabel('Закрыть').click()
+  await expect(page.getByLabel('Поиск')).toHaveValue('Масло')
+})
+
 test('Телефон — заправка, поиск, удаление и календарь', async ({ page }) => {
   await startDemo(page)
   await page.setViewportSize({ width: 390, height: 844 })

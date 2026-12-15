@@ -32,8 +32,17 @@ function Dial() {
   )
 }
 
+export function AboutVideo() {
+  const { busy, watchIntro } = useApp()
+  return (
+    <button className="replay-intro" disabled={busy} onClick={watchIntro} aria-haspopup="dialog">
+      <CirclePlay size={16} />О проекте · 0:45
+    </button>
+  )
+}
+
 export function Welcome({ startDemo }: { startDemo: () => void }) {
-  const { newCar, busy, watchIntro } = useApp()
+  const { newCar, busy } = useApp()
   return (
     <section className="welcome" aria-labelledby="welcome-title">
       <Dial />
@@ -49,9 +58,7 @@ export function Welcome({ startDemo }: { startDemo: () => void }) {
           Демо-режим
         </button>
       </div>
-      <button className="replay-intro" disabled={busy} onClick={watchIntro}>
-        <CirclePlay size={16} />О проекте · 0:45
-      </button>
+      <AboutVideo />
     </section>
   )
 }

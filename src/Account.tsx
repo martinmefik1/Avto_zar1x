@@ -1,7 +1,7 @@
-import { pagesBuild } from './runtime.ts'
+import { mediaRoot, pagesBuild } from './runtime.ts'
 import { useEffect, useState, type FormEvent } from 'react'
 import {
-  CirclePlay,
+  Play,
   ChartSpline,
   ChevronRight,
   CarFront,
@@ -221,7 +221,7 @@ export function Recovery({
   )
 }
 export function Profile() {
-  const { user, account, toast, open, garage, day, save, pro, run, watchIntro } = useApp()
+  const { user, account, toast, open, garage, day, save, pro, run, watchIntro, busy } = useApp()
   function logout(remove = false) {
     void run(async () => {
       if (pagesBuild) await (await import('./cloud.ts')).logout(remove)
@@ -248,13 +248,20 @@ export function Profile() {
           </button>
         </div>
       )}
-      <div className="section-list">
-        <button className="row" onClick={watchIntro}>
-          <CirclePlay size={20} />
-          <b className="row-main">Видео о проекте</b>
+      <section className="about-project" aria-labelledby="about-title">
+        <button onClick={watchIntro} disabled={busy} aria-haspopup="dialog">
+          <span className="about-play">
+            <Play size={17} fill="currentColor" />
+          </span>
+          <span>
+            <b id="about-title">О проекте</b>
+            <span>Смотреть ещё раз</span>
+          </span>
+          <img src={mediaRoot + 'intro/about.webp'} alt="" width="368" height="184" />
           <small>0:45</small>
-          <ChevronRight size={17} />
         </button>
+      </section>
+      <div className="section-list">
         <button className="row" onClick={() => open({ type: 'pro' })}>
           <Crown className="lime" size={20} />
           <b className="row-main">{pro ? 'Моя подписка PRO' : 'Перейти на PRO'}</b>
