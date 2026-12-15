@@ -161,6 +161,16 @@ function App() {
   const timeout = useRef<number>(0)
   const lock = useRef(false)
   const user = session?.user ?? null
+  useEffect(() => {
+    function receive(event: MessageEvent) {
+      if (event.data === 'az-open-inbox' && user && !lock.current) {
+        setIntro(null)
+        setPopup({ type: 'bell' })
+      }
+    }
+    navigator.serviceWorker?.addEventListener('message', receive)
+    return () => navigator.serviceWorker?.removeEventListener('message', receive)
+  }, [user])
   const [revision, refreshPlan] = useState(0)
   const plan = planFor(user)
   const pro = plan === 'Pro'
@@ -205,6 +215,10 @@ function App() {
           : await api<Snapshot | null>('session')
         if (data && location.hash !== '#intro') setIntro(null)
         account(data)
+        if (new URLSearchParams(location.search).has('inbox') && data) {
+          history.replaceState(null, '', location.pathname + location.hash)
+          setPopup({ type: 'bell' })
+        }
         if (pagesBuild && data && paying) {
           const id = new URLSearchParams(location.search).get('payment')!
           const key = 'az-order-' + data.user.id
@@ -418,6 +432,28 @@ function App() {
         change: (c, m) => save({ ...garage, cars: garage.cars.map((i) => (i.id === c.id ? c : i)) }, m),
       }}
     >
+      <svg width="0" height="0" className="photo-defs" aria-hidden="true">
+        <defs>
+          <filter
+            id="studio-cutout"
+            colorInterpolationFilters="sRGB"
+            x="0%"
+            y="0%"
+            width="100%"
+            height="100%"
+          >
+            <feColorMatrix
+              in="SourceGraphic"
+              type="matrix"
+              values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  -2 -2 -2 0 5.76"
+              result="mask"
+            />
+            <feMorphology in="mask" operator="erode" radius="1" result="inside" />
+            <feGaussianBlur in="inside" stdDeviation="0.48" result="soft" />
+            <feComposite in="SourceGraphic" in2="soft" operator="in" />
+          </filter>
+        </defs>
+      </svg>
       <Header page={current} exitDemo={exitDemo} />
       <main className={car ? 'frame' : 'frame start-page'} key={current + car?.id + filter}>
         {current === 'welcome' ? (

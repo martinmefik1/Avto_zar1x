@@ -278,6 +278,12 @@ export async function logout(remove = false) {
   const {
     data: { session },
   } = await client.auth.getSession()
+  if (session) {
+    if (localStorage.getItem('az-notify-' + session.user.id) === 'push')
+      await pushSwitch(false).catch(() => {})
+    localStorage.removeItem('az-notify-' + session.user.id)
+    localStorage.removeItem('az-order-' + session.user.id)
+  }
   if (remove) {
     if (!session) throw Error('Войдите снова.')
     await callAccount({ action: 'delete' }, session.access_token)
@@ -305,7 +311,7 @@ export async function setWord(value: string) {
   await callAccount({ action: 'word', word: await wordProof(value) }, session.access_token)
 }
 export async function social<T>(op: string, args: Record<string, unknown> = {}): Promise<T> {
-  const session = await sessionForOwner()
+  await sessionForOwner()
   const { data, error } = await client.rpc('autozar1x_social', { op, args })
   const messages: Record<string, string> = {
     taken: 'Этот ID уже занят. Выберите другой.',
@@ -317,11 +323,6 @@ export async function social<T>(op: string, args: Record<string, unknown> = {}):
   }
   if (error || data?.error)
     throw Error(messages[data?.error] || 'Действие не выполнено. Проверьте поля и подключение.')
-  if (op === 'post' || (op === 'feed' && !args.slug && data.mine && !args.before))
-    void fetch(cloudUrl + '/functions/v1/telegram-admin/dispatch', {
-      method: 'POST',
-      headers: { apikey: publishableKey, Authorization: 'Bearer ' + session.access_token },
-    }).catch(() => {})
   if (['comment', 'post', 'seen'].includes(op)) window.dispatchEvent(new Event('az-inbox'))
   return data as T
 }
@@ -347,4 +348,34 @@ export async function sbp(op: 'config' | 'create' | 'check', tier?: string, id?:
     paid?: boolean
     untilMs?: number
   }
+}
+
+export async function device(op: 'enable' | 'disable' | 'schedule', args: Record<string, unknown>) {
+  await sessionForOwner()
+  const r = await client.rpc('autozar1x_device', { op, args })
+  if (r.error || !r.data) throw Error('Не удалось сохранить параметры уведомлений.')
+}
+export async function pushSwitch(on: boolean) {
+  const session = await sessionForOwner()
+  if (!navigator.serviceWorker || !('PushManager' in window)) throw Error('unsupported')
+  const reg = await navigator.serviceWorker.register('./az-worker.js')
+  await navigator.serviceWorker.ready
+  let sub = await reg.pushManager.getSubscription()
+  if (!on) {
+    await device('disable', { endpoint: sub?.endpoint })
+    await sub?.unsubscribe()
+    return
+  }
+  if (!sub) {
+    const r = await client.functions.invoke('push', {
+      body: {},
+      headers: { Authorization: 'Bearer ' + session.access_token },
+    })
+    if (!r.data?.key) throw Error('push key')
+    const key = Uint8Array.from(atob(r.data.key.replaceAll('-', '+').replaceAll('_', '/')), (c) =>
+      c.charCodeAt(0),
+    )
+    sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key })
+  }
+  await device('enable', { endpoint: sub.endpoint })
 }

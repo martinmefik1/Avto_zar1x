@@ -1213,3 +1213,39 @@ dialog[open]:has(.estimate) {
     animation: reveal-chart 0.25s ease-out;
   }
 }
+.photo-defs {
+  position: absolute;
+  pointer-events: none;
+}
+.catalog-preview,
+.plate-photo {
+  background: radial-gradient(
+    ellipse 66% 53% at 50% 60%,
+    #69747e 0%,
+    #384147 46%,
+    transparent 99%
+  ) !important;
+}
+.catalog-img {
+  mix-blend-mode: normal;
+  filter: url('#studio-cutout');
+  mask-image: radial-gradient(ellipse 68% 63% at center, #000 58%, transparent 99%);
+}
+.catalog-preview img[src*='drom.ru/'],
+.plate-photo img[src*='drom.ru/'] {
+  object-fit: cover;
+  filter: none;
+  mask-image: radial-gradient(ellipse 64% 62% at 50% 51%, black 53%, transparent 100%);
+}
+.about-project .hq {
+  display: flex;
+  align-items: center;
+  font-size: 13px;
+  gap: 7px;
+  justify-content: center;
+  min-height: 40px;
+  color: #c5cbd0;
+}
+.about-project .hq:hover {
+  color: var(--lime);
+}

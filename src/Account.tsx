@@ -315,6 +315,15 @@ export function Profile() {
           <img src={mediaRoot + 'intro/studio.webp'} alt="" width="368" height="184" />
           <small>1:00</small>
         </button>
+        <a
+          className="hq"
+          href={mediaRoot + 'intro/road-4k.mp4'}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          <Play size={14} />
+          Открыть ролик в 4K · 60 кадров/с
+        </a>
       </section>
       <div className="section-list">
         <button className="row" onClick={() => open({ type: 'pro' })}>

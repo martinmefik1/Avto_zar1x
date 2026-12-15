@@ -1,11 +1,21 @@
 import { useEffect, useState } from 'react'
 import { BellRing, UsersRound } from 'lucide-react'
 import { useApp } from './context.ts'
-import { schedule, demoId } from '../shared/model.ts'
+import { schedule, demoId, shift, type Garage } from '../shared/model.ts'
 import { pagesBuild, mediaRoot } from './runtime.ts'
 type Notice = { id: number; message: string; created_at: string; seen: boolean }
 const list = async (before?: number) =>
   (await (await import('./cloud.ts')).social<{ items: Notice[] }>('inbox', { before })).items
+async function pushDates(garage: Garage) {
+  const dates = garage.cars
+    .filter((c) => c.id !== demoId)
+    .flatMap((c) =>
+      c.tasks.flatMap((t) =>
+        t.dueDate ? [shift(t.dueDate, -30), shift(t.dueDate, -1), t.dueDate] : [],
+      ),
+    )
+  await (await import('./cloud.ts')).device('schedule', { dates: [...new Set(dates)].sort() })
+}
 function alertOnDevice(id: string, tag: string, body: string) {
   if (
     !('Notification' in window) ||
@@ -63,7 +73,12 @@ export function useUnread() {
     }
   }, [id])
   useEffect(() => {
-    if (!id || localStorage.getItem('az-notify-' + id) !== 'on') return
+    if (!id) return
+    if (localStorage.getItem('az-notify-' + id) === 'push') {
+      void pushDates(garage).catch(() => {})
+      return
+    }
+    if (localStorage.getItem('az-notify-' + id) !== 'on') return
     const needs = garage.cars
       .filter((c) => c.id !== demoId)
       .flatMap((c) => schedule(c, day).filter((s) => s.soon))
@@ -76,11 +91,13 @@ export function useUnread() {
   return unread
 }
 export function Inbox() {
-  const { user, toast, open } = useApp()
+  const { user, toast, open, garage } = useApp()
   const id = pagesBuild ? user?.id : null
   const [items, set] = useState<Notice[]>([])
   const [more, setMore] = useState(false)
-  const [enabled, toggle] = useState(() => !!id && localStorage.getItem('az-notify-' + id) === 'on')
+  const [mode, toggle] = useState(() => (id && localStorage.getItem('az-notify-' + id)) || 'off')
+  const [working, wait] = useState(false)
+  const enabled = mode === 'on' || mode === 'push'
   async function load(before?: number) {
     if (!id) return
     try {
@@ -106,17 +123,48 @@ export function Inbox() {
         return toast('Уведомления доступны в колокольчике.')
       }
     }
-    localStorage.setItem('az-notify-' + id, enabled ? 'off' : 'on')
-    toggle(!enabled)
+    wait(true)
+    let next = enabled ? 'off' : 'on'
+    try {
+      const cloud = await import('./cloud.ts')
+      if (!enabled) {
+        await cloud.pushSwitch(true)
+        next = 'push'
+        await pushDates(garage)
+      } else if (mode === 'push') await cloud.pushSwitch(false)
+    } catch {
+      if (enabled) {
+        toast('Отключить не удалось. Повторите позже.')
+        return
+      }
+      toast(
+        next === 'on'
+          ? 'Фоновая доставка недоступна. Уведомления включены при открытом сайте.'
+          : 'События аккаунта включены. Не удалось обновить даты ТО.',
+      )
+    } finally {
+      wait(false)
+    }
+    localStorage.setItem('az-notify-' + id, next)
+    toggle(next)
   }
   return (
     <div className="inbox">
       {'Notification' in window && (
-        <button className="btn secondary full" onClick={request}>
+        <button className="btn secondary full" disabled={working} onClick={request}>
           <BellRing size={17} />
-          {enabled ? 'Отключить уведомления браузера' : 'Уведомлять, пока сайт открыт'}
+          {enabled ? 'Отключить уведомления браузера' : 'Включить уведомления'}
         </button>
       )}
+      <small>
+        {!('Notification' in window)
+          ? 'На iPhone добавьте сайт на экран «Домой» и откройте его оттуда для включения уведомлений.'
+          : mode === 'push'
+            ? 'Включены фоновые уведомления об аккаунте и сроках ТО.'
+            : mode === 'on'
+              ? 'Уведомляем, пока сайт открыт.'
+              : 'При включении фоновых уведомлений сохраним адрес доставки и даты напоминаний без названий работ и данных машины.'}
+      </small>
       {items.length > 0 && <h3>События аккаунта</h3>}
       {items.map((i) => (
         <article key={i.id} className={i.seen ? '' : 'fresh'}>
