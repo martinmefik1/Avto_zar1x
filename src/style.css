@@ -2271,3 +2271,119 @@ input::-webkit-calendar-picker-indicator {
     display: none;
   }
 }
+
+/* Start screen */
+.start-page {
+  min-height: calc(100vh - 77px);
+  min-height: calc(100svh - 77px);
+  grid-template-rows: 1fr auto;
+  padding-block: 24px calc(22px + env(safe-area-inset-bottom));
+}
+.welcome {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  align-self: center;
+  text-align: center;
+  padding-block: 18px 32px;
+  isolation: isolate;
+}
+.welcome-dial {
+  color: var(--lime);
+  width: clamp(180px, 27vh, 252px);
+  filter: drop-shadow(0 0 32px #bdff4c22);
+}
+.welcome h1 {
+  font-weight: 670;
+  font-size: clamp(29px, 8.2vw, 54px);
+  margin: 18px 0 14px;
+  letter-spacing: -0.05em;
+}
+.welcome p {
+  max-width: 410px;
+  color: #a8abb4;
+  font-size: 18px;
+  text-wrap: balance;
+}
+.welcome .actions {
+  justify-content: center;
+  margin-top: 32px;
+}
+.welcome .btn {
+  padding-inline: 24px;
+  min-height: 52px;
+  font-size: 16px;
+  border-radius: 14px;
+}
+.welcome .secondary svg {
+  color: var(--lime);
+  fill: currentColor;
+}
+.start-page footer {
+  justify-content: center;
+}
+.exit-demo {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #ffcc83;
+  font-weight: 550;
+  font-size: 13px;
+  padding: 8px 11px;
+  border-radius: 10px;
+  border: 1px solid #ffb25738;
+  background: #ffb2570d;
+  white-space: nowrap;
+}
+.exit-demo:hover {
+  background: #ffb25720;
+}
+@media (max-width: 1000px) {
+  .start-page {
+    min-height: calc(100svh - 69px);
+  }
+}
+@media (max-width: 680px) {
+  .start-page {
+    min-height: calc(100svh - 65px);
+  }
+  .welcome p {
+    font-size: 16px;
+    max-width: 355px;
+  }
+  .welcome .actions {
+    flex-direction: column;
+    align-items: stretch;
+    width: min(100%, 340px);
+    margin-top: 28px;
+  }
+  .welcome .btn {
+    font-size: 15px;
+    padding-inline: 12px;
+  }
+  .exit-demo {
+    font-size: 12px;
+    padding: 7px 9px;
+    gap: 5px;
+  }
+  .exit-demo ~ .account b {
+    display: none;
+  }
+}
+@media (max-width: 379px) {
+  .exit-demo {
+    font-size: 11px;
+    padding-inline: 6px;
+  }
+  .exit-demo svg {
+    display: none;
+  }
+}
+@media (max-height: 640px) {
+  .welcome-dial {
+    width: 132px;
+  }
+  .welcome {
+    padding-block: 0 10px;
+  }
+}

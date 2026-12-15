@@ -6,10 +6,10 @@ import { Field, Actions, Notes, number, read } from './EntryForm.tsx'
 import { resizePhoto } from './photo.ts'
 
 export function CarForm({ vehicle: c }: { vehicle?: Car }) {
-  const { garage, save, open, toast, day } = useApp()
+  const { garage, save, open, toast, day, car: active } = useApp()
   const [photo, setPhoto] = useState(c?.photo)
   const [busy, setBusy] = useState(false)
-  const replaces = !c && garage.cars.some((v) => v.id === demoId)
+  const replaces = !c && active?.id === demoId
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const fd = new FormData(event.currentTarget)

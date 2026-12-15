@@ -5,8 +5,12 @@ test.beforeEach(async ({ page }) => {
     throw e
   })
   await page.goto('/')
-  await expect(page.getByRole('heading', { name: 'BMW 320i' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Демо-режим' })).toBeVisible()
 })
+async function startDemo(page: Page) {
+  await page.getByRole('button', { name: 'Демо-режим' }).click()
+  await expect(page.locator('h1')).toHaveText('BMW 320i')
+}
 async function addCar(page: Page, name: string) {
   const modal = page.getByRole('dialog')
   await modal.locator('[name=name]').fill(name)
@@ -74,10 +78,11 @@ test('Автомобиль, история, повторное ТО, расхо�
   await expect(page.locator('.metric.blue')).toContainText('29 400')
   await page.getByLabel('Профиль').click()
   await dialog.getByText('Выйти').click()
-  await expect(page.getByRole('heading', { name: 'BMW 320i' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Демо-режим' })).toBeVisible()
 })
 
 test('Телефон — заправка, поиск, удаление и календарь', async ({ page }) => {
+  await startDemo(page)
   await page.setViewportSize({ width: 390, height: 844 })
   const modal = page.getByRole('dialog')
   await page.getByText('Добавить запись').click()
@@ -104,6 +109,7 @@ test('Телефон — заправка, поиск, удаление и ка�
 })
 
 test('Экраны помещаются в ширину окна', async ({ page }) => {
+  await startDemo(page)
   for (const width of [320, 360, 390, 430, 660, 768, 851, 1024, 1280, 1440]) {
     await page.setViewportSize({ width, height: 844 })
     for (const link of await page.locator('nav a').all()) {
@@ -115,6 +121,7 @@ test('Экраны помещаются в ширину окна', async ({ page
 })
 
 test('Помощник находит работу, пробег с замены и сумму всех ремонтов', async ({ page }) => {
+  await startDemo(page)
   const panel = page.locator('.assistant')
   await panel.getByText('Когда меняли деталь?').click()
   await panel.locator('input').fill('масло')
@@ -127,6 +134,7 @@ test('Помощник находит работу, пробег с замены
 })
 
 test('Восстановление гостевого гаража из JSON', async ({ page }) => {
+  await startDemo(page)
   const dialog = page.getByRole('dialog')
   await page.getByLabel('Профиль').click()
   const [backup] = await Promise.all([
@@ -143,6 +151,7 @@ test('Восстановление гостевого гаража из JSON', a
   await page.getByLabel('Профиль').click()
   await dialog.locator('input[type=file]').setInputFiles(await backup.path())
   await dialog.getByRole('button', { name: 'Восстановить' }).click()
-  await expect(page.locator('h1')).toHaveText('BMW 320i')
+  await expect(page.locator('.welcome')).toBeVisible()
+  await startDemo(page)
   await expect(page.locator('header .account')).toContainText('Сергей')
 })

@@ -1,6 +1,16 @@
 import { createRoot } from 'react-dom/client'
 import { useEffect, useRef, useState } from 'react'
-import { Bell, BookOpen, CarFront, ChevronDown, Crown, LayoutGrid, Wallet, Wrench } from 'lucide-react'
+import {
+  Bell,
+  BookOpen,
+  CarFront,
+  ChevronDown,
+  Crown,
+  LayoutGrid,
+  LogOut,
+  Wallet,
+  Wrench,
+} from 'lucide-react'
 import {
   type Garage,
   type Kind,
@@ -13,6 +23,7 @@ import {
 import { api, Store, pages, type Page, type Popup, useApp } from './context.ts'
 import { localOnly, mediaRoot } from './runtime.ts'
 import { example } from './demo.ts'
+import { Welcome, logoPath } from './Welcome.tsx'
 import { Overview } from './Overview.tsx'
 import { Costs, GaragePage, Journal, Service } from './Pages.tsx'
 import { Avatar, Creator } from './Driver.tsx'
@@ -33,15 +44,12 @@ function route() {
   const hash = location.hash.slice(1) as Page
   return routes.includes(hash) ? hash : 'overview'
 }
-function guest() {
+function guest(): Garage {
   const raw = localStorage.getItem(key)
-  if (raw) return garageSchema.parse(JSON.parse(raw))
-  const demo = example(localDate())
-  localStorage.setItem(key, JSON.stringify(demo))
-  return demo
+  return raw ? garageSchema.parse(JSON.parse(raw)) : { selected: '', cars: [] }
 }
 
-function Header({ page }: { page: Page }) {
+function Header({ page, exitDemo }: { page: Page | 'welcome'; exitDemo: () => void }) {
   const {
     open,
     go,
@@ -58,39 +66,50 @@ function Header({ page }: { page: Page }) {
       <div className="frame top">
         <button className="wordmark" aria-label="AutoZar1x" onClick={() => go('overview')}>
           <svg viewBox="0 0 47 34" aria-hidden="true">
-            <path fill="currentColor" d="M10 1h37l-4 8-24 16h20l-4 8H1l4-8L29 9H6zM6 13h13l-9 6H3z" />
+            <path fill="currentColor" d={logoPath} />
           </svg>
           <span>AutoZar1x</span>
         </button>
-        <nav aria-label="Основная навигация">
-          {routes.map((id) => {
-            const Icon = icons[id]
-            return (
-              <a
-                href={'#' + id}
-                key={id}
-                aria-current={page === id ? 'page' : undefined}
-                onClick={(e) => {
-                  e.preventDefault()
-                  go(id)
-                }}
-              >
-                <Icon size={21} />
-                {pages[id]}
-              </a>
-            )
-          })}
-        </nav>
+        {car && (
+          <nav aria-label="Основная навигация">
+            {routes.map((id) => {
+              const Icon = icons[id]
+              return (
+                <a
+                  href={'#' + id}
+                  key={id}
+                  aria-current={page === id ? 'page' : undefined}
+                  onClick={(e) => {
+                    e.preventDefault()
+                    go(id)
+                  }}
+                >
+                  <Icon size={21} />
+                  {pages[id]}
+                </a>
+              )
+            })}
+          </nav>
+        )}
         <div className="utilities">
-          <button className={'pro ' + (pro ? 'paid' : '')} onClick={() => open({ type: 'pro' })}>
-            <Crown size={16} />
-            PRO
-          </button>
+          {car?.id === demoId ? (
+            <button className="exit-demo" onClick={exitDemo}>
+              <LogOut size={16} />
+              Выйти из демо
+            </button>
+          ) : (
+            <button className={'pro ' + (pro ? 'paid' : '')} onClick={() => open({ type: 'pro' })}>
+              <Crown size={16} />
+              PRO
+            </button>
+          )}
           <span className="separator" />
-          <button className="bell" aria-label="Уведомления" onClick={() => open({ type: 'bell' })}>
-            <Bell size={22} />
-            {alert && <i />}
-          </button>
+          {car && (
+            <button className="bell" aria-label="Уведомления" onClick={() => open({ type: 'bell' })}>
+              <Bell size={22} />
+              {alert && <i />}
+            </button>
+          )}
           <button className="account" aria-label="Профиль" onClick={() => open({ type: 'profile' })}>
             <Avatar name={name} photo={profile?.avatar} />
             <b>{name?.split(' ')[0] || 'Профиль'}</b>
@@ -106,6 +125,7 @@ function App() {
   const [day, setDay] = useState(localDate)
   const [session, setSession] = useState<Snapshot | null>(null)
   const [garage, setGarage] = useState<Garage>({ selected: '', cars: [] })
+  const [demoOpen, setDemoOpen] = useState(false)
   const [loading, setLoading] = useState(true)
   const [failure, setFailure] = useState('')
   const [page, setPage] = useState<Page>(route)
@@ -117,7 +137,9 @@ function App() {
   const lock = useRef(false)
   const user = session?.user ?? null
   const pro = !!user && user.proUntil > Date.now()
-  const car = garage.cars.find((c) => c.id === garage.selected) ?? garage.cars[0]
+  // Older versions saved a sample on first load. Its presence is not consent to open it.
+  const visible = garage.cars.filter((c) => c.id !== demoId || demoOpen)
+  const car = visible.find((c) => c.id === garage.selected) ?? visible[0]
   function toast(s: string) {
     clearTimeout(timeout.current)
     setMessage(s)
@@ -129,6 +151,7 @@ function App() {
     setPopup(m)
   }
   function account(data: Snapshot | null) {
+    if (data?.user.email !== user?.email) setDemoOpen(false)
     setSession(data)
     setGarage(data ? data.garage : guest())
     setPopup(null)
@@ -216,10 +239,21 @@ function App() {
         setGarage(parsed.data)
         setPopup(null)
       }
-      toast(msg)
+      if (parsed.data.selected !== demoId) setDemoOpen(false)
+      if (msg) toast(msg)
       success = true
     })
     return success
+  }
+  async function startDemo() {
+    if (car || lock.current) return
+    if (!garage.cars.length && !(await save({ ...garage, ...example(day) }, ''))) return
+    setDemoOpen(true)
+    go('overview')
+  }
+  function exitDemo() {
+    setDemoOpen(false)
+    go('overview')
   }
   function newCar() {
     if (!pro && garage.cars.some((c) => c.id !== demoId)) return open({ type: 'pro' })
@@ -229,7 +263,7 @@ function App() {
     if (id === garage.selected || (await save({ ...garage, selected: id }, 'Автомобиль выбран')))
       go('overview')
   }
-  const current = car ? page : 'garage'
+  const current = car ? page : 'welcome'
   if (loading || failure)
     return (
       <div className="splash">
@@ -262,9 +296,11 @@ function App() {
         change: (c, m) => save({ ...garage, cars: garage.cars.map((i) => (i.id === c.id ? c : i)) }, m),
       }}
     >
-      <Header page={current} />
-      <main className="frame" key={current + car?.id + filter}>
-        {current === 'overview' ? (
+      <Header page={current} exitDemo={exitDemo} />
+      <main className={car ? 'frame' : 'frame start-page'} key={current + car?.id + filter}>
+        {current === 'welcome' ? (
+          <Welcome startDemo={startDemo} />
+        ) : current === 'overview' ? (
           <Overview />
         ) : current === 'journal' ? (
           <Journal filter={filter} />
@@ -277,16 +313,18 @@ function App() {
         )}
         <footer>
           <Creator />
-          <div className="storage">
-            {!user && <span>Данные хранятся в этом браузере</span>}
-            {car?.id === demoId ? (
-              <button onClick={newCar}>Добавить свой автомобиль</button>
-            ) : localOnly || user ? (
-              <button onClick={() => open({ type: 'profile' })}>Резервные копии</button>
-            ) : (
-              <button onClick={() => open({ type: 'auth', register: true })}>Создать аккаунт</button>
-            )}
-          </div>
+          {car && (
+            <div className="storage">
+              {!user && <span>Данные хранятся в этом браузере</span>}
+              {car?.id === demoId ? (
+                <button onClick={newCar}>Добавить свой автомобиль</button>
+              ) : localOnly || user ? (
+                <button onClick={() => open({ type: 'profile' })}>Резервные копии</button>
+              ) : (
+                <button onClick={() => open({ type: 'auth', register: true })}>Создать аккаунт</button>
+              )}
+            </div>
+          )}
         </footer>
       </main>
       {popup ? (

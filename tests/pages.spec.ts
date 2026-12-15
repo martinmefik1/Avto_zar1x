@@ -36,10 +36,9 @@ test('GitHub Pages запускается в подкаталоге и сохр�
     if (req.url().includes('/api/') || !req.url().startsWith(url)) errors.push(req.url())
   })
   await page.goto(url)
-  await expect(page.locator('h1')).toHaveText('BMW 320i')
-  await expect
-    .poll(() => page.locator('.hero img').evaluate((el) => (el as HTMLImageElement).naturalWidth))
-    .toBeGreaterThan(0)
+  await expect(page.getByRole('button', { name: 'Демо-режим' })).toBeVisible()
+  await expect(page.locator('body')).not.toContainText('BMW')
+  await expect(page.locator('.hero, .metric, .car-image, nav')).toHaveCount(0)
   await expect(page.locator('html')).toHaveCSS('background-color', 'rgb(12, 13, 15)')
   await page.getByText('Добавить свой автомобиль').click()
   const modal = page.getByRole('dialog')
@@ -73,7 +72,7 @@ test('Профиль сохраняется при замене демо, а е�
   const profile = page.locator('header .account')
   const modal = page.getByRole('dialog')
   const demo = page.locator('.hero .demo-label')
-  await expect(demo).toHaveText('Демо')
+  await expect(page.locator('.welcome')).toBeVisible()
   await expect(page.locator('footer .creator')).toHaveAttribute('href', channel)
   await profile.click()
   await expect(modal.getByRole('link', { name: /@zarix_pro/ })).toHaveAttribute('href', channel)
@@ -95,6 +94,8 @@ test('Профиль сохраняется при замене демо, а е�
   await expect(modal).toContainText('Анна Волкова')
   await modal.getByLabel('Закрыть').click()
 
+  await page.getByRole('button', { name: 'Демо-режим' }).click()
+  await expect(demo).toHaveText('Демо')
   await demo.click()
   await modal.getByText('Добавить свой автомобиль').click()
   await modal.locator('[name=name]').fill('BMW 320i')
@@ -115,4 +116,35 @@ test('Профиль сохраняется при замене демо, а е�
   await expect(page.locator('.metric.lime')).toContainText('54 000')
   await profile.click()
   await expect(modal.getByText('Создать профиль')).toBeVisible()
+})
+
+test('Демо открывается только по кнопке, в том числе после обновления старой версии', async ({
+  page,
+}) => {
+  const photos: string[] = []
+  page.on('request', (req) => {
+    if (req.url().endsWith('/bmw.webp')) photos.push(req.url())
+  })
+  const start = page.getByRole('button', { name: 'Демо-режим' })
+  const leave = page.getByRole('button', { name: 'Выйти из демо' })
+  await page.goto(siteUrl() + '#journal')
+  await expect(start).toBeVisible()
+  await expect(page.locator('.entry, .task, .car-image')).toHaveCount(0)
+  expect(photos).toHaveLength(0)
+  expect(await page.evaluate(() => localStorage.getItem('autozar1x-guest-v1'))).toBeNull()
+  await start.click()
+  await expect(page.locator('h1')).toHaveText('BMW 320i')
+  await expect
+    .poll(() => page.locator('.hero img').evaluate((el) => (el as HTMLImageElement).naturalWidth))
+    .toBeGreaterThan(0)
+  await page.getByRole('link', { name: 'Расходы' }).click()
+  await leave.click()
+  await expect(start).toBeVisible()
+  await expect(page.locator('body')).not.toContainText('BMW')
+  await start.click()
+  await expect(leave).toBeVisible()
+  await page.reload()
+  await expect(start).toBeVisible()
+  await expect(page.locator('nav, .hero, .car-image, .metric')).toHaveCount(0)
+  await expect(leave).toHaveCount(0)
 })
