@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { BudgetCard, PlanningTools } from './Planning.tsx'
 import {
   CalendarClock,
   CarFront,
@@ -160,7 +161,7 @@ export function Costs() {
     <>
       <PageTitle title="Расходы">
         <div className="actions">
-          <button className="btn secondary" onClick={() => open({ type: pro ? 'report' : 'pro' })}>
+          <button className="btn secondary" onClick={() => open({ type: 'report' })}>
             {pro ? <FileDown size={18} /> : <Crown size={18} className="lime" />}Прогноз и отчёт
           </button>
           <AddEntry />
@@ -201,6 +202,7 @@ export function Costs() {
             </button>
           ))}
           {!groups.length && <p className="hint">Добавьте первую запись с суммой расходов.</p>}
+          <BudgetCard />
         </section>
         <section className="card panel">
           <PanelTitle title={category ? categories[category as Kind] : 'Все расходы'}>
@@ -230,6 +232,7 @@ export function Service() {
           Напоминание
         </button>
       </PageTitle>
+      <PlanningTools />
       <div className="lists">
         <section className="panel card">
           <PanelTitle title="План обслуживания" />

@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
-import { garageSchema, type Garage, type Snapshot } from '../shared/model.ts'
+import { garageSchema, type Garage, type Snapshot, type Account } from '../shared/model.ts'
 import { cloudUrl, publishableKey } from './runtime.ts'
 
 const client = createClient(cloudUrl, publishableKey, {
@@ -12,7 +12,8 @@ const client = createClient(cloudUrl, publishableKey, {
   },
 })
 const encoder = new TextEncoder()
-let current: { id: string; key: CryptoKey; proUntil: number } | undefined
+type Access = Pick<Account, 'goUntil' | 'proUntil' | 'trialUsed'>
+let current: ({ id: string; key: CryptoKey } & Access) | undefined
 
 // Only a derived credential and an opaque email digest go to the account service.
 function hex(bytes: Uint8Array) {
@@ -80,33 +81,57 @@ async function unlock(box: Box, id: string) {
 }
 
 async function openKey(token: string, id: string) {
-  const { key, proUntil } = await callAccount({ action: 'unlock' }, token)
+  const [{ key, proUntil }, access] = await Promise.all([
+    callAccount({ action: 'unlock' }, token),
+    membership('status').catch(() => null),
+  ])
   if (!/^[0-9a-f]{64}$/.test(key)) throw Error('Не удалось открыть ключ гаража.')
   const material = Uint8Array.from((key as string).match(/../g)!, (x) => Number.parseInt(x, 16))
   current = {
     id,
-    proUntil: proUntil || 0,
+    ...(access ?? { proUntil: proUntil || 0, goUntil: 0, trialUsed: !!proUntil }),
     key: await crypto.subtle.importKey('raw', material, 'AES-GCM', false, ['encrypt', 'decrypt']),
   }
   material.fill(0)
 }
 
-async function checkTrial(action: 'trial' | 'check') {
+async function membership(operation: 'trial' | 'status' | 'redeem', promo?: string): Promise<Access> {
+  const { data, error } = await client.rpc('autozar1x_membership', { operation, promo: promo ?? null })
+  if (error)
+    throw Error(
+      error.code === '42501'
+        ? 'Сессия истекла. Войдите снова.'
+        : 'Не удалось проверить тариф. Повторите позже.',
+    )
+  if (data?.error === 'limit') throw Error('Слишком много попыток. Попробуйте через 15 минут.')
+  if (data?.error === 'used_trial') throw Error('Пробный период уже использован или Pro активен.')
+  if (data?.error) throw Error('Промокод недействителен, истёк или уже использован.')
+  if (
+    !Number.isSafeInteger(data?.proUntil) ||
+    !Number.isSafeInteger(data?.goUntil) ||
+    typeof data?.trialUsed !== 'boolean'
+  )
+    throw Error('Не удалось проверить тариф.')
+  return { proUntil: data.proUntil, goUntil: data.goUntil, trialUsed: data.trialUsed }
+}
+async function checkMembership(operation: 'trial' | 'status' | 'redeem', promo?: string) {
   const {
     data: { session },
   } = await client.auth.getSession()
-  if (!session || !current || current.id !== session.user.id) throw Error('Войдите снова.')
-  const status = await callAccount({ action }, session.access_token)
-  current.proUntil = status.proUntil
-  if (!status.active) throw Error('Пробный период PRO завершён.')
-  return current.id
+  if (!current || current.id !== session?.user.id) throw Error('Войдите снова.')
+  const owner = current
+  const access = await membership(operation, promo)
+  if (current !== owner) throw Error('Войдите снова.')
+  Object.assign(current, access)
+  return current
 }
-export async function startTrial() {
-  const id = await checkTrial('trial')
+export async function activate(operation: 'trial' | 'redeem' | 'status', promo?: string) {
+  const { id } = await checkMembership(operation, promo)
   return load(id)
 }
 export async function requirePro() {
-  await checkTrial('check')
+  const { proUntil } = await checkMembership('status')
+  if (proUntil <= Date.now()) throw Error('Откройте тариф Pro для просмотра отчёта.')
 }
 
 export async function recoveryCode() {
@@ -160,7 +185,8 @@ function snapshot(id: string, garage: Garage, version: number): Snapshot {
       name: garage.profile?.name || 'Водитель',
       email: '',
       proUntil: current?.proUntil || 0,
-      trialUsed: !!current?.proUntil,
+      trialUsed: current?.trialUsed ?? false,
+      goUntil: current?.goUntil || 0,
       price: null,
     },
     garage,

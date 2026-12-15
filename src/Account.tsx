@@ -2,10 +2,10 @@ import { mediaRoot, pagesBuild } from './runtime.ts'
 import { useEffect, useState, type FormEvent } from 'react'
 import {
   Play,
-  ChartSpline,
+  Check,
+  TicketPercent,
   ChevronRight,
-  CarFront,
-  FileDown,
+  ArrowRight,
   Download,
   Upload,
   LogOut,
@@ -13,7 +13,7 @@ import {
   Trash2,
   RefreshCw,
 } from 'lucide-react'
-import { demoId, garageSchema, type Snapshot } from '../shared/model.ts'
+import { demoId, garageSchema, planLimits, planPrice, planFor, type Snapshot } from '../shared/model.ts'
 import { type Forecast, forecast, journalCSV } from '../server/report.ts'
 import { api, useApp, fmt, showDate, money, download } from './context.ts'
 import { Creator, ProfileSummary } from './Driver.tsx'
@@ -221,7 +221,7 @@ export function Recovery({
   )
 }
 export function Profile() {
-  const { user, account, toast, open, garage, day, save, pro, run, watchIntro, busy } = useApp()
+  const { user, account, toast, open, garage, day, save, plan, run, watchIntro, busy } = useApp()
   function logout(remove = false) {
     void run(async () => {
       if (pagesBuild) await (await import('./cloud.ts')).logout(remove)
@@ -264,7 +264,7 @@ export function Profile() {
       <div className="section-list">
         <button className="row" onClick={() => open({ type: 'pro' })}>
           <Crown className="lime" size={20} />
-          <b className="row-main">{pro ? 'Моя подписка PRO' : 'Перейти на PRO'}</b>
+          <b className="row-main">{plan === 'Free' ? 'Тарифы и промокоды' : 'Моя подписка · ' + plan}</b>
           <ChevronRight size={17} />
         </button>
         <button
@@ -304,8 +304,8 @@ export function Profile() {
                   : garageSchema.parse(raw)
                 if (!user && data.cars.some((c) => c.id !== demoId))
                   return toast('Сначала войдите в аккаунт. Затем выберите файл ещё раз.')
-                if (data.cars.length > Math.max(1, garage.cars.length) && !pro)
-                  return open({ type: 'pro' })
+                if (data.cars.length > Math.max(planLimits[plan], garage.cars.length))
+                  return open({ type: 'pro', tier: data.cars.length === 2 ? 'Go' : 'Pro' })
                 open({
                   type: 'confirm',
                   title: 'Восстановить гараж?',
@@ -362,7 +362,7 @@ export function Profile() {
                   type: 'confirm',
                   title: 'Удалить аккаунт?',
                   description:
-                    'Все автомобили, записи, напоминания и оставшиеся дни PRO будут потеряны. Это действие нельзя отменить.',
+                    'Все автомобили, записи, напоминания и оставшиеся дни подписки будут потеряны. Это действие нельзя отменить.',
                   action: () => logout(true),
                 })
               }
@@ -378,113 +378,181 @@ export function Profile() {
   )
 }
 
-export function Pro() {
-  const { user, pro, car, run, account, open, toast, busy } = useApp()
-  function update(path: string) {
+const benefits = {
+  Go: [
+    'Два автомобиля с отдельными журналами',
+    'Месячный бюджет, остаток на день и предупреждения о перерасходе',
+  ],
+  Pro: [
+    'Всё из Go и до 15 автомобилей',
+    'Стоимость поездки и проверка сроков ТО до выезда',
+    'Сервисная книжка для продажи без VIN и номера',
+    'Прогноз расходов на 30 дней и журнал в CSV',
+  ],
+}
+function until(ms: number) {
+  return new Date(ms).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' })
+}
+export function Pro({ tier }: { tier?: 'Go' | 'Pro' }) {
+  const { user, plan, pro, car, run, account, open, toast, busy } = useApp()
+  const [selected, select] = useState(tier ?? (plan === 'Go' ? 'Go' : 'Pro'))
+  const [code, setCode] = useState('')
+  function update(op: 'trial' | 'redeem' | 'pay' | 'check') {
     void run(async () => {
-      if (path === 'pay') {
+      if (op === 'pay') {
         const { url } = await api<{ url: string }>('billing/pay', {})
         location.assign(url)
         return
       }
       const result = pagesBuild
-        ? await (await import('./cloud.ts')).startTrial()
-        : await api<Snapshot>('billing/' + path, {})
+        ? await (
+            await import('./cloud.ts')
+          ).activate(op === 'check' ? 'status' : op, op === 'redeem' ? code.trim() : undefined)
+        : await api<Snapshot>('billing/' + op, op === 'redeem' ? { promo: code.trim() } : {})
+      const active = planFor(result.user)
       account(result)
       open({ type: 'pro' })
+      select(active === 'Free' ? 'Pro' : active)
+      setCode('')
       toast(
-        path === 'trial'
-          ? 'Пробный период начался'
-          : result.user.proUntil !== user?.proUntil
-            ? 'Подписка обновлена'
-            : 'Новых платежей нет',
+        op === 'trial'
+          ? 'Пробный период Pro начался'
+          : op === 'redeem'
+            ? 'Промокод активирован'
+            : 'Статус подписки обновлён',
       )
     })
   }
   return (
     <>
-      <div className="offer">
-        <Crown size={28} />
-        <h3>
-          {pro
-            ? 'Подписка действует до ' + new Date(user!.proUntil).toLocaleDateString('ru-RU')
-            : !user?.trialUsed
-              ? '14 дней бесплатно'
-              : 'Пробный период завершён'}
-        </h3>
-        <p>
-          {pro
-            ? 'Доступны все возможности AutoZar1x.'
-            : !user?.trialUsed
-              ? 'Без карты и автоматических списаний.'
-              : user?.price
-                ? 'Продлите доступ к дополнительным возможностям.'
-                : 'Ваши автомобили и записи остались в гараже.'}
-        </p>
+      {user && plan !== 'Free' && (
+        <div className="active-plan" role="status">
+          <strong>
+            <Check size={18} />
+            {plan} до {until(pro ? user.proUntil : user.goUntil)}
+          </strong>
+          {pro && user.goUntil > user.proUntil && (
+            <small>Затем Go до {until(user.goUntil)} · Дни Go сохранены</small>
+          )}
+        </div>
+      )}
+      <div className="plan-options" role="group" aria-label="Сравнить тарифы">
+        {(['Go', 'Pro'] as const).map((t) => (
+          <button
+            className={'plan-choice ' + t.toLowerCase() + '-plan'}
+            key={t}
+            aria-pressed={selected === t}
+            onClick={() => select(t)}
+          >
+            <b>
+              {t}
+              {t === 'Pro' && <Crown size={16} />}
+            </b>
+            <span>
+              {money(t === 'Pro' && user?.price ? user.price : planPrice[t])} <small>/ мес.</small>
+            </span>
+          </button>
+        ))}
       </div>
-      <div className="perks">
-        <div>
-          <CarFront />
-          <div>
-            <b>До 15 автомобилей</b>
-            <small>Отдельный журнал и план ТО для каждого</small>
-          </div>
+      <ul className="plan-benefits" aria-live="polite">
+        {benefits[selected].map((item) => (
+          <li key={item}>
+            <Check size={17} />
+            {item}
+          </li>
+        ))}
+      </ul>
+      {user && car && plan !== 'Free' && (
+        <div className="plan-shortcuts">
+          <button onClick={() => open({ type: 'budget' })}>
+            Бюджет на месяц <ArrowRight size={16} />
+          </button>
+          {pro && (
+            <>
+              <button onClick={() => open({ type: 'trip' })}>
+                План поездки <ArrowRight size={16} />
+              </button>
+              <button onClick={() => open({ type: 'book' })}>
+                Сервисная книжка <ArrowRight size={16} />
+              </button>
+              <button onClick={() => open({ type: 'report' })}>
+                Открыть прогноз и отчёт <ArrowRight size={16} />
+              </button>
+            </>
+          )}
         </div>
-        <div>
-          <ChartSpline />
-          <div>
-            <b>Прогноз на 30 дней</b>
-            <small>Повседневные расходы и предстоящие работы</small>
-          </div>
-        </div>
-        <div>
-          <FileDown />
-          <div>
-            <b>Отчёт по автомобилю</b>
-            <small>Выгрузка всего журнала в CSV для Excel</small>
-          </div>
-        </div>
-      </div>
+      )}
       <div className="stack">
         {!user ? (
-          <button
-            className="btn primary"
-            onClick={() => open({ type: 'auth', register: true, thenPro: true })}
-          >
-            Создать аккаунт для PRO
-          </button>
+          <>
+            <p className="hint">
+              Войдите для активации промокода. Новым аккаунтам доступен Pro на 14 дней бесплатно.
+            </p>
+            <button
+              className="btn primary"
+              onClick={() => open({ type: 'auth', register: true, thenPro: true })}
+            >
+              Создать аккаунт
+            </button>
+            <button className="btn secondary" onClick={() => open({ type: 'auth', thenPro: true })}>
+              Войти и ввести промокод
+            </button>
+          </>
         ) : (
           <>
-            {pro && car && (
-              <button className="btn primary" onClick={() => open({ type: 'report' })}>
-                Открыть прогноз и отчёт
-              </button>
-            )}
-            {!user.trialUsed && !pro && (
-              <button className="btn primary" disabled={busy} onClick={() => update('trial')}>
-                Попробовать бесплатно
-              </button>
-            )}
-            {user.price ? (
+            <form
+              className="promo-form"
+              onSubmit={(event) => {
+                event.preventDefault()
+                if (!busy && code.trim()) update('redeem')
+              }}
+            >
+              <label htmlFor="promo">
+                <TicketPercent size={19} /> Промокод
+              </label>
+              <div>
+                <input
+                  id="promo"
+                  autoComplete="off"
+                  autoCorrect="off"
+                  autoCapitalize="characters"
+                  spellCheck={false}
+                  value={code}
+                  onChange={(e) => setCode(e.target.value)}
+                  placeholder="Введите код"
+                  maxLength={80}
+                  required
+                />
+                <button className="btn secondary" type="submit" disabled={busy || !code.trim()}>
+                  Активировать
+                </button>
+              </div>
+              <small>Тариф и срок заданы в коде. Оставшиеся дни сохранятся.</small>
+            </form>
+            {selected === 'Pro' && !user.trialUsed && !pro && (
               <>
-                <button className="btn secondary" disabled={busy} onClick={() => update('pay')}>
-                  {pro ? 'Продлить' : 'Оплатить'} на 30 дней за {money(user.price)}
+                <button className="btn primary" disabled={busy} onClick={() => update('trial')}>
+                  Попробовать бесплатно
                 </button>
-                <p className="hint">Разовый платёж через ЮKassa. Автопродления нет.</p>
-                <button className="text-button" onClick={() => update('check')} disabled={busy}>
-                  <RefreshCw size={16} />
-                  Проверить платёж
-                </button>
+                <small>Pro на 14 дней без карты и автопродления.</small>
               </>
+            )}
+            {user.price && selected === 'Pro' ? (
+              <button className="btn primary" disabled={busy} onClick={() => update('pay')}>
+                {pro ? 'Продлить' : 'Оплатить'} на 30 дней за {money(user.price)}
+              </button>
             ) : (
-              <small>Оплата пока не подключена. После окончания PRO записи сохранятся.</small>
+              <small>
+                Оплата пока не подключена. Бесплатный гараж на одну машину остаётся доступен.
+              </small>
+            )}
+            {(pagesBuild || user.price) && (
+              <button className="text-button center" disabled={busy} onClick={() => update('check')}>
+                <RefreshCw size={15} />
+                {pagesBuild ? 'Обновить статус' : 'Проверить платёж'}
+              </button>
             )}
           </>
-        )}
-        {!user && (
-          <button className="text-button center" onClick={() => open({ type: 'auth', thenPro: true })}>
-            Уже есть аккаунт? Войти
-          </button>
         )}
       </div>
     </>

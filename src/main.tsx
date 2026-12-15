@@ -18,6 +18,8 @@ import {
   demoId,
   garageSchema,
   localDate,
+  planFor,
+  planLimits,
   schedule,
 } from '../shared/model.ts'
 import { api, Store, pages, type Page, type Popup, useApp } from './context.ts'
@@ -31,6 +33,7 @@ import { Avatar, Creator } from './Driver.tsx'
 import { Modal } from './Modal.tsx'
 import '@fontsource-variable/onest'
 import './style.css'
+import './plans.css'
 
 const key = 'autozar1x-guest-v1'
 const routes = Object.keys(pages) as Page[]
@@ -56,7 +59,7 @@ function Header({ page, exitDemo }: { page: Page | 'welcome'; exitDemo: () => vo
     go,
     car,
     user,
-    pro,
+    plan,
     day,
     garage: { profile },
   } = useApp()
@@ -99,9 +102,12 @@ function Header({ page, exitDemo }: { page: Page | 'welcome'; exitDemo: () => vo
               Выйти из демо
             </button>
           ) : (
-            <button className={'pro ' + (pro ? 'paid' : '')} onClick={() => open({ type: 'pro' })}>
+            <button
+              className={'pro ' + (plan !== 'Free' ? 'paid' : '')}
+              onClick={() => open({ type: 'pro' })}
+            >
               <Crown size={16} />
-              PRO
+              {plan === 'Free' ? 'Тарифы' : plan}
             </button>
           )}
           <span className="separator" />
@@ -138,7 +144,20 @@ function App() {
   const timeout = useRef<number>(0)
   const lock = useRef(false)
   const user = session?.user ?? null
-  const pro = !!user && user.proUntil > Date.now()
+  const [revision, refreshPlan] = useState(0)
+  const plan = planFor(user)
+  const pro = plan === 'Pro'
+  useEffect(() => {
+    if (!user || plan === 'Free') return
+    const expires = plan === 'Pro' ? user.proUntil : user.goUntil
+    const update = () => refreshPlan((v) => v + 1)
+    const timer = window.setTimeout(update, Math.max(0, Math.min(2147483647, expires - Date.now() + 50)))
+    document.addEventListener('visibilitychange', update)
+    return () => {
+      clearTimeout(timer)
+      document.removeEventListener('visibilitychange', update)
+    }
+  }, [plan, user, revision])
   // Older versions saved a sample on first load. Its presence is not consent to open it.
   const visible = garage.cars.filter((c) => c.id !== demoId || demoOpen)
   const car = visible.find((c) => c.id === garage.selected) ?? visible[0]
@@ -176,7 +195,7 @@ function App() {
             account(await api<Snapshot>('billing/check', {}))
             setPopup({ type: 'pro' })
           } catch {
-            toast('Проверьте статус платежа в разделе PRO.')
+            toast('Проверьте статус платежа в разделе «Тарифы и промокоды».')
           }
         }
       } catch (err) {
@@ -243,6 +262,9 @@ function App() {
       if (!parsed.success)
         throw Error('Проверьте поля и допустимые значения. В гараже может быть до 15 автомобилей.')
       if (session) {
+        const count = (g: Garage) => g.cars.filter((c) => c.id !== demoId).length
+        if (count(parsed.data) > Math.max(count(garage), planLimits[planFor(user)]))
+          throw Error('Для добавления автомобиля откройте «Тарифы».')
         account(
           pagesBuild
             ? await (await import('./cloud.ts')).storeGarage(parsed.data, session.version)
@@ -271,7 +293,9 @@ function App() {
   }
   function newCar() {
     if (!user) return open({ type: 'auth', register: true, thenCar: true })
-    if (!pro && garage.cars.some((c) => c.id !== demoId)) return open({ type: 'pro' })
+    const count = garage.cars.filter((c) => c.id !== demoId).length
+    if (count >= 15) return toast('В гараже уже 15 автомобилей.')
+    if (count >= planLimits[plan]) return open({ type: 'pro', tier: count === 1 ? 'Go' : 'Pro' })
     open({ type: 'car' })
   }
   async function select(id: string) {
@@ -310,6 +334,7 @@ function App() {
         car,
         user,
         pro,
+        plan,
         day,
         go,
         toast,

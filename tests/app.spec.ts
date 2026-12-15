@@ -75,6 +75,20 @@ test('Автомобиль, история, повторное ТО, расхо�
   ])
   expect(report.suggestedFilename()).toBe('AutoZar1x.csv')
   await dialog.getByLabel('Закрыть').click()
+  await page.getByRole('link', { name: 'Обслуживание' }).click()
+  await page.locator('.planning-tools').getByText('Сервисная книжка').click()
+  await expect(dialog.locator('.book-preview')).toContainText('Замена масла')
+  await expect(dialog.locator('.book-preview')).not.toContainText('₽')
+  await dialog.getByText('Показывать стоимость работ').click()
+  await expect(dialog.locator('.book-preview')).toContainText('24 000')
+  const [book] = await Promise.all([
+    page.waitForEvent('download'),
+    dialog.getByText('Скачать PDF').click(),
+  ])
+  expect(book.suggestedFilename()).toMatch(/^AutoZar1x-Service-.*\.pdf$/)
+  const { readFile } = await import('node:fs/promises')
+  expect((await readFile(await book.path())).subarray(0, 5).toString()).toBe('%PDF-')
+  await dialog.getByLabel('Закрыть').click()
   await page.getByRole('link', { name: 'Гараж' }).click()
   await page.getByText('Добавить авто', { exact: true }).click()
   await addCar(page, 'Honda Civic')

@@ -8,6 +8,7 @@ import { TaskDetails, TaskForm } from './Tasks.tsx'
 import { Empty, Row, TaskRow } from './components.tsx'
 import { DriverForm } from './Driver.tsx'
 import { Auth, Pro, Profile, Report, Recovery } from './Account.tsx'
+import { Budget, Book, Trip } from './Planning.tsx'
 
 function content(m: Popup): [string, ReactNode] {
   switch (m.type) {
@@ -44,7 +45,13 @@ function content(m: Popup): [string, ReactNode] {
     case 'profile':
       return ['Профиль', <Profile />]
     case 'pro':
-      return ['AutoZar1x PRO', <Pro />]
+      return ['Тарифы и промокоды', <Pro tier={m.tier} />]
+    case 'budget':
+      return ['Бюджет на месяц', <Budget />]
+    case 'trip':
+      return ['План поездки', <Trip />]
+    case 'book':
+      return ['Сервисная книжка', <Book />]
     case 'report':
       return ['Прогноз и отчёт', <Report />]
     case 'confirm':
@@ -82,9 +89,18 @@ function Confirmation({ data }: { data: Extract<Popup, { type: 'confirm' }> }) {
   )
 }
 export function Modal({ popup, message }: { popup: Popup; message: string }) {
-  const { open, busy } = useApp()
+  const { open, busy, pro, plan, car } = useApp()
   const ref = useRef<HTMLDialogElement>(null)
-  const [title, body] = content(popup)
+  const guard =
+    popup.type === 'budget' && plan === 'Free'
+      ? 'Go'
+      : !pro &&
+          (popup.type === 'book' ||
+            popup.type === 'report' ||
+            (popup.type === 'trip' && car?.id !== demoId))
+        ? 'Pro'
+        : undefined
+  const [title, body] = content(guard ? { type: 'pro', tier: guard } : popup)
   useEffect(() => {
     const el = ref.current!
     el.showModal()

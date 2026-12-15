@@ -1,0 +1,269 @@
+.plan-options,
+.planning-tools {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.plan-choice {
+  text-align: left;
+  padding: 15px 17px;
+  border-radius: 16px;
+  border: 1px solid #393c44;
+  background: var(--soft);
+  color: var(--text);
+  --tone: var(--blue);
+}
+.plan-choice.pro-plan {
+  --tone: var(--lime);
+}
+.plan-choice[aria-pressed='true'] {
+  border-color: var(--tone);
+  background: color-mix(in srgb, var(--tone) 8%, var(--panel));
+}
+.plan-choice b {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--tone);
+  margin-bottom: 5px;
+  font-size: 16px;
+}
+.plan-choice span {
+  font-size: 23px;
+  letter-spacing: -0.05em;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.plan-choice small {
+  font-size: 13px;
+  font-weight: 480;
+  letter-spacing: 0;
+  color: #c1c3ca;
+}
+.plan-benefits {
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 10px;
+  margin: 18px 0 22px;
+}
+.plan-benefits li,
+.active-plan strong,
+.promo-form label,
+.trip-warn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.plan-benefits li {
+  align-items: flex-start;
+  font-size: 14px;
+  color: #e3e5e9;
+}
+.plan-benefits svg {
+  color: var(--lime);
+  margin-top: 2px;
+}
+.active-plan {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 16px;
+}
+.active-plan strong {
+  color: var(--lime);
+  font-weight: 550;
+}
+.plan-shortcuts {
+  display: grid;
+  margin-bottom: 12px;
+  border-top: 1px solid var(--line);
+}
+.plan-shortcuts button {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 14px;
+  text-align: left;
+  min-height: 43px;
+  color: var(--lime);
+}
+.promo-form {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+  display: grid;
+  gap: 10px;
+}
+.promo-form label {
+  font-weight: 560;
+}
+.promo-form > div {
+  display: flex;
+  gap: 8px;
+}
+.promo-form input {
+  font-size: 16px;
+  min-width: 0;
+  flex: 1;
+}
+.promo-form .btn {
+  flex: none;
+}
+.promo-form .btn:disabled {
+  opacity: 0.68;
+  cursor: default;
+}
+.tool-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 17px 20px;
+  text-align: left;
+  line-height: 1.35;
+}
+.tool-row > svg {
+  color: var(--lime);
+}
+.tool-row > svg:last-child {
+  color: var(--muted);
+}
+.tool-row > span {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 5px;
+  overflow-wrap: anywhere;
+}
+.tool-row b {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.tool-row em {
+  font-size: 11px;
+  font-weight: 650;
+  font-style: normal;
+  color: var(--lime);
+  padding: 3px 7px;
+  background: #bdff4c14;
+  border-radius: 7px;
+}
+.tool-row:hover {
+  border-color: #bdff4c66;
+}
+.budget-card {
+  margin-top: 18px;
+  border: 1px solid var(--line);
+  background: #ffffff03;
+  border-radius: 14px;
+  padding: 14px;
+}
+.budget-bar {
+  height: 5px;
+  margin: 4px 0;
+  background: #343840;
+  border-radius: 8px;
+  overflow: hidden;
+}
+.budget-bar i {
+  display: block;
+  height: 100%;
+  background: var(--lime);
+}
+.over .budget-bar i {
+  background: var(--red);
+}
+.over small:last-of-type {
+  color: var(--red);
+}
+.estimate {
+  background: #0e1013;
+  border-radius: 16px;
+  padding: 16px 18px;
+  display: grid;
+  gap: 6px;
+  margin: 15px 0;
+}
+.estimate strong {
+  font-size: 26px;
+  letter-spacing: -0.04em;
+}
+.estimate small {
+  color: #c3c6cd;
+}
+.trip-warn {
+  margin-top: 18px;
+  color: var(--orange);
+}
+.trip-fields input {
+  font-size: 16px;
+}
+.book-preview {
+  display: grid;
+  margin: 16px 0 20px;
+  max-height: 34vh;
+  overflow: auto;
+}
+.book-preview > div {
+  display: grid;
+  gap: 4px;
+  padding-block: 12px;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+@media (max-width: 680px) {
+  .planning-tools {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .tool-row {
+    padding: 14px;
+    font-size: 14px;
+    gap: 10px;
+  }
+  .tool-row small {
+    font-size: 12px;
+  }
+  .plan-choice {
+    padding: 12px;
+  }
+  .plan-choice span {
+    font-size: 21px;
+  }
+  .promo-form .btn {
+    padding-inline: 12px;
+  }
+  .plan-options {
+    gap: 9px;
+  }
+  .trip-fields {
+    gap: 12px 9px;
+  }
+}
+@media (max-width: 379px) {
+  .plan-choice {
+    padding: 10px;
+  }
+  .plan-choice span {
+    font-size: 19px;
+  }
+  .plan-choice small {
+    font-size: 11px;
+  }
+  .promo-form > div {
+    display: grid;
+  }
+  .trip-fields {
+    grid-template-columns: 1fr;
+  }
+  .utilities .pro {
+    padding: 8px;
+    gap: 4px;
+    font-size: 11px;
+  }
+  .plan-benefits li {
+    font-size: 13px;
+  }
+}

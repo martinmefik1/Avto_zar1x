@@ -1,9 +1,10 @@
+import { planPrice } from '../shared/model.ts'
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import { DAY, db, Problem } from './database.ts'
 
 const { YOOKASSA_SHOP_ID: shop, YOOKASSA_SECRET_KEY: secret, APP_URL: origin } = process.env
-const rub = Number(process.env.PRO_PRICE_RUB || 299)
+const rub = Number(process.env.PRO_PRICE_RUB || planPrice.Pro)
 const configured =
   shop && secret && origin && /^https:\/\//.test(origin) && Number.isSafeInteger(rub) && rub > 0
 export const price = configured ? rub : null
@@ -74,11 +75,9 @@ export function applyVerifiedPayment(id: string, data: unknown) {
       .prepare('UPDATE payments SET confirmed=? WHERE provider_id=? AND confirmed IS NULL')
       .run(now, id)
     if (update.changes)
-      db.prepare('UPDATE users SET pro_until=max(pro_until,?)+?, trial_used=1 WHERE id=?').run(
-        now,
-        30 * DAY,
-        order.user_id,
-      )
+      db.prepare(
+        'UPDATE users SET go_until=CASE WHEN go_until>? THEN go_until+? ELSE go_until END, pro_until=max(pro_until,?)+?, trial_used=1 WHERE id=?',
+      ).run(now, 30 * DAY, now, 30 * DAY, order.user_id)
     db.exec('COMMIT')
     return !!update.changes
   } catch (error) {

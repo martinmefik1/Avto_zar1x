@@ -3,7 +3,8 @@ import helmet from 'helmet'
 import { rateLimit } from 'express-rate-limit'
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto'
 import { z } from 'zod'
-import { garageSchema, localDate, type Snapshot } from '../shared/model.ts'
+import { redeem } from './promo.ts'
+import { garageSchema, localDate, planLimits, planFor, type Snapshot } from '../shared/model.ts'
 import { createPayment, checkPending, price, verifyPayment } from './billing.ts'
 import { db, DAY, Problem, userById, type User } from './database.ts'
 import { journalCSV, forecast } from './report.ts'
@@ -83,7 +84,14 @@ function authenticated(req: Request) {
 function snapshot(user: User): Snapshot {
   const { name, email, trial_used, pro_until, garage, version } = user
   return {
-    user: { name, email, trialUsed: Boolean(trial_used), proUntil: pro_until, price },
+    user: {
+      name,
+      email,
+      trialUsed: Boolean(trial_used),
+      proUntil: pro_until,
+      goUntil: user.go_until,
+      price,
+    },
     garage: JSON.parse(garage),
     version,
   }
@@ -126,7 +134,7 @@ api.post('/register', attempts, parse, async (req, res) => {
   const { email, password, name, garage } = auth
     .extend({ name: z.string().trim().min(1).max(48), garage: garageSchema })
     .parse(req.body)
-  if (garage.cars.length > 1) throw new Problem(403, 'Для нескольких автомобилей нужен PRO.')
+  if (garage.cars.length > 1) throw new Problem(403, 'Для нескольких автомобилей нужен Go или Pro.')
   const salt = randomBytes(16).toString('hex')
   const hash = await hashPassword(password, salt)
   const insert = db
@@ -155,8 +163,18 @@ api.put('/garage', parse, (req, res) => {
   const user = authenticated(req)
   const { version, garage } = z.object({ version: z.int(), garage: garageSchema }).parse(req.body)
   const prev = snapshot(user).garage
-  if (user.pro_until <= Date.now() && garage.cars.length > Math.max(1, prev.cars.length))
-    throw new Problem(403, 'Для добавления авто нужен PRO.')
+  const plan = planFor({ proUntil: user.pro_until, goUntil: user.go_until })
+  if (garage.cars.length > Math.max(planLimits[plan], prev.cars.length))
+    throw new Problem(403, 'Превышен лимит автомобилей для вашего тарифа.')
+  if (
+    plan === 'Free' &&
+    garage.cars.some(
+      (c) =>
+        c.monthlyBudget != null &&
+        c.monthlyBudget !== prev.cars.find((v) => v.id === c.id)?.monthlyBudget,
+    )
+  )
+    throw new Problem(403, 'Для бюджета нужен Go или Pro.')
   const r = db
     .prepare('UPDATE users SET garage=?,version=version+1 WHERE id=? AND version=?')
     .run(JSON.stringify(garage), user.id, version)
@@ -164,12 +182,19 @@ api.put('/garage', parse, (req, res) => {
     throw new Problem(409, 'Гараж изменился в другой вкладке. Обновите страницу и повторите правку.')
   respond(res, user.id)
 })
+api.post('/billing/redeem', limit(12), express.json({ limit: '2kb' }), (req, res) => {
+  const user = authenticated(req)
+  redeem(user.id, z.string().max(80).parse(req.body.promo))
+  respond(res, user.id)
+})
 api.post('/billing/trial', (req, res) => {
   const user = authenticated(req)
   const now = Date.now()
   const r = db
-    .prepare('UPDATE users SET trial_used=1,pro_until=? WHERE id=? AND trial_used=0 AND pro_until<=?')
-    .run(now + 14 * DAY, user.id, now)
+    .prepare(
+      'UPDATE users SET trial_used=1,pro_until=?,go_until=CASE WHEN go_until>? THEN go_until+? ELSE go_until END WHERE id=? AND trial_used=0 AND pro_until<=?',
+    )
+    .run(now + 14 * DAY, now, 14 * DAY, user.id, now)
   if (!r.changes) throw new Problem(409, 'Пробный период уже использован.')
   respond(res, user.id)
 })

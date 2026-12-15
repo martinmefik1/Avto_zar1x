@@ -18,11 +18,20 @@ db.exec(`
  CREATE TABLE IF NOT EXISTS payments(
   ref TEXT PRIMARY KEY,user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   provider_id TEXT UNIQUE,price INTEGER NOT NULL,created INTEGER NOT NULL,confirmed INTEGER);
+ CREATE TABLE IF NOT EXISTS promotions(
+  hash TEXT PRIMARY KEY, tier TEXT NOT NULL CHECK(tier IN ('Go','Pro')), days INTEGER NOT NULL CHECK(days BETWEEN 1 AND 365),
+  expires INTEGER NOT NULL, remaining INTEGER NOT NULL CHECK(remaining>=0));
+ CREATE TABLE IF NOT EXISTS redemptions(
+  hash TEXT NOT NULL REFERENCES promotions(hash),user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  PRIMARY KEY(hash,user_id));
+ CREATE INDEX IF NOT EXISTS redemptions_users ON redemptions(user_id);
 `)
+if (!db.prepare("SELECT 1 FROM pragma_table_info('users') WHERE name='go_until'").get())
+  db.exec('ALTER TABLE users ADD COLUMN go_until INTEGER NOT NULL DEFAULT 0')
 export const DAY = 86400000
 export function userById(id: number) {
   return db
-    .prepare('SELECT id,name,email,garage,version,trial_used,pro_until FROM users WHERE id=?')
+    .prepare('SELECT id,name,email,garage,version,trial_used,pro_until,go_until FROM users WHERE id=?')
     .get(id) as
     | {
         id: number
@@ -32,6 +41,7 @@ export function userById(id: number) {
         version: number
         trial_used: number
         pro_until: number
+        go_until: number
       }
     | undefined
 }

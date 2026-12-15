@@ -39,6 +39,7 @@ export function CarForm({ vehicle: c }: { vehicle?: Car }) {
       fuel: read(fd, 'fuel'),
       photo,
       details: read(fd, 'note'),
+      monthlyBudget: c?.monthlyBudget,
       entries: c?.entries ?? [start],
       tasks: c?.tasks ?? [],
     }

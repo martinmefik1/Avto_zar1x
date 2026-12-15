@@ -258,7 +258,10 @@ section.intro {
     font-size: 15px;
   }
   .intro-loading {
-    display: none;
+    bottom: 155%;
+    width: max-content;
+    max-width: 90%;
+    font-size: 13px;
   }
 }
 @media (max-width: 350px) {

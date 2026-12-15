@@ -3,6 +3,7 @@ import {
   type Account,
   type Entry,
   type Garage,
+  type Plan,
   type Car,
   type Kind,
   type Task,
@@ -23,11 +24,13 @@ export type Popup =
   | { type: 'task'; task: Task }
   | { type: 'car'; vehicle?: Car }
   | { type: 'editProfile'; editing: boolean }
+  | { type: 'budget' | 'trip' | 'book' }
+  | { type: 'pro'; tier?: 'Go' | 'Pro' }
   | { type: 'recovery'; code: string; thenCar?: boolean; thenPro?: boolean }
   | { type: 'auth'; register?: boolean; thenPro?: boolean; thenCar?: boolean }
   | { type: 'confirm'; title: string; description: string; action: () => unknown; positive?: string }
   | {
-      type: 'selector' | 'demo' | 'bell' | 'profile' | 'pro' | 'report' | 'fuel' | 'odometer' | 'health'
+      type: 'selector' | 'demo' | 'bell' | 'profile' | 'report' | 'fuel' | 'odometer' | 'health'
     }
 export interface AppContext {
   car: Car
@@ -35,6 +38,7 @@ export interface AppContext {
   user: Account | null
   day: string
   pro: boolean
+  plan: Plan
   busy: boolean
   open: (m: Popup | null) => void
   go: (p: Page, filter?: Kind | 'important') => void
@@ -98,7 +102,7 @@ export async function api<T>(path: string, body?: unknown, method = body ? 'POST
   if (!response.ok) throw new Error(data.error || 'Не удалось выполнить запрос.')
   return data as T
 }
-export function download(data: string, type: string, name: string) {
+export function download(data: BlobPart, type: string, name: string) {
   const link = document.createElement('a')
   link.href = URL.createObjectURL(new Blob([data], { type }))
   link.download = name

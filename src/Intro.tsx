@@ -61,23 +61,35 @@ export function Intro({ replay, finish }: { replay: boolean; finish: () => void 
   const [failed, setFailed] = useState(false)
   const [waiting, setWaiting] = useState(false)
   const path = mediaRoot + 'intro/' + cut
+  const retry = useRef<() => void>(() => {})
+  const wantsPlay = useRef(!blocked)
+  const [light, setLight] = useState(false)
 
   function play(el: HTMLVideoElement) {
+    wantsPlay.current = true
+    const source = el.src
     void el.play().catch((e) => {
-      if (e.name !== 'AbortError') setBlocked(true)
+      if (e.name !== 'AbortError' && source === el.src && !el.error) {
+        wantsPlay.current = false
+        setBlocked(true)
+        setWaiting(false)
+      }
     })
   }
   function toggle() {
     const el = ref.current
     if (!el) return
-    if (el.paused) play(el)
-    else el.pause()
+    if (el.paused || blocked) play(el)
+    else {
+      wantsPlay.current = false
+      el.pause()
+    }
   }
   function sound() {
     const el = ref.current
     if (!el) return
     el.muted = !muted
-    if (muted && el.currentTime < 3.8) el.currentTime = 0
+    if (muted && el.currentTime < 3.8 && el.readyState) el.currentTime = 0
     setMuted(!muted)
     if (muted && el.paused) play(el)
   }
@@ -88,6 +100,61 @@ export function Intro({ replay, finish }: { replay: boolean; finish: () => void 
       /* Replay remains available for this visit. */
     }
     const el = ref.current!
+    // Give WebKit a direct, seekable, lower bitrate H.264 Baseline source.
+    let attempted = false
+    let resumeAt = 0
+    let lastTime = 0
+    let lastProgress = performance.now()
+    const progress = () => {
+      lastTime = el.currentTime
+      lastProgress = performance.now()
+    }
+    const switchSource = (lite: boolean) => {
+      attempted = lite
+      setFailed(false)
+      setLight(lite)
+      setWaiting(wantsPlay.current)
+      resumeAt = lite ? el.currentTime : 0
+      el.src = path + (lite ? '-lite.mp4' : '.mp4')
+      progress()
+      if (wantsPlay.current && !document.hidden) play(el)
+      else setBlocked(true)
+    }
+    const fallback = () => {
+      if (!attempted) {
+        switchSource(true)
+        return
+      }
+      el.pause()
+      wantsPlay.current = false
+      setWaiting(false)
+      setFailed(true)
+    }
+    const restore = () => {
+      if (resumeAt > 0 && resumeAt < el.duration) el.currentTime = resumeAt
+      progress()
+    }
+    // Some mobile networks leave the player waiting indefinitely without firing error.
+    const watchdog = window.setInterval(() => {
+      if (
+        !wantsPlay.current ||
+        document.hidden ||
+        el.ended ||
+        Math.abs(el.currentTime - lastTime) > 0.05
+      ) {
+        progress()
+      } else if (performance.now() - lastProgress > (attempted ? 16000 : 7000)) {
+        fallback()
+      }
+    }, 750)
+    retry.current = () => {
+      wantsPlay.current = true
+      setBlocked(false)
+      switchSource(false)
+    }
+    el.addEventListener('error', fallback)
+    el.addEventListener('loadedmetadata', restore)
+    el.addEventListener('play', progress)
     // WebKit can stall just after the first frame despite having the entire
     // clip buffered. Seek once before the narration starts to restart decoding.
     let retried = false
@@ -113,7 +180,11 @@ export function Intro({ replay, finish }: { replay: boolean; finish: () => void 
       }, 450)
     }
     const pauseOnHide = () => {
-      if (document.hidden) el.pause()
+      if (document.hidden) {
+        wantsPlay.current = false
+        el.pause()
+        setBlocked(true)
+      }
     }
     const keys = (event: KeyboardEvent) => {
       if (event.key === 'Escape' && !replay) finish()
@@ -131,6 +202,10 @@ export function Intro({ replay, finish }: { replay: boolean; finish: () => void 
     el.addEventListener('stalled', checkStartup)
     if (!blocked) play(el)
     return () => {
+      window.clearInterval(watchdog)
+      el.removeEventListener('error', fallback)
+      el.removeEventListener('loadedmetadata', restore)
+      el.removeEventListener('play', progress)
       window.clearTimeout(startupTimer)
       el.removeEventListener('waiting', checkStartup)
       el.removeEventListener('stalled', checkStartup)
@@ -158,9 +233,10 @@ export function Intro({ replay, finish }: { replay: boolean; finish: () => void 
         }}
         onWaiting={() => setWaiting(true)}
         onCanPlay={() => setWaiting(false)}
-        onPause={() => setBlocked(true)}
+        onPause={() => {
+          if (ref.current?.paused) setBlocked(true)
+        }}
         onEnded={finish}
-        onError={() => setFailed(true)}
         onClick={toggle}
         onLoadedMetadata={(e) => {
           if (Number.isFinite(e.currentTarget.duration)) setDuration(e.currentTarget.duration)
@@ -182,9 +258,15 @@ export function Intro({ replay, finish }: { replay: boolean; finish: () => void 
       </div>
       {failed ? (
         <div className="intro-error" role="status">
-          <p>Видео не загрузилось. Его можно открыть позже в профиле.</p>
-          <button className="btn primary" onClick={finish}>
-            Перейти на сайт
+          <p>Видео не загрузилось. Проверьте подключение и повторите попытку.</p>
+          <button className="btn primary" onClick={() => retry.current()}>
+            Загрузить снова
+          </button>
+          <a className="text-button" href={path + '-lite.mp4'} target="_blank" rel="noopener noreferrer">
+            Открыть MP4 отдельно
+          </a>
+          <button className="btn secondary" onClick={finish}>
+            {replay ? 'Вернуться' : 'Перейти на сайт'}
           </button>
         </div>
       ) : (
@@ -202,7 +284,7 @@ export function Intro({ replay, finish }: { replay: boolean; finish: () => void 
             )}
             {waiting && !blocked && (
               <span className="intro-loading" role="status">
-                Загружаем видео…
+                {light ? 'Загружаем лёгкую версию…' : 'Загружаем видео…'}
               </span>
             )}
             <input

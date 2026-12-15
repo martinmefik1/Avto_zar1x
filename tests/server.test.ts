@@ -107,3 +107,41 @@ test('Сумма, статус, метаданные и повтор уведо�
   const expires = Number(db.prepare('SELECT pro_until FROM users WHERE id=?').get(id)?.pro_until)
   assert.ok(expires >= now + 30 * DAY && expires <= Date.now() + 30 * DAY)
 })
+
+test('Промокоды одноразовые, Go открывает бюджет и второй автомобиль, Pro сохраняет дни Go', async () => {
+  const { issue } = await import('../server/promo.ts')
+  const go = issue('Go', 30, 1),
+    pro = issue('Pro', 5, 1)
+  const a = browser(),
+    b = browser()
+  const garage = example('2026-06-01')
+  const user = { name: 'Михаил', password: 'Test-Driver-123', garage }
+  const action = 'billing/redeem'
+  await a(action, 401, { promo: go })
+  await a('register', 200, { ...user, email: 'plans1@example.org' })
+  await b('register', 200, { ...user, email: 'plans2@example.org' })
+  const car = { ...garage.cars[0], monthlyBudget: 12500 }
+  const withBudget = { ...garage, cars: [car] }
+  await a('garage', 403, { garage: withBudget, version: 1 }, 'PUT')
+  await a(action, 400, { promo: 'INVALID' })
+  const first = (await (await a(action, 200, { promo: go.toLowerCase().replaceAll('-', ' ') })).json())
+    .user
+  assert.ok(first.goUntil > Date.now() + 29 * DAY)
+  assert.equal(first.proUntil, 0)
+  await a(action, 400, { promo: go })
+  await b(action, 400, { promo: go })
+  const two = { ...garage, cars: [car, { ...car, id: 'other' }] }
+  const three = { ...garage, cars: [...two.cars, { ...car, id: 'third' }] }
+  await a('garage', 200, { version: 1, garage: two }, 'PUT')
+  await a('garage', 403, { version: 2, garage: three }, 'PUT')
+  await a('report/' + car.id, 403)
+  const next = (await (await a(action, 200, { promo: pro })).json()).user
+  assert.equal(next.goUntil, first.goUntil + 5 * DAY)
+  assert.ok(next.proUntil > Date.now() + 4 * DAY)
+  await a('garage', 200, { version: 2, garage: three }, 'PUT')
+  await a('report/' + car.id, 200)
+  const shared = issue('Go', 1, 2)
+  await a(action, 200, { promo: shared })
+  await a(action, 400, { promo: shared })
+  await b(action, 200, { promo: shared })
+})

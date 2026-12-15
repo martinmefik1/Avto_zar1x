@@ -109,6 +109,7 @@ const vehicle = z.object({
   vin: z.string().max(30),
   condition: z.enum(['ok', 'check', 'repair']),
   details: note,
+  monthlyBudget: amount.positive().optional(),
   photo: photo.optional(),
   entries: z.array(record).max(15000).refine(unique).refine(orderedMileage),
   tasks: z.array(task).max(300).refine(unique),
@@ -130,8 +131,16 @@ export interface Account {
   name: string
   email: string
   proUntil: number
+  goUntil: number
   trialUsed: boolean
   price: number | null
+}
+export type Plan = 'Free' | 'Go' | 'Pro'
+export const planLimits: Record<Plan, number> = { Free: 1, Go: 2, Pro: 15 }
+export const planPrice = { Go: 199, Pro: 499 }
+export function planFor(user: Pick<Account, 'proUntil' | 'goUntil'> | null, now = Date.now()): Plan {
+  if (user && user.proUntil > now) return 'Pro'
+  return user && user.goUntil > now ? 'Go' : 'Free'
 }
 export interface Snapshot {
   user: Account

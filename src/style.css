@@ -787,16 +787,19 @@ footer button:hover {
   grid-template-columns: minmax(380px, 2fr) minmax(0, 3fr);
 }
 .donut {
+  --diameter: min(204px, 60vw);
   background: var(--line);
-  width: 204px;
-  aspect-ratio: 1;
+  width: var(--diameter);
+  height: var(--diameter);
+  flex: none;
+  box-sizing: border-box;
+  position: relative;
   border-radius: 50%;
   margin: 25px auto;
-  padding: 16px;
 }
 .donut > div {
-  height: 100%;
-  width: 100%;
+  position: absolute;
+  inset: 16px;
   border-radius: 50%;
   display: flex;
   flex-direction: column;
