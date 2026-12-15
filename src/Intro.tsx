@@ -80,6 +80,30 @@ export function Intro({ replay, finish }: { replay: boolean; finish: () => void 
       /* Replay remains available for this visit. */
     }
     const el = ref.current!
+    // WebKit can stall just after the first frame despite having the entire
+    // clip buffered. Seek once before the narration starts to restart decoding.
+    let retried = false
+    let startupTimer: number | undefined
+    const checkStartup = () => {
+      const position = el.currentTime
+      if (retried || position >= cues[0].start) return
+      window.clearTimeout(startupTimer)
+      startupTimer = window.setTimeout(() => {
+        if (
+          !el.paused &&
+          !el.seeking &&
+          !document.hidden &&
+          el.currentTime === position &&
+          el.readyState === HTMLMediaElement.HAVE_CURRENT_DATA &&
+          el.buffered.length &&
+          el.buffered.start(0) === 0 &&
+          el.buffered.end(0) > 1
+        ) {
+          retried = true
+          el.currentTime = 0
+        }
+      }, 450)
+    }
     const pauseOnHide = () => {
       if (document.hidden) el.pause()
     }
@@ -95,8 +119,13 @@ export function Intro({ replay, finish }: { replay: boolean; finish: () => void 
     }
     document.addEventListener('visibilitychange', pauseOnHide)
     window.addEventListener('keydown', keys)
+    el.addEventListener('waiting', checkStartup)
+    el.addEventListener('stalled', checkStartup)
     if (!blocked) play(el)
     return () => {
+      window.clearTimeout(startupTimer)
+      el.removeEventListener('waiting', checkStartup)
+      el.removeEventListener('stalled', checkStartup)
       window.removeEventListener('keydown', keys)
       document.removeEventListener('visibilitychange', pauseOnHide)
       el.pause()

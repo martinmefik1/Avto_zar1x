@@ -175,7 +175,7 @@ test('Приветствие показывается один раз, звук,
   await expect(video).toHaveJSProperty('muted', true)
   await expect
     .poll(() => video.evaluate((v) => (v as HTMLVideoElement).currentTime), { timeout: 10000 })
-    .toBeGreaterThan(0.1)
+    .toBeGreaterThan(0.5)
   await expect(page.locator('.intro-cue')).toContainText('заправку')
   await page.getByRole('button', { name: 'Включить звук' }).click()
   await expect(video).toHaveJSProperty('muted', false)
