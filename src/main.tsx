@@ -51,7 +51,7 @@ import './premium.css'
 import { Contacts } from './Support.tsx'
 import { NotificationPrompt, SupportAlert, ActivationAlert, useUnread } from './Inbox.tsx'
 import { allowed, ping } from './connection.ts'
-import { Cookies, SupportPage, setAppearanceTier } from './Preferences.tsx'
+import { Cookies, SupportPage, setAppearanceTier, MfaPrompt } from './Preferences.tsx'
 
 import './polish.css'
 import { labelPlan, paidTier, TierIcon } from './Tier.tsx'
@@ -749,6 +749,7 @@ function App() {
         className={social?'frame hub-page az-social-space':hub.includes(current as Page) ? 'frame hub-page' : car ? 'frame' : 'frame start-page'}
         key={current + car?.id + filter}
       >
+        {!social&&user&&<MfaPrompt/>}
         {hub.includes(current as Page) ? (
           <>
             <div className="hub-heading">

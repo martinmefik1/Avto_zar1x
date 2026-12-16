@@ -252,24 +252,32 @@ export async function completeMfa(code:string){
 }
 export async function ownerMfaStatus(){
   await sessionForOwner()
-  if(!current?.owner)throw Error('Недоступно')
   const {data,error}=await client.auth.mfa.listFactors()
   if(error)throw Error('Не удалось проверить настройки защиты.')
   return data.totp.some(f=>f.status==='verified')
 }
 export async function ownerMfaEnroll(){
   await sessionForOwner()
-  if(!current?.owner||await ownerMfaStatus())throw Error('Доступно только владельцу без второго фактора.')
+  if(await ownerMfaStatus())throw Error('Двухфакторная защита уже включена.')
   const {data,error}=await client.auth.mfa.enroll({factorType:'totp',friendlyName:'AutoZar1x '+Date.now(),issuer:'AutoZar1x'})
   if(error)throw Error('Не удалось создать второй фактор. Проверьте настройки Supabase.')
-  return {id:data.id,secret:data.totp.secret}
+  return {id:data.id,secret:data.totp.secret,qr:data.totp.qr_code}
 }
 export async function ownerMfaConfirm(id:string,code:string){
   await sessionForOwner()
-  if(!current?.owner||!/^\d{6}$/.test(code))throw Error('Введите шестизначный код.')
+  if(!/^\d{6}$/.test(code))throw Error('Введите шестизначный код.')
   const {error}=await client.auth.mfa.challengeAndVerify({factorId:id,code})
   if(error)throw Error('Код неверный или устарел.')
   await client.auth.signOut({scope:'others'})
+}
+export async function cancelMfaSetup(id:string){
+  await sessionForOwner()
+  const {data,error}=await client.auth.mfa.listFactors()
+  if(error)throw Error('Не удалось проверить настройки защиты.')
+  if(data.all.some(f=>f.id===id&&f.status==='unverified')){
+    const result=await client.auth.mfa.unenroll({factorId:id})
+    if(result.error)throw Error('Не удалось отменить настройку.')
+  }
 }
 export async function resume() {
   const {

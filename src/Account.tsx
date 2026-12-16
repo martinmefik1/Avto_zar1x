@@ -111,7 +111,7 @@ export function Auth({
       if (needsCode) toast('Не удалось получить резервный код. Выпустите новый в профиле.')
     })
   }
-  if(mfa)return <form className="stack az-mfa" onSubmit={e=>{e.preventDefault();void run(async()=>{const result=await (await import('./cloud.ts')).completeMfa(otp);account(result,true);toast('Вход подтверждён')})}}><h3>Подтверждение входа</h3><p>Введите одноразовый код из приложения-аутентификатора.</p><Field title="Код из 6 цифр"><input inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} value={otp} onChange={e=>setOtp(e.target.value.replace(/\D/g,''))} required/></Field><button className="btn primary" disabled={busy||otp.length!==6}>Подтвердить</button><button type="button" className="text-button" onClick={()=>{setMfa(false);setOtp('')}}>Назад</button></form>
+  if(mfa)return <form className="stack az-mfa az-mfa-panel" onSubmit={e=>{e.preventDefault();void run(async()=>{const result=await (await import('./cloud.ts')).completeMfa(otp);account(result,true);toast('Вход подтверждён')})}}><div className="az-mfa-heading"><span className="az-mfa-icon"><ScanLine size={26}/></span><div><h3>Подтверждение входа</h3><span className="az-mfa-status is-on">Защищённый вход</span></div></div><p>Откройте приложение-аутентификатор и введите текущий шестизначный код для AutoZar1x.</p><Field title="Код из 6 цифр"><input className="az-mfa-otp" placeholder="000000" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} value={otp} onChange={e=>setOtp(e.target.value.replace(/\D/g,''))} required/></Field><button className="btn primary" disabled={busy||otp.length!==6}>Подтвердить</button><button type="button" className="text-button" onClick={()=>{setMfa(false);setOtp('')}}>Назад</button></form>
   return (
     <>
       {thenCar && (
@@ -707,6 +707,7 @@ export function Pro({ tier }: { tier?: 'Lite' | 'Go' | 'Pro' }) {
         </div>
       )}
       <div className="stack">
+        <div className="az-subscription-support"><strong>Подписка и пробный период</strong><p>Временно для покупки подписки или получения пробного периода обращайтесь в поддержку в Telegram. Оплата по СБП в разработке.</p><a className="btn secondary full" href="https://t.me/AutoZar1xAdminBot" target="_blank" rel="noopener noreferrer">Написать в Telegram <ArrowRight size={17}/></a></div>
         {!user ? (
           <>
             <p className="hint">

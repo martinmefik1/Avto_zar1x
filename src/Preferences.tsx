@@ -322,10 +322,41 @@ function when(v: string) {
 function OwnerMfa(){
   const {run,busy,toast}=useApp()
   const [enabled,setEnabled]=useState<boolean>()
-  const [setup,setSetup]=useState<{id:string;secret:string}>()
+  const [statusError,setStatusError]=useState(false)
+  const [setup,setSetup]=useState<{id:string;secret:string;qr:string}>()
   const [otp,setOtp]=useState('')
-  useEffect(()=>{void import('./cloud.ts').then(c=>c.ownerMfaStatus()).then(setEnabled).catch(()=>{})},[])
-  return <section className="secure-box stack az-mfa"><h3>Двухфакторная защита владельца</h3><p>{enabled?'Включена. При новом входе нужен одноразовый код.':'Подключите приложение-аутентификатор. Второй фактор станет обязательным только после проверки кода.'}</p>{enabled===false&&!setup&&<button className="btn secondary" disabled={busy} onClick={()=>void run(async()=>{setSetup(await (await import('./cloud.ts')).ownerMfaEnroll())})}>Настроить 2FA</button>}{setup&&<form className="stack" onSubmit={e=>{e.preventDefault();void run(async()=>{await (await import('./cloud.ts')).ownerMfaConfirm(setup.id,otp);setSetup(undefined);setOtp('');setEnabled(true);toast('Двухфакторная защита активирована')})}}><p>В приложении «Пароли» на iPhone или другом аутентификаторе добавьте ключ настройки для AutoZar1x. Сохраните резервную копию ключа в защищённом месте.</p><code className="az-mfa-secret">{setup.secret}</code><button type="button" className="btn secondary" onClick={()=>void navigator.clipboard.writeText(setup.secret).then(()=>toast('Ключ скопирован'))}>Скопировать ключ настройки</button><Field title="Код из приложения"><input value={otp} onChange={e=>setOtp(e.target.value.replace(/\D/g,''))} inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required/></Field><button className="btn primary" disabled={busy||otp.length!==6}>Включить защиту</button></form>}</section>
+  function load(){setStatusError(false);void import('./cloud.ts').then(c=>c.ownerMfaStatus()).then(setEnabled).catch(()=>setStatusError(true))}
+  useEffect(load,[])
+  return <section className="secure-box stack az-mfa az-mfa-panel">
+    <div className="az-mfa-heading"><span className="az-mfa-icon"><ShieldCheck size={26}/></span><div><h3>Двухфакторная защита</h3><span className={'az-mfa-status'+(enabled?' is-on':'')}>{enabled===undefined?'Проверяем статус':enabled?'Защита включена':'Рекомендуем подключить'}</span></div></div>
+    <p>{enabled?'Ваш аккаунт защищён дополнительным кодом. При новом входе откройте приложение-аутентификатор.':'Защитите аккаунт даже в случае утечки пароля. Подключение бесплатно и займёт несколько шагов.'}</p>
+    {statusError&&<button type="button" className="btn secondary full" onClick={load}>Повторить проверку</button>}
+    {enabled===false&&!setup&&<button className="btn primary full" disabled={busy} onClick={()=>void run(async()=>{setSetup(await (await import('./cloud.ts')).ownerMfaEnroll())})}><LockKeyhole size={18}/> Подключить защиту</button>}
+    {setup&&<form className="stack az-mfa-setup" onSubmit={e=>{e.preventDefault();void run(async()=>{await (await import('./cloud.ts')).ownerMfaConfirm(setup.id,otp);setSetup(undefined);setOtp('');setEnabled(true);window.dispatchEvent(new Event('az-mfa-enabled'));toast('Двухфакторная защита активирована')})}}>
+      <div className="az-mfa-step"><b>01</b><div><strong>Добавьте AutoZar1x в аутентификатор</strong><small>Отсканируйте QR-код или скопируйте ключ в «Пароли» на iPhone, Google Authenticator или другое приложение.</small></div></div>
+      <div className="az-mfa-qr"><img src={setup.qr} alt="QR-код настройки аутентификатора"/></div>
+      <code className="az-mfa-secret">{setup.secret}</code>
+      <button type="button" className="btn secondary full" onClick={()=>void navigator.clipboard.writeText(setup.secret).then(()=>toast('Ключ скопирован')).catch(()=>toast('Не удалось скопировать. Выделите ключ вручную.'))}>Скопировать ключ настройки</button>
+      <small>Никому не передавайте QR-код и ключ. Храните резервную копию в защищённом месте.</small>
+      <div className="az-mfa-step"><b>02</b><div><strong>Подтвердите настройку</strong><small>Введите текущий шестизначный код из приложения.</small></div></div>
+      <Field title="Одноразовый код"><input className="az-mfa-otp" value={otp} onChange={e=>setOtp(e.target.value.replace(/\D/g,'').slice(0,6))} inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} placeholder="000000" required/></Field>
+      <button className="btn primary full" disabled={busy||otp.length!==6}>Включить защиту</button>
+      <button type="button" className="text-button center" disabled={busy} onClick={()=>void run(async()=>{await (await import('./cloud.ts')).cancelMfaSetup(setup.id);setSetup(undefined);setOtp('')})}>Отменить настройку</button>
+    </form>}
+  </section>
+}
+export function MfaPrompt(){
+  const {user,open}=useApp()
+  const [show,setShow]=useState(false)
+  const id=user?.id
+  useEffect(()=>{setShow(false);if(!pagesBuild||!id)return;let live=true;const key='az-mfa-skip-'+id
+    if(sessionStorage.getItem(key))return
+    void import('./cloud.ts').then(c=>c.ownerMfaStatus()).then(on=>{if(live)setShow(!on)}).catch(()=>{})
+    const hide=()=>setShow(false);window.addEventListener('az-mfa-enabled',hide)
+    return()=>{live=false;window.removeEventListener('az-mfa-enabled',hide)}
+  },[id])
+  if(!show||!id)return null
+  return <aside className="az-mfa-prompt"><span className="az-mfa-icon"><ShieldCheck size={24}/></span><div><strong>Защитите свой аккаунт</strong><p>Добавьте одноразовый код для безопасного входа.</p><div className="az-mfa-actions"><button className="btn primary" onClick={()=>open({type:'security'})}>Подключить 2FA</button><button className="text-button" onClick={()=>{sessionStorage.setItem('az-mfa-skip-'+id,'1');setShow(false)}}>Не сейчас</button></div></div></aside>
 }
 export function Security({ devices = false }: { devices?: boolean }) {
   const { user, run, busy, open, toast } = useApp()
@@ -408,7 +439,7 @@ export function Security({ devices = false }: { devices?: boolean }) {
         <ChevronRight size={18} />
       </button>
       {error && <p>{error}</p>}
-      {user.owner&&<OwnerMfa/>}
+      {pagesBuild&&<OwnerMfa/>}
       <details className="secure-box password-change">
         <summary>
           <LockKeyhole /> Изменить пароль

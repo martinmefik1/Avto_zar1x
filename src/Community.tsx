@@ -360,12 +360,18 @@ function Composer({ news, done }: { news: boolean; done: (id: number) => void })
     {!news && <div className="auth-tabs"><button type="button" aria-pressed={kind==='post'} onClick={()=>setKind('post')}>Обычный пост</button><button type="button" aria-pressed={kind==='repair'} onClick={()=>setKind('repair')}>История ремонта</button></div>}
     <Field title="Заголовок"><input name="title" required minLength={3} maxLength={95} placeholder={news?'О чём новость?':'О чём хотите рассказать?'}/></Field>
     {news || kind==='post' ? <Field title="Текст"><textarea name="text" required maxLength={2600} rows={6} placeholder="Расскажите подробнее…"/></Field> : <><Field title="Проблема"><textarea name="problem" required minLength={5} maxLength={1300} rows={4}/></Field><Field title="Решение"><textarea name="solution" required minLength={5} maxLength={1300} rows={4}/></Field></>}
-    {news && <><Field title="Фотографии (до 3)"><input type="file" accept="image/jpeg,image/png,image/webp" multiple disabled={uploading || photos.length>=3} onChange={async e=>{
-      const files=Array.from(e.target.files||[]).slice(0,3-photos.length)
-      e.target.value=''
-      setUploading(true)
-      try {const resized=await Promise.all(files.map(f=>resizePhoto(f,'car')));setPhotos(old=>[...old,...resized].slice(0,3))}catch{toast('Не удалось обработать фото. Выберите JPEG, PNG или WebP.')}finally{setUploading(false)}
-    }}/></Field><div className="az-post-photos">{photos.map((src,i)=><button type="button" key={i} onClick={()=>setPhotos(old=>old.filter((_,j)=>i!==j))}><img src={src} alt="Убрать фотографию"/><small>Убрать</small></button>)}</div></>}
+    {news && <div className="az-photo-picker stack">
+      <div className="az-photo-heading"><strong>Фотографии</strong><span>{photos.length} / 3</span></div>
+      <div className="az-photo-grid">{photos.map((src,i)=><div className="az-photo-preview" key={i}><img src={src} alt={'Фото '+(i+1)}/><button type="button" aria-label={'Удалить фото '+(i+1)} disabled={uploading} onClick={()=>setPhotos(old=>old.filter((_,j)=>i!==j))}><Trash2 size={16}/></button>{i===0&&<small>Первое фото</small>}</div>)}
+      {photos.length<3&&<label className="az-photo-add"><input className="az-photo-input" type="file" aria-label="Добавить фотографии" accept="image/jpeg,image/png,image/webp" multiple disabled={uploading||photos.length>=3} onChange={async e=>{
+        const files=Array.from(e.target.files||[]).slice(0,3-photos.length)
+        e.target.value=''
+        if(!files.length)return
+        setUploading(true)
+        try {const resized=await Promise.all(files.map(f=>resizePhoto(f,'car')));setPhotos(old=>[...old,...resized].slice(0,3))}catch{toast('Не удалось обработать фото. Выберите JPEG, PNG или WebP до 15 МБ.')}finally{setUploading(false)}
+      }}/><span className="az-photo-plus"><Plus size={25}/></span><strong>{uploading?'Обработка…':'Добавить фото'}</strong><small>Из галереи</small></label>}</div>
+      <small>JPEG, PNG или WebP · до 15 МБ на фото</small>
+    </div>}
     <p className="hint">{news?'Новость сразу появится у всех посетителей.':'Публикация появится в ленте после модерации. Даже при удалении использованный лимит не восстанавливается.'}</p>
     <button className="btn primary full" disabled={busy||uploading}>{news?'Опубликовать новость':'Отправить на модерацию'}</button>
   </form>
