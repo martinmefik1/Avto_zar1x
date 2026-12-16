@@ -7,5 +7,6 @@ export default defineConfig({
   root: 'src',
   publicDir: '../public',
   base: './',
-  build: { outDir: '../dist', emptyOutDir: true },
+  build: { outDir: '../dist', emptyOutDir: true, sourcemap: false, minify: 'esbuild' },
+  esbuild: { legalComments: 'eof' },
 })

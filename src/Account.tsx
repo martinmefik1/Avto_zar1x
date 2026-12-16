@@ -763,12 +763,12 @@ export function Pro({ tier }: { tier?: 'Lite' | 'Go' | 'Pro' }) {
                   {money(planPrice[selected] * (annual ? 10 : 1))}
                 </button>
               </>
-            ) : user.price && selected === 'Pro' ? (
+            ) : !pagesBuild && user.price && selected === 'Pro' ? (
               <button className="btn primary" disabled={busy} onClick={() => update('pay')}>
                 Оплатить на 30 дней за {money(user.price)}
               </button>
             ) : (
-              <small>Оплата пока не подключена. Активировать подписку можно по промокоду.</small>
+              <small>Оплата по СБП в разработке. Пока подписку можно активировать по промокоду.</small>
             )}
             <small>Разовый платёж за {annual ? 365 : 30} дней без автопродления. ИНН 500124268460</small>
             {(pagesBuild || user.price) && (

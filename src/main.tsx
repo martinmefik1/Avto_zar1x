@@ -123,7 +123,7 @@ function Header({ page, exitDemo }: { page: Page | 'welcome'; exitDemo: () => vo
   return (
     <header className={social?'az-social-header':'az-auto-header'}>
       <div className="frame top">
-        <button className="wordmark" aria-label="AutoZar1x" onClick={() => go(social?'feed':'overview')}>
+        <button className="wordmark" aria-label="AutoZar1x" onClick={() => go(social?'channel':'overview')}>
           <svg viewBox="0 0 47 34" aria-hidden="true">
             <path fill="currentColor" d={logoPath} />
           </svg>
@@ -186,7 +186,7 @@ function Header({ page, exitDemo }: { page: Page | 'welcome'; exitDemo: () => vo
               </span>
             )}
           </div>
-          {pagesBuild&&<button className="az-space-toggle" aria-label={social?'Перейти в Авто':'Перейти в Сообщество'} title={social?'Перейти в Авто':'Перейти в Сообщество'} onClick={()=>go(social?'overview':'channel')}><span>{social?<CarFront size={21}/>:<UsersRound size={21}/>}<ArrowLeftRight size={12}/></span><small>{social?'Авто':'Сообщество'}</small></button>}
+          {pagesBuild&&user&&<button className="az-space-toggle" aria-label={social?'Перейти в Авто':'Перейти в Сообщество'} title={social?'Перейти в Авто':'Перейти в Сообщество'} onClick={()=>go(social?'overview':'channel')}><span>{social?<CarFront size={21}/>:<UsersRound size={21}/>}<ArrowLeftRight size={12}/></span><small>{social?'Авто':'Сообщество'}</small></button>}
         </div>
       </div>
       {!social&&<div className="hub-wrap">
@@ -360,7 +360,7 @@ function App() {
           : await api<Snapshot | null>('session')
         if (data && location.hash !== '#intro') setIntro(null)
         account(data)
-        if(!data && ['feed','community','searchId','messages','socialProfile'].includes(route())) {history.replaceState(null,'',location.pathname+location.search+'#overview');setPage('overview')}
+        if(!data && socialPages.includes(route())) {history.replaceState(null,'',location.pathname+location.search+'#overview');setPage('overview')}
         if (new URLSearchParams(location.search).has('recover')) {
           history.replaceState(null, '', location.pathname + location.hash)
           setIntro(null)
@@ -766,7 +766,7 @@ function App() {
             </Suspense>
           </>
         ) : current === 'welcome' ? (
-          <Welcome startDemo={startDemo} cookie={!popup && !intro ? <Cookies /> : null} />
+          <Welcome startDemo={startDemo} cookie={null} />
         ) : current === 'overview' ? (
           <Overview />
         ) : current === 'journal' ? (
@@ -801,8 +801,9 @@ function App() {
         </footer>}
       </main>
       {social&&<SocialNav page={page}/>}
-      {current !== 'welcome' && !popup && !intro && <Cookies />}
+
       </>}
+      {!popup && !intro && <Cookies />}
       {!popup && !intro && <NotificationPrompt />}
       {popup ? (
         <Modal key={popup.type} popup={popup} message={msg} />

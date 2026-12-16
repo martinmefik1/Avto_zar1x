@@ -87,7 +87,7 @@ export function Welcome({ startDemo, cookie }: { startDemo: () => void; cookie: 
           <ArrowUpRight />
         </button>
         {pagesBuild ? (
-          <button onClick={() => go('community')}>
+          <button onClick={() => user?go('channel'):open({type:'auth'})}>
             <UsersRound />
             <span>
               <b>Сообщество водителей</b>

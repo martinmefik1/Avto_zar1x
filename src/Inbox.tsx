@@ -14,7 +14,7 @@ function endDate(ms:number){return ms>=8640000000000000?'Без ограниче
 export function ActivationAlert({notice,close}:{notice:Notice & {activation:Activation};close:()=>void}){
  const ref=useRef<HTMLDialogElement>(null);const a=notice.activation
  useEffect(()=>{const d=ref.current;if(!d)return;d.showModal();return()=>{if(d.open)d.close()}},[])
- return <dialog ref={ref} className="support-alert az-activation-alert" aria-labelledby="az-activation-title" onCancel={e=>{e.preventDefault();close()}}><div className="support-alert-body"><div className="support-alert-head"><span className={'az-activation-symbol az-grant-'+a.tier}><Gem size={42} strokeWidth={1.3}/><Sparkles className="az-grant-spark" size={17} strokeWidth={1.5}/></span><button autoFocus className="close" onClick={close} aria-label="Закрыть"><X size={20}/></button></div><small className="az-grant-kicker">AUTOZAR1X · ПОДПИСКА</small><h2 id="az-activation-title">Подписка успешно активирована!</h2><p className="az-grant-description">Вам доступны возможности тарифа {tierName(a.tier)}.</p><dl className="az-grant-details"><div><dt>Тариф</dt><dd>{tierName(a.tier)}</dd></div><div><dt>Выданный срок</dt><dd>{grantTerm(a.minutes)}</dd></div><div><dt>Действует до</dt><dd>{endDate(a.untilMs)}</dd></div><div><dt>Источник</dt><dd>{a.source}</dd></div></dl><button className="btn primary full" onClick={close}>Отлично!</button></div></dialog>
+ return <dialog ref={ref} className="support-alert az-activation-alert" aria-labelledby="az-activation-title" onCancel={e=>{e.preventDefault();close()}}><div className="support-alert-body"><div className="support-alert-head"><span className={'az-activation-symbol az-grant-'+a.tier}><Gem size={42} strokeWidth={1.3}/><Sparkles className="az-grant-spark" size={17} strokeWidth={1.5}/></span><button autoFocus className="close" onClick={close} aria-label="Закрыть"><X size={20}/></button></div><small className="az-grant-kicker">AUTOZAR1X · ПОДПИСКА</small><h2 id="az-activation-title">Подписка успешно активирована!</h2><p className="az-grant-description">Вам доступны возможности тарифа {tierName(a.tier)}.</p><dl className="az-grant-details"><div><dt>Тариф</dt><dd>{tierName(a.tier)}</dd></div><div><dt>Выданный срок</dt><dd>{grantTerm(a.minutes)}</dd></div><div><dt>Действует до</dt><dd>{endDate(a.untilMs)}</dd></div><div><dt>Источник</dt><dd>{a.source==='Подписка от администратора'?'Активация от поддержки проекта':a.source}</dd></div></dl><button className="btn primary full" onClick={close}>Отлично!</button></div></dialog>
 }
 const supportPrefix = 'Поддержка AutoZar1x · '
 const isSupport = (notice: Notice) => notice.message.startsWith(supportPrefix)
@@ -69,7 +69,7 @@ function alertOnDevice(id: string, tag: string, body: string, title = 'AutoZar1x
   }
 }
 export function useUnread() {
-  const { user, garage, day } = useApp()
+  const { user, garage, day, toast } = useApp()
   const id = pagesBuild ? user?.id : null
   const [unread, set] = useState(false)
   const [supportUnread, setSupportUnread] = useState(false)
@@ -83,6 +83,7 @@ export function useUnread() {
     }
     let quit = false,
       seq = 0
+    let initialized = false, watermark = 0
     async function poll() {
       if (quit || !id || document.hidden) return
       const n = ++seq
@@ -92,22 +93,17 @@ export function useUnread() {
         set(latest.some((i) => !i.seen))
         setSupportUnread(latest.some(i => !i.seen && isSupport(i)))
         const marker = 'az-seq-' + id
-        const max = Number(localStorage.getItem(marker) || 0)
-        const supportMarker = 'az-support-seq-' + id
-        const stored = localStorage.getItem(supportMarker)
-        const last = Number(stored || 0)
-        const freshSupport = latest.filter(i => (isSupport(i)||isActivation(i)) && i.id > last && (stored !== null || !i.seen)).reverse()
-        if (freshSupport.length) {
-          setQueue(old => [...old, ...freshSupport.filter(i => !old.some(o => o.id === i.id))])
-        }
-        if (latest.length && latest[0].id > last)
-          localStorage.setItem(supportMarker, String(latest[0].id))
-        if (latest.length && latest[0].id > max) {
-          const support = freshSupport.filter(isSupport).at(-1)
-          if (support) alertOnDevice(id, 'az-support-' + support.id, supportText(support), 'Сообщение от поддержки')
-          else if (!latest[0].seen) alertOnDevice(id, 'az-event-' + latest[0].id, latest[0].message, 'AutoZar1x · Событие аккаунта')
-          localStorage.setItem(marker, String(latest[0].id))
-        }
+        const max = Math.max(0,...latest.map(i=>i.id))
+        if(!initialized){initialized=true;watermark=max;localStorage.setItem(marker,String(max));return}
+        const fresh=latest.filter(i=>i.id>watermark&&!i.seen).sort((a,b)=>a.id-b.id)
+        watermark=Math.max(watermark,max)
+        localStorage.setItem(marker,String(watermark))
+        if(!fresh.length)return
+        const important=fresh.filter(i=>isSupport(i)||isActivation(i)&&i.activation.untilMs>Date.now()).at(-1)
+        if(important)setQueue([important])
+        else toast(fresh.length>1?'Новых уведомлений: '+fresh.length:'Новое уведомление AutoZar1x')
+        const item=fresh.at(-1)!
+        alertOnDevice(id,'az-event-'+item.id,isSupport(item)?supportText(item):item.message,isSupport(item)?'Сообщение от поддержки':'AutoZar1x · Событие аккаунта')
       } catch {
         /* retry on next refresh */
       }
