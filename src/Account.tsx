@@ -870,7 +870,7 @@ export function SupportReset(){
       else {sessionStorage.removeItem(supportResetStorage);localStorage.removeItem(supportResetStorage);setCheckedCode('')}
     }catch{}
   }
-  const telegram=request?'https://t.me/AutoZar1xAdminBot?start=reset_'+request.ticket:''
+  const telegram='https://t.me/AutoZar1xAdminBot'
   return <div className="stack support-reset">
     <div className="support-feature"><h2>Восстановление доступа</h2><p>Оператор примет обращение в Telegram, задаст вопросы и после проверки разрешит восстановление. Не отправляйте пароли или кодовые слова в чат.</p></div>
     {!request ? <form className="stack" onSubmit={e=>{e.preventDefault();void run(async()=>{
@@ -881,9 +881,9 @@ export function SupportReset(){
       window.location.assign('https://t.me/AutoZar1xAdminBot?start=reset_'+ticket)
     })}}>
       <Field title="Электронная почта"><input type="email" value={email} onChange={e=>setEmail(e.target.value)} required maxLength={240} autoComplete="email" placeholder="name@example.com"/></Field>
-      <button className="btn primary full" disabled={busy}>Перейти в поддержку Telegram</button>
+      <button className="btn primary full" disabled={busy}>Создать обращение и перейти в Telegram</button>
     </form>:<>
-      <div className="card stack az-reset-status"><b>Обращение на восстановление</b><small>Оператор задаст вопросы в Telegram. После проверки он отправит одноразовый код на 5 минут.</small><a className="btn secondary full" href={telegram} target="_blank" rel="noopener noreferrer">Открыть диалог в Telegram</a></div>
+      <div className="card stack az-reset-status"><b>Обращение на восстановление</b><small>Оператор задаст вопросы в Telegram. После проверки он отправит одноразовый код на 5 минут.</small><button type="button" className="btn secondary full" disabled={busy} onClick={()=>{setEmail(request.email);remember(null)}}>Создать новое обращение на восстановление</button><a className="btn secondary full" href={telegram} target="_blank" rel="noopener noreferrer">Открыть диалог в Telegram</a><small>Если в боте несколько обращений, выберите нужное в разделе «Мои обращения».</small></div>
       {!checkedCode?<form className="stack" onSubmit={e=>{e.preventDefault();const fd=new FormData(e.currentTarget),code=String(fd.get('code')||'').toLowerCase().replace(/[-\s]/g,''),word=String(fd.get('word')||'');void run(async()=>{
         if(request.expires<=Date.now()){remember(null);toast('Запрос истёк. Создайте новый.');return}
         const cloud=await import('./cloud.ts')
@@ -914,7 +914,6 @@ export function SupportReset(){
         <button type="button" className="text-button" onClick={()=>setCheckedCode('')}>Ввести другой код</button>
       </form>}
     </>}
-    {request&&<button className="text-button" onClick={()=>{remember(null);toast('Теперь можно создать новый запрос. Предыдущий диалог не закрывается автоматически.')}}>Создать новое обращение</button>}
     <small>Никогда не сообщайте пароль, кодовое слово или резервный код даже поддержке. Старый пароль восстановить невозможно.</small>
     <button className="text-button" onClick={()=>open({type:'auth'})}>Вернуться ко входу</button>
   </div>
