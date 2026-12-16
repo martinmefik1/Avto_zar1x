@@ -861,34 +861,33 @@ export function SupportReset(){
   const {run,busy,toast,garage,account,open}=useApp()
   const [request,setRequest]=useState<SupportResetState|null>(restoreSupportReset)
   const [email,setEmail]=useState(request?.email||'')
-  const [sent,setSent]=useState(false)
+  const [mailSent,setMailSent]=useState(false)
   const remember=(next:SupportResetState|null)=>{
     setRequest(next)
     if(next)sessionStorage.setItem(supportResetStorage,JSON.stringify(next))
     else sessionStorage.removeItem(supportResetStorage)
   }
-  const template=request?'Здравствуйте! Прошу помочь восстановить доступ к аккаунту AutoZar1x. Моя почта для сброса: '+request.email+'. Почту подтвердил на сайте. Номер запроса: '+request.ticket+'. Прошу выдать одноразовый код сброса.':''
+  const telegram=request?'https://t.me/AutoZar1xAdminBot?start=reset_'+request.ticket:''
   return <div className="stack support-reset">
-    <div className="support-feature"><h2>Восстановление доступа</h2><p>Подтвердите почту, получите одноразовый код от поддержки и создайте новый пароль.</p></div>
+    <div className="support-feature"><h2>Восстановление доступа</h2><p>Оператор примет обращение в Telegram, задаст вопросы и после проверки разрешит восстановление. Не отправляйте пароли или коды из письма в чат.</p></div>
     {!request ? <form className="stack" onSubmit={e=>{e.preventDefault();void run(async()=>{
-      const next:SupportResetState={email:email.trim().toLowerCase(),ticket:randomHex(16),browser:randomHex(32),expires:Date.now()+30*60*1000,step:'verify'}
+      const next:SupportResetState={email:email.trim().toLowerCase(),ticket:randomHex(16),browser:randomHex(32),expires:Date.now()+24*60*60*1000,step:'verify'}
       await (await import('./cloud.ts')).supportResetRequest(next.email,next.ticket,next.browser)
-      remember(next);toast('Если аккаунт существует, письмо отправлено.')
+      remember(next);setMailSent(false);window.location.assign('https://t.me/AutoZar1xAdminBot?start=reset_'+next.ticket)
     })}}>
       <Field title="Электронная почта"><input type="email" value={email} onChange={e=>setEmail(e.target.value)} required maxLength={240} autoComplete="email" placeholder="name@example.com"/></Field>
-      <button className="btn primary full" disabled={busy}>Получить письмо</button>
+      <button className="btn primary full" disabled={busy}>Перейти в поддержку Telegram</button>
     </form>:request.step==='verify'?<form className="stack" onSubmit={e=>{e.preventDefault();const code=String(new FormData(e.currentTarget).get('code')||'').trim();void run(async()=>{
       await (await import('./cloud.ts')).supportResetVerify(request.email,request.ticket,request.browser,code)
       remember({...request,step:'code'});toast('Почта подтверждена')
     })}}>
-      <p>Если аккаунт найден, на {request.email} отправлен код. Проверьте папку «Спам».</p>
+      <div className="card stack"><b>Обращение создано</b><small>Номер: {request.ticket}</small><a className="btn primary full" href={telegram} target="_blank" rel="noopener noreferrer">Открыть диалог в Telegram</a><p>Дождитесь принятия обращения. В ходе проверки подтвердите почту непосредственно на сайте.</p></div>
+      <button type="button" className="btn secondary full" disabled={busy} onClick={()=>void run(async()=>{await (await import('./cloud.ts')).supportResetMail(request.email,request.ticket,request.browser);setMailSent(true);toast('Если аккаунт существует, письмо отправлено.')})}>{mailSent?'Отправить письмо повторно':'Получить код на почту'}</button>
+      <p>{mailSent?'Проверьте входящие и папку «Спам».':'Введите полученный по почте код, не сообщая его оператору.'}</p>
       <Field title="Код из письма"><input name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{8}" required maxLength={8}/></Field>
       <button className="btn primary full" disabled={busy}>Подтвердить почту</button>
     </form>:<>
-      <div className="card stack"><b>Запрос для поддержки</b><small>Почта подтверждена. Передайте этот шаблон поддержке, не отправляя код из письма.</small><p style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{template}</p>
-      <button className="btn secondary full" onClick={()=>{void navigator.clipboard.writeText(template).then(()=>toast('Шаблон скопирован')).catch(()=>toast('Скопируйте текст вручную'))}}>Скопировать шаблон</button>
-      <a className="btn primary full" href={'https://t.me/AutoZar1xAdminBot?start=reset_'+request.ticket} target="_blank" rel="noopener noreferrer" onClick={()=>{setSent(true);void navigator.clipboard?.writeText(template).catch(()=>{})}}>Открыть поддержку в Telegram</a>
-      {sent&&<small>Вставьте шаблон в чат, если нужно. После получения кода вернитесь сюда.</small>}</div>
+      <div className="card stack"><b>Почта подтверждена</b><small>Продолжайте диалог с оператором. После ручной проверки он отправит вам код на 5 минут.</small><a className="btn primary full" href={telegram} target="_blank" rel="noopener noreferrer">Вернуться в диалог Telegram</a></div>
       <form className="stack" onSubmit={e=>{e.preventDefault();const fd=new FormData(e.currentTarget),password=String(fd.get('password')),code=String(fd.get('code')).trim();if(password!==fd.get('repeat'))return toast('Пароли не совпадают.');void run(async()=>{
         if(request.expires<=Date.now()){remember(null);toast('Запрос истёк. Создайте новый.');return}
         const result=await (await import('./cloud.ts')).signIn(false,request.email,password,garage,code,undefined,undefined,undefined,undefined,{ticket:request.ticket,browser:request.browser})

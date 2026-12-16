@@ -520,3 +520,7 @@ export async function supportResetRequest(email:string,ticket:string,browser:str
 export async function supportResetVerify(email:string,ticket:string,browser:string,code:string) {
   await callAccount({action:'supportResetVerify',email,ticket,browser,code})
 }
+
+export async function supportResetMail(email:string,ticket:string,browser:string) {
+  await callAccount({action:'supportResetMail',email,ticket,browser})
+}
