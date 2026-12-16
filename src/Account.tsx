@@ -42,10 +42,6 @@ export function Auth({
     const password = String(fd.get('password'))
     const address = email.trim().toLowerCase()
     const invite = String(fd.get('invite') || '').trim().toLowerCase()
-    const slug = String(fd.get('slug') || '').trim().toLowerCase()
-    const nickname = String(fd.get('nickname') || '').trim()
-    if (pagesBuild && register && (!/^[a-z0-9_]{3,24}$/.test(slug) || !nickname || !fd.has('sharing')))
-      return toast('Создайте ID, заполните имя профиля и подтвердите публикацию.')
     if (closedBeta && pagesBuild && register && !/^[a-f0-9]{32}$/.test(invite))
       return toast('Для регистрации нужен действующий код приглашения.')
     const word =
@@ -69,12 +65,12 @@ export function Auth({
     void run(async () => {
       const cars = garage.cars.filter((c) => c.id !== demoId)
       const initial = {
-        profile: pagesBuild && register ? { ...garage.profile, name: nickname, city: String(fd.get('city') || '').trim() || undefined } : garage.profile,
+        profile: garage.profile,
         cars,
         selected: cars.find((c) => c.id === garage.selected)?.id ?? cars[0]?.id ?? '',
       }
       const result = pagesBuild
-        ? await (await import('./cloud.ts')).signIn(register, address, password, initial, code, word, invite, slug, nickname)
+        ? await (await import('./cloud.ts')).signIn(register, address, password, initial, code, word, invite)
         : await api<Snapshot>(register ? 'register' : 'login', {
             email: address,
             password,
@@ -89,12 +85,20 @@ export function Auth({
       if ('recovery' in result) delete result.recovery
       account(result, true)
       const greet = () => toast(register ? 'Добро пожаловать!' : 'С возвращением!')
+      let thenProfile = pagesBuild && register
+      if (pagesBuild && !register && !result.user.owner) {
+        try {
+          const identity = await (await import('./cloud.ts')).social<{ mine?: string }>('privacy')
+          thenProfile = !identity.mine || !result.garage.profile?.name
+        } catch { /* The profile editor remains available manually. */ }
+      }
       if (recovery) {
-        open({ type: 'recovery', code: recovery, thenCar: add, thenPro })
+        open({ type: 'recovery', code: recovery, thenCar: add, thenPro, thenProfile })
         greet()
         return
       }
-      if (add) open({ type: 'car' })
+      if (thenProfile) open({ type: 'editProfile', editing: !!result.garage.profile?.name })
+      else if (add) open({ type: 'car' })
       else if (thenPro) open({ type: 'pro' })
       greet()
       if (needsCode) toast('Не удалось получить резервный код. Выпустите новый в профиле.')
@@ -141,12 +145,7 @@ export function Auth({
               <input name="invite" type="password" autoComplete="off" minLength={32} maxLength={32} pattern="[a-fA-F0-9]{32}" required={register} />
             </Field>
           )}
-          {pagesBuild && register && <>
-            <Field title="Публичный ID"><input name="slug" required minLength={3} maxLength={24} pattern="[a-zA-Z0-9_]{3,24}" autoCapitalize="none" placeholder="motorist_77" /></Field>
-            <Field title="Имя или псевдоним"><input name="nickname" required maxLength={42} /></Field>
-            <Field title="Город"><input name="city" maxLength={64} /></Field>
-            <label className="share-check"><input name="sharing" type="checkbox" required /> Разрешаю публикацию ID и имени по <a href={legal('sharing')} target="_blank" rel="noreferrer">условиям сообщества</a></label>
-          </>}
+          {pagesBuild && register && <p className="hint">После регистрации заполните профиль и выберите уникальный ID.</p>}
           {reset && (
             <div className="auth-tabs">
               {['Резервный код', 'Кодовое слово'].map((l, i) => (
@@ -278,10 +277,12 @@ export function Recovery({
   code,
   thenCar,
   thenPro,
+  thenProfile,
 }: {
   code: string
   thenCar?: boolean
   thenPro?: boolean
+  thenProfile?: boolean
 }) {
   const { open, toast } = useApp()
   return (
@@ -311,9 +312,9 @@ export function Recovery({
       </small>
       <button
         className="btn primary full"
-        onClick={() => open(thenCar ? { type: 'car' } : thenPro ? { type: 'pro' } : null)}
+        onClick={() => open(thenProfile ? { type: 'editProfile', editing: false } : thenCar ? { type: 'car' } : thenPro ? { type: 'pro' } : null)}
       >
-        {thenCar ? 'Перейти к автомобилю' : 'Готово'}
+        {thenProfile ? 'Заполнить профиль' : thenCar ? 'Перейти к автомобилю' : 'Готово'}
       </button>
     </>
   )

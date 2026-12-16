@@ -260,14 +260,12 @@ export async function signIn(
   code?: string,
   word?: string,
   invite?: string,
-  slug?: string,
-  nickname?: string,
 ) {
   const { digest, credential } = await derive(email, password)
   const tokens = await callAccount({
     ...(word ? { word: await wordProof(word) } : {}),
     action: code || (!register && word) ? 'reset' : register ? 'register' : 'login',
-    ...(register ? { consent: '2026-12-16', invite: invite || '', slug: slug || '', nickname: nickname || '' } : {}),
+    ...(register ? { consent: '2026-12-16', invite: invite || '' } : {}),
     digest,
     credential,
     ...(code ? { code: code.toLowerCase().replace(/[-\s]/g, '') } : {}),

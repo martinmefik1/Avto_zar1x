@@ -56,7 +56,7 @@ function content(m: Popup): [string, ReactNode] {
     case 'task':
       return [m.task.title, <TaskDetails task={m.task} />]
     case 'recovery':
-      return ['Резервный код', <Recovery code={m.code} thenCar={m.thenCar} thenPro={m.thenPro} />]
+      return ['Резервный код', <Recovery code={m.code} thenCar={m.thenCar} thenPro={m.thenPro} thenProfile={m.thenProfile} />]
     case 'auth':
       return [
         m.thenCar ? 'Личный гараж' : 'Аккаунт AutoZar1x',

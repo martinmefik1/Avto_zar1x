@@ -43,7 +43,7 @@ export type Popup =
   | { type: 'editProfile'; editing: boolean }
   | { type: 'budget' | 'trip' | 'book' | 'estimate' }
   | { type: 'pro'; tier?: 'Lite' | 'Go' | 'Pro' }
-  | { type: 'recovery'; code: string; thenCar?: boolean; thenPro?: boolean }
+  | { type: 'recovery'; code: string; thenCar?: boolean; thenPro?: boolean; thenProfile?: boolean }
   | { type: 'auth'; register?: boolean; thenPro?: boolean; thenCar?: boolean }
   | { type: 'confirm'; title: string; description: string; action: () => unknown; positive?: string }
   | {

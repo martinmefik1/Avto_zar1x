@@ -87,22 +87,35 @@ export function DriverForm() {
   const [avatar, setAvatar] = useState(profile?.avatar)
   const [shared, share] = useState(false)
   const [published, setPublished] = useState<boolean>()
+  const [identity, setIdentity] = useState<{ slug: string; nickname: string; bio: string; cars: { name: string; past: boolean }[] } | null>()
+  const [slug, setSlug] = useState('')
+  const [identityError, setIdentityError] = useState(false)
+  const [savingIdentity, setSavingIdentity] = useState(false)
+  const cloudProfile = !!user && pagesBuild
   useEffect(() => {
     if (user && pagesBuild)
       void import('./cloud.ts')
         .then((c) => c.social<{ mine?: string; photo: boolean }>('privacy'))
-        .then((d) => {
-          if (d.mine) {
-            setPublished(d.photo)
-            share(d.photo)
+        .then(async (d) => {
+          setPublished(d.photo)
+          share(d.photo)
+          if (!d.mine) {
+            setIdentity(null)
+            return
           }
+          const cloud = await import('./cloud.ts')
+          const result = await cloud.social<{ profile: NonNullable<typeof identity> }>('feed', { slug: d.mine })
+          if (!result.profile) throw Error('profile')
+          setIdentity(result.profile)
+          setSlug(result.profile.slug)
+          if (!profile?.name) setName(result.profile.nickname)
         })
-        .catch(() => {})
+        .catch(() => setIdentityError(true))
   }, [user?.id])
   const [uploading, setUploading] = useState(false)
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
-    if (uploading) return
+    if (uploading || savingIdentity) return
     const fd = new FormData(e.currentTarget)
     const next = {
       name: name.trim(),
@@ -112,6 +125,29 @@ export function DriverForm() {
     }
     if (!user?.owner && reserved(next.name)) return toast('Имя недоступно. Выберите другой ник.')
     if (!next.name) return toast('Укажите имя или ник.')
+    if (cloudProfile) {
+      if (identity === undefined) return toast('Не удалось загрузить ID. Откройте редактор повторно.')
+      const handle = slug.trim().replace(/^@/, '').toLowerCase()
+      if (!/^[a-z0-9_]{3,24}$/.test(handle)) return toast('ID: от 3 до 24 латинских букв, цифр или _.')
+      if (!identity && !fd.has('sharing')) return toast('Подтвердите публикацию ID и имени.')
+      if (next.name.length > 42) return toast('Имя должно содержать не более 42 символов.')
+      setSavingIdentity(true)
+      try {
+        if (!identity || handle !== identity.slug || next.name !== identity.nickname) {
+          const cloud = await import('./cloud.ts')
+          await cloud.social('save', {
+            slug: handle, nickname: next.name, bio: identity?.bio || '', cars: identity?.cars || [], agree: 'yes',
+          })
+          setIdentity({ slug: handle, nickname: next.name, bio: identity?.bio || '', cars: identity?.cars || [] })
+          setSlug(handle)
+        }
+      } catch (error) {
+        toast(error instanceof Error ? error.message : 'Не удалось сохранить ID. Повторите попытку.')
+        return
+      } finally {
+        setSavingIdentity(false)
+      }
+    }
     if (await save({ ...garage, profile: next }, 'Профиль сохранён')) {
       if (published !== undefined && (published !== shared || avatar !== profile?.avatar)) {
         try {
@@ -199,11 +235,20 @@ export function DriverForm() {
             </span>
           </label>
         )}
+        {cloudProfile && (
+          <Field title="Уникальный ID">
+            <input name="slug" value={slug} onChange={(e) => setSlug(e.target.value.toLowerCase().replace(/^@/, ''))}
+              minLength={3} maxLength={24} pattern="[a-z0-9_]{3,24}" autoCapitalize="none"
+              autoCorrect="off" spellCheck={false} placeholder="Например, motorist_77"
+              required readOnly={!!user?.owner} disabled={identity === undefined} />
+            <small>{identityError ? 'Не удалось загрузить профиль. Откройте редактор повторно.' : identity === undefined ? 'Загрузка ID…' : 'От 3 до 24 латинских букв, цифр или _. ID должен быть уникальным.'}</small>
+          </Field>
+        )}
         <Field title="Имя или ник">
           <input
             name="name"
             required
-            maxLength={48}
+            maxLength={cloudProfile ? 42 : 48}
             value={name}
             autoComplete="nickname"
             onChange={(e) => setName(e.target.value)}
@@ -213,6 +258,10 @@ export function DriverForm() {
             <small>Ник уникален. Для проверки занятости сохраняется его хеш.</small>
           )}
         </Field>
+        {cloudProfile && identity === null && <label className="share-check">
+          <input type="checkbox" name="sharing" required />
+          <span>Разрешаю публикацию ID и имени по <a href={legal('sharing')} target="_blank" rel="noreferrer">условиям сообщества</a>.</span>
+        </label>}
         <Field title="Город">
           <input
             name="city"
@@ -239,7 +288,7 @@ export function DriverForm() {
             : 'Профиль хранится в этом браузере вместе с гаражом.'}
         </small>
       </div>
-      <Actions label="Сохранить профиль" disabled={uploading} remove={profile ? clear : undefined} />
+      <Actions label="Сохранить профиль" disabled={uploading || savingIdentity || (cloudProfile && identity === undefined)} remove={profile ? clear : undefined} />
     </form>
   )
 }
