@@ -1,5 +1,12 @@
 // Independent of the application bundle so an incomplete download can time out.
 ;(() => {
+  const installed = window.matchMedia('(display-mode: standalone)')
+  const syncInstalled = () => {
+    document.documentElement.dataset.installed = String(installed.matches || navigator.standalone === true)
+  }
+  syncInstalled()
+  installed.addEventListener?.('change', syncInstalled)
+  window.addEventListener('pageshow', syncInstalled)
   const panel = document.getElementById('startup')
   const label = panel.querySelector('strong')
   const again = panel.querySelector('a')

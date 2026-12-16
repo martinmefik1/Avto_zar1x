@@ -28,9 +28,6 @@ export function Welcome({ startDemo, cookie }: { startDemo: () => void; cookie: 
   return (
     <section className="welcome" aria-labelledby="welcome-title">
       <div className="stage">
-        <div className="veil" aria-hidden="true">
-          <img src={mediaRoot + 'cover.webp'} fetchPriority="high" alt="" />
-        </div>
         <div className="welcome-copy">
           <div className="eyebrow">
             <i />
@@ -49,6 +46,9 @@ export function Welcome({ startDemo, cookie }: { startDemo: () => void; cookie: 
               <span>Больше дороги.</span>
             </h1>
           )}
+          <div className="veil" aria-hidden="true">
+            <img src={mediaRoot + 'cover.webp'} fetchPriority="high" alt="" />
+          </div>
           <p>Помните каждую замену, следите за расходами и узнавайте о ближайшем ТО до поездки.</p>
           <div className="actions">
             <button className="btn primary" onClick={newCar} disabled={busy}>

@@ -1297,3 +1297,77 @@ dialog.support-alert { color: #fff0f1; border: 1px solid #ff536d90; background: 
 .support-alert small { color: #d6a6ad; }
 .support-alert-action { background: #e5455b; color: white; border-color: #ff6e80; }
 .support-alert .text-button { color: #ffd0d5; }
+
+/* Installed iOS web app: reserve the system status bar and home indicator.
+   The browser layout is unchanged. */
+html[data-installed='true'] {
+  --app-safe-top: env(safe-area-inset-top, 0px);
+  --app-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --app-safe-left: env(safe-area-inset-left, 0px);
+  --app-safe-right: env(safe-area-inset-right, 0px);
+  min-height: 100%;
+}
+html[data-installed='true'] body {
+  min-height: 100dvh;
+  padding-inline: var(--app-safe-left) var(--app-safe-right);
+}
+html[data-installed='true'] header {
+  padding-top: var(--app-safe-top);
+  background: #0b0d0f;
+}
+html[data-installed='true'] main {
+  padding-bottom: max(24px, calc(16px + var(--app-safe-bottom)));
+}
+html[data-installed='true'] dialog:not(.intro-overlay):not(.signal) {
+  inset-block: calc(var(--app-safe-top) + 8px) calc(var(--app-safe-bottom) + 8px);
+  max-height: min(1020px, calc(100dvh - var(--app-safe-top) - var(--app-safe-bottom) - 16px));
+  max-width: calc(100vw - var(--app-safe-left) - var(--app-safe-right) - 16px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+@media (max-width: 850px) {
+  html[data-installed='true'] .top { height: 54px; }
+  html[data-installed='true'] .hub { min-height: 40px; }
+  html[data-installed='true'] .hub a { padding-block: 9px; }
+  html[data-installed='true'] .top nav {
+    padding-inline: max(12px, var(--app-safe-left)) max(12px, var(--app-safe-right));
+  }
+  html[data-installed='true'] body:has(.top nav) main {
+    padding-bottom: calc(94px + var(--app-safe-bottom));
+  }
+  html[data-installed='true'] main.frame.start-page {
+    min-height: 0;
+    gap: 12px;
+  }
+  html[data-installed='true'] .welcome-copy {
+    padding: 18px 0 14px;
+    gap: 0;
+  }
+  html[data-installed='true'] .welcome h1 {
+    font-size: clamp(29px, 8.4vw, 48px);
+    margin: 12px 0 0;
+    line-height: 1.08;
+  }
+  html[data-installed='true'] .stage .veil {
+    position: relative;
+    inset: auto;
+    width: 100%;
+    height: clamp(112px, 23dvh, 230px);
+    z-index: 0;
+    margin-top: 5px;
+    mask-image: linear-gradient(180deg, transparent, black 14%, black 84%, transparent);
+  }
+  html[data-installed='true'] .stage .veil img {
+    object-fit: contain;
+    object-position: center;
+  }
+  html[data-installed='true'] .welcome-copy p {
+    margin-top: 4px;
+    font-size: 14px;
+    line-height: 1.4;
+  }
+  html[data-installed='true'] .welcome .actions { margin-top: 15px; gap: 8px; }
+  html[data-installed='true'] .welcome .actions .btn { min-height: 44px; font-size: 14px; }
+  html[data-installed='true'] .welcome .replay-intro { margin-top: 11px; }
+  html[data-installed='true'] .welcome .cookie-float { margin-bottom: 12px; }
+}
