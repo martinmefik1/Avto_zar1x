@@ -11,6 +11,7 @@ import {
   History,
   BellOff,
   Newspaper,
+  Search,
   Headphones,
   Compass,
   ShieldAlert,
@@ -63,10 +64,11 @@ const Useful = lazy(() => import('./Useful.tsx').then((m) => ({ default: m.Usefu
 const key = 'autozar1x-guest-v1'
 const routes = Object.keys(pages) as Page[]
 const hub: Page[] = pagesBuild
-  ? ['news', 'feed', 'community', 'messages', 'socialProfile', 'channel', 'updates', 'places', 'useful', 'support']
+  ? ['news', 'searchId', 'feed', 'community', 'messages', 'socialProfile', 'channel', 'updates', 'places', 'useful', 'support']
   : ['useful', 'support']
-const socialPages:Page[]=['news','feed','community','messages','socialProfile','channel','updates']
+const socialPages:Page[]=['news','searchId','feed','community','messages','socialProfile','channel','updates']
 const icons = {
+  searchId: Search,
   channel: Radio,
   updates: History,
   messages: MessageCircle,
@@ -85,7 +87,7 @@ const icons = {
 }
 function route() {
   const hash = location.hash.slice(1).split('/')[0] as Page
-  return routes.includes(hash) ? hash : 'overview'
+  return hash==='news'?'channel':routes.includes(hash) ? hash : 'overview'
 }
 function guest(): Garage {
   const raw = localStorage.getItem(key)
@@ -100,7 +102,7 @@ function useChannelStatus(read=false){
  const refresh=()=>void load();refresh();const timer=window.setInterval(refresh,30000);window.addEventListener('az-channel-change',refresh);document.addEventListener('visibilitychange',refresh);return()=>{live=false;clearInterval(timer);window.removeEventListener('az-channel-change',refresh);document.removeEventListener('visibilitychange',refresh)}
  },[user?.id,read]);return state
 }
-function SocialNav({page}:{page:Page}){const {go}=useApp();const items:Page[]=['news','feed','messages','channel','updates','socialProfile'];return <nav className="az-social-bottom" aria-label="Навигация сообщества">{items.map(p=>{const Icon=icons[p];return <button key={p} aria-current={page===p||p==='feed'&&page==='community'?'page':undefined} onClick={()=>go(p)}><Icon size={22}/><span>{p==='channel'?'Канал':p==='updates'?'Обновления':p==='socialProfile'?'Профиль':pages[p]}</span></button>})}</nav>}
+function SocialNav({page}:{page:Page}){const {go}=useApp();const items:Page[]=['searchId','feed','messages','channel','updates','socialProfile'];return <nav className="az-social-bottom" aria-label="Навигация сообщества">{items.map(p=>{const Icon=icons[p];return <button key={p} aria-current={page===p||p==='feed'&&page==='community'?'page':undefined} onClick={()=>go(p)}><Icon size={22}/><span>{p==='searchId'?'Поиск ID':p==='channel'?'Канал':p==='updates'?'Обновления':p==='socialProfile'?'Профиль':pages[p]}</span></button>})}</nav>}
 function ChannelHead(){const {user,run,toast,busy}=useApp();const state=useChannelStatus(true);const [muted,setMuted]=useState(false);useEffect(()=>{if(state)setMuted(state.muted)},[state]);return <section className="az-channel-head"><div className="az-channel-identity"><img src={mediaRoot+'icon.svg'} alt="AutoZar1x"/><div><h2>AutoZar1x <Verified size={20}/></h2><p>Официальный канал · новости проекта</p></div></div><p>Все участники AutoZar1x автоматически получают доступ к каналу. Его можно читать в любое время. Уведомления можно отключить.</p>{user&&<button className="btn secondary full" disabled={busy||!state} onClick={()=>void run(async()=>{const s=await (await import('./cloud.ts')).experience<ChannelState>('channelMute',{muted:!muted});setMuted(s.muted);window.dispatchEvent(new Event('az-channel-change'));toast(s.muted?'Уведомления канала выключены':'Уведомления канала включены')})}>{muted?<BellOff size={18}/>:<Bell size={18}/>} {muted?'Включить уведомления':'Выключить уведомления'}</button>}</section>}
 function UpdateCenter(){return <section className="az-release stack"><div className="az-channel-head"><History size={30}/><h2>История обновлений AutoZar1x</h2><p>Что нового в сервисе и что готовится дальше.</p></div><article className="story"><small>17 декабря 2026 · Интерфейс</small><h3>Авто и Сообщество</h3><p>Два пространства с отдельной навигацией, официальный канал, настройки уведомлений, улучшенная поддержка и оформление профиля.</p></article><article className="story"><small>17 декабря 2026 · Сообщество</small><h3>Публикации и профили</h3><p>Подписчики, достижения, поиск, история изменений и закреплённые официальные новости.</p></article><article className="story"><small>В планах</small><h3>Дальнейшее развитие</h3><p>Улучшение стабильности, проверка безопасности и новые автомобильные инструменты.</p></article></section>}
 
@@ -251,8 +253,8 @@ function BlockedScreen({until,reason}:{until:string;reason:string}) {
     return()=>{clearInterval(t);document.removeEventListener('visibilitychange',run);window.removeEventListener('online',run)}
   },[])
   useEffect(()=>{if(seconds===0)void check()},[seconds===0])
-  return <div className="splash az-blocked"><div className="az-block-brand"><img alt="AutoZar1x" src={mediaRoot+'icon.svg'} width="44"/><span>AutoZar1x<small>Безопасность аккаунта</small></span></div><section className="az-blocked-panel"><div className="az-blocked-icon"><ShieldAlert size={32}/></div>
-    <h1>{seconds?'Доступ временно ограничен':'Срок блокировки истёк'}</h1>
+  return <div className="splash az-blocked"><div className="az-block-brand"><img alt="AutoZar1x" src={mediaRoot+'icon.svg'} width="44"/><span>AutoZar1x<small>Безопасность аккаунта</small></span></div><section className="az-blocked-panel"><div className="az-blocked-icon"><ShieldAlert size={34} strokeWidth={1.5}/></div>
+    <h1>{seconds?'Доступ временно ограничен администрацией проекта':'Срок блокировки истёк'}</h1>
     <div className="az-blocked-reason"><small>Причина:</small><p>{activeReason}</p></div>
     <div className="az-blocked-timer"><small>{seconds?'До окончания блокировки':'Блокировка завершена'}</small>{days>0&&<small>{days} д.</small>}<div className="az-clock">{clock.split(":").map((v,i)=><div key={i}><strong>{v}</strong><small>{["ЧАС","МИН","СЕК"][i]}</small></div>)}</div><small>До {new Date(activeUntil).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'})} МСК</small></div>
     <p>{seconds?'Если считаете ограничение ошибочным, обратитесь в поддержку.':'Проверяем доступ на сервере. Сайт откроется автоматически после подтверждения.'}</p>
@@ -364,7 +366,7 @@ function App() {
           : await api<Snapshot | null>('session')
         if (data && location.hash !== '#intro') setIntro(null)
         account(data)
-        if(!data && ['feed','community','messages','socialProfile'].includes(route())) {history.replaceState(null,'',location.pathname+location.search+'#overview');setPage('overview')}
+        if(!data && ['feed','community','searchId','messages','socialProfile'].includes(route())) {history.replaceState(null,'',location.pathname+location.search+'#overview');setPage('overview')}
         if (new URLSearchParams(location.search).has('recover')) {
           history.replaceState(null, '', location.pathname + location.hash)
           setIntro(null)
@@ -765,7 +767,7 @@ function App() {
               ) : page === 'support' ? (
                 <SupportPage full />
               ) : (
-                page==='updates'?<UpdateCenter/>:<>{page==='channel'&&<ChannelHead/>}<Community key={page} feedOnly={page === 'feed'} newsOnly={page === 'news'||page==='channel'} channelOnly={page==='channel'} startMode={page==='messages'?'chat':page==='socialProfile'?'profile':undefined}/></>
+                page==='updates'?<UpdateCenter/>:<>{page==='channel'&&<ChannelHead/>}<Community key={page} feedOnly={page === 'feed'} newsOnly={page === 'news'||page==='channel'} channelOnly={page==='channel'} startMode={page==='searchId'?'search':page==='messages'?'chat':page==='socialProfile'?'profile':undefined}/></>
               )}
             </Suspense>
           </>

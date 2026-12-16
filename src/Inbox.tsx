@@ -1,7 +1,7 @@
 import { Verified } from './Driver.tsx'
 import { SupportIdentity } from './Support.tsx'
 import { useEffect, useRef, useState } from 'react'
-import { BellRing, UsersRound, X, CheckCircle2 } from 'lucide-react'
+import { BellRing, UsersRound, X, Gem, Sparkles } from 'lucide-react'
 import { useApp } from './context.ts'
 import { schedule, demoId, shift, type Garage } from '../shared/model.ts'
 import { pagesBuild, mediaRoot } from './runtime.ts'
@@ -14,7 +14,7 @@ function endDate(ms:number){return ms>=8640000000000000?'Без ограниче
 export function ActivationAlert({notice,close}:{notice:Notice & {activation:Activation};close:()=>void}){
  const ref=useRef<HTMLDialogElement>(null);const a=notice.activation
  useEffect(()=>{const d=ref.current;if(!d)return;d.showModal();return()=>{if(d.open)d.close()}},[])
- return <dialog ref={ref} className="support-alert az-activation-alert" aria-labelledby="az-activation-title" onCancel={e=>{e.preventDefault();close()}}><div className="support-alert-body"><div className="support-alert-head"><span className={'az-activation-symbol az-grant-'+a.tier}><CheckCircle2 size={35}/></span><button className="close" onClick={close} aria-label="Закрыть"><X size={20}/></button></div><small className="az-grant-kicker">AUTOZAR1X · ПОДПИСКА</small><h2 id="az-activation-title">Подписка успешно активирована!</h2><p className="az-grant-description">Вам доступны возможности тарифа {tierName(a.tier)}.</p><dl className="az-grant-details"><div><dt>Тариф</dt><dd>{tierName(a.tier)}</dd></div><div><dt>Выданный срок</dt><dd>{grantTerm(a.minutes)}</dd></div><div><dt>Действует до</dt><dd>{endDate(a.untilMs)}</dd></div><div><dt>Источник</dt><dd>{a.source}</dd></div></dl><button className="btn primary full" onClick={close}>Отлично!</button></div></dialog>
+ return <dialog ref={ref} className="support-alert az-activation-alert" aria-labelledby="az-activation-title" onCancel={e=>{e.preventDefault();close()}}><div className="support-alert-body"><div className="support-alert-head"><span className={'az-activation-symbol az-grant-'+a.tier}><Gem size={42} strokeWidth={1.3}/><Sparkles className="az-grant-spark" size={17} strokeWidth={1.5}/></span><button autoFocus className="close" onClick={close} aria-label="Закрыть"><X size={20}/></button></div><small className="az-grant-kicker">AUTOZAR1X · ПОДПИСКА</small><h2 id="az-activation-title">Подписка успешно активирована!</h2><p className="az-grant-description">Вам доступны возможности тарифа {tierName(a.tier)}.</p><dl className="az-grant-details"><div><dt>Тариф</dt><dd>{tierName(a.tier)}</dd></div><div><dt>Выданный срок</dt><dd>{grantTerm(a.minutes)}</dd></div><div><dt>Действует до</dt><dd>{endDate(a.untilMs)}</dd></div><div><dt>Источник</dt><dd>{a.source}</dd></div></dl><button className="btn primary full" onClick={close}>Отлично!</button></div></dialog>
 }
 const supportPrefix = 'Поддержка AutoZar1x · '
 const isSupport = (notice: Notice) => notice.message.startsWith(supportPrefix)
@@ -29,7 +29,7 @@ export function SupportAlert({ notice, close, view }: { notice: Notice; close: (
   }, [])
   return <dialog ref={ref} className="support-alert" aria-labelledby="support-alert-title" onCancel={e => { e.preventDefault(); close() }}>
     <div className="support-alert-body">
-      <div className="support-alert-head"><SupportIdentity compact/><button className="close" onClick={close} aria-label="Закрыть"><X size={20} /></button></div>
+      <div className="support-alert-head"><SupportIdentity compact/><button autoFocus className="close" onClick={close} aria-label="Закрыть"><X size={20} /></button></div>
       <h2 id="support-alert-title">Сообщение от поддержки</h2>
       <small className="az-verified-sender"><Verified size={18}/> Официальный аккаунт поддержки AutoZar1x</small>
       <p translate="no">{supportText(notice)}</p>

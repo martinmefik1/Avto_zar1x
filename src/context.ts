@@ -17,6 +17,7 @@ export const pages = {
   service: 'Обслуживание',
   garage: 'Гараж',
   news: 'Новости',
+  searchId: 'Поиск по ID',
   channel: 'Официальный канал',
   updates: 'Центр обновлений',
   messages: 'Сообщения',
