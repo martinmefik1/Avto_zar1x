@@ -1,11 +1,21 @@
 import { Verified } from './Driver.tsx'
 import { SupportIdentity } from './Support.tsx'
 import { useEffect, useRef, useState } from 'react'
-import { BellRing, UsersRound, X } from 'lucide-react'
+import { BellRing, UsersRound, X, CheckCircle2 } from 'lucide-react'
 import { useApp } from './context.ts'
 import { schedule, demoId, shift, type Garage } from '../shared/model.ts'
 import { pagesBuild, mediaRoot } from './runtime.ts'
-type Notice = { id: number; message: string; created_at: string; seen: boolean }
+type Activation = {tier:'lite'|'go'|'pro';minutes:number;untilMs:number;source:string}
+type Notice = { id: number; message: string; created_at: string; seen: boolean; activation?:Activation|null }
+const isActivation=(n:Notice):n is Notice & {activation:Activation}=>!!n.activation&&['lite','go','pro'].includes(n.activation.tier)&&Number.isSafeInteger(n.activation.minutes)&&n.activation.minutes>=0&&Number.isSafeInteger(n.activation.untilMs)
+const tierName=(t:Activation['tier'])=>({lite:'Лайт',go:'Go',pro:'Pro'})[t]
+function grantTerm(minutes:number){if(minutes===0)return 'Бессрочно';const d=Math.floor(minutes/1440),h=Math.floor(minutes%1440/60),m=minutes%60;return [d?d+' дн.':'',h?h+' ч.':'',m?m+' мин.':''].filter(Boolean).join(' ')}
+function endDate(ms:number){return ms>=8640000000000000?'Без ограничения срока':new Date(ms).toLocaleString('ru-RU',{dateStyle:'long',timeStyle:'short',timeZone:'Europe/Moscow'})+' МСК'}
+export function ActivationAlert({notice,close}:{notice:Notice & {activation:Activation};close:()=>void}){
+ const ref=useRef<HTMLDialogElement>(null);const a=notice.activation
+ useEffect(()=>{const d=ref.current;if(!d)return;d.showModal();return()=>{if(d.open)d.close()}},[])
+ return <dialog ref={ref} className="support-alert az-activation-alert" aria-labelledby="az-activation-title" onCancel={e=>{e.preventDefault();close()}}><div className="support-alert-body"><div className="support-alert-head"><span className={'az-activation-symbol az-grant-'+a.tier}><CheckCircle2 size={35}/></span><button className="close" onClick={close} aria-label="Закрыть"><X size={20}/></button></div><small className="az-grant-kicker">AUTOZAR1X · ПОДПИСКА</small><h2 id="az-activation-title">Подписка успешно активирована!</h2><p className="az-grant-description">Вам доступны возможности тарифа {tierName(a.tier)}.</p><dl className="az-grant-details"><div><dt>Тариф</dt><dd>{tierName(a.tier)}</dd></div><div><dt>Выданный срок</dt><dd>{grantTerm(a.minutes)}</dd></div><div><dt>Действует до</dt><dd>{endDate(a.untilMs)}</dd></div><div><dt>Источник</dt><dd>{a.source}</dd></div></dl><button className="btn primary full" onClick={close}>Отлично!</button></div></dialog>
+}
 const supportPrefix = 'Поддержка AutoZar1x · '
 const isSupport = (notice: Notice) => notice.message.startsWith(supportPrefix)
 const supportText = (notice: Notice) => notice.message.slice(supportPrefix.length)
@@ -86,14 +96,14 @@ export function useUnread() {
         const supportMarker = 'az-support-seq-' + id
         const stored = localStorage.getItem(supportMarker)
         const last = Number(stored || 0)
-        const freshSupport = latest.filter(i => isSupport(i) && i.id > last && (stored !== null || !i.seen)).reverse()
+        const freshSupport = latest.filter(i => (isSupport(i)||isActivation(i)) && i.id > last && (stored !== null || !i.seen)).reverse()
         if (freshSupport.length) {
           setQueue(old => [...old, ...freshSupport.filter(i => !old.some(o => o.id === i.id))])
         }
         if (latest.length && latest[0].id > last)
           localStorage.setItem(supportMarker, String(latest[0].id))
         if (latest.length && latest[0].id > max) {
-          const support = freshSupport.at(-1)
+          const support = freshSupport.filter(isSupport).at(-1)
           if (support) alertOnDevice(id, 'az-support-' + support.id, supportText(support), 'Сообщение от поддержки')
           else if (!latest[0].seen) alertOnDevice(id, 'az-event-' + latest[0].id, latest[0].message, 'AutoZar1x · Событие аккаунта')
           localStorage.setItem(marker, String(latest[0].id))
@@ -136,7 +146,7 @@ export function useUnread() {
     if (id && localStorage.getItem('az-notify-' + id) === 'push')
       void import('./cloud.ts').then(c => c.pushSwitch(true)).catch(() => {})
   }, [id])
-  return { unread, supportUnread, support: queue[0], dismissSupport: () => setQueue(old => old.slice(1)) }
+  return { unread, supportUnread, support: queue[0]&&!isActivation(queue[0])?queue[0]:undefined, activation:queue[0]&&isActivation(queue[0])?queue[0]:undefined, dismissSupport: () => setQueue(old => old.slice(1)) }
 }
 export function Inbox() {
   const { user, toast, open, garage } = useApp()
@@ -219,7 +229,7 @@ export function Inbox() {
       {items.length > 0 && <h3>События аккаунта</h3>}
       {items.map((i) => (
         <article key={i.id} className={[!i.seen ? 'fresh' : '', isSupport(i) ? 'support-notice' : ''].join(' ')}>
-          {isSupport(i) ? <><strong className="support-notice-label"><SupportIdentity compact/> Сообщение от поддержки</strong><small className="az-verified-sender"><Verified size={16}/> Официальный аккаунт поддержки AutoZar1x</small><div translate="no">{supportText(i)}</div></> : i.message}
+          {isActivation(i)?<><strong>Подписка {tierName(i.activation.tier)} активирована</strong><div>Срок: {grantTerm(i.activation.minutes)} · {endDate(i.activation.untilMs)}</div></>:isSupport(i) ? <><strong className="support-notice-label"><SupportIdentity compact/> Сообщение от поддержки</strong><small className="az-verified-sender"><Verified size={16}/> Официальный аккаунт поддержки AutoZar1x</small><div translate="no">{supportText(i)}</div></> : i.message}
           <small>{new Date(i.created_at).toLocaleString('ru-RU')}</small>
         </article>
       ))}

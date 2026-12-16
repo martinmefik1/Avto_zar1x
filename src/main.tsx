@@ -3,6 +3,8 @@ import { Component, lazy, Suspense, useEffect, useRef, useState } from 'react'
 import {
   UsersRound,
   Ellipsis,
+  ArrowLeftRight,
+  PanelsTopLeft,
   MessageCircle,
   Radio,
   UserRound,
@@ -47,7 +49,7 @@ import './style.css'
 import './plans.css'
 import './premium.css'
 import { Contacts } from './Support.tsx'
-import { NotificationPrompt, SupportAlert, useUnread } from './Inbox.tsx'
+import { NotificationPrompt, SupportAlert, ActivationAlert, useUnread } from './Inbox.tsx'
 import { allowed, ping } from './connection.ts'
 import { Cookies, SupportPage, setAppearanceTier } from './Preferences.tsx'
 
@@ -70,7 +72,7 @@ const icons = {
   messages: MessageCircle,
   socialProfile: UserRound,
   news: Newspaper,
-  feed: Newspaper,
+  feed: PanelsTopLeft,
   community: UsersRound,
   places: MapPinned,
   useful: Compass,
@@ -98,8 +100,8 @@ function useChannelStatus(read=false){
  const refresh=()=>void load();refresh();const timer=window.setInterval(refresh,30000);window.addEventListener('az-channel-change',refresh);document.addEventListener('visibilitychange',refresh);return()=>{live=false;clearInterval(timer);window.removeEventListener('az-channel-change',refresh);document.removeEventListener('visibilitychange',refresh)}
  },[user?.id,read]);return state
 }
-function SocialNav({page}:{page:Page}){const {go}=useApp();const items:Page[]=['news','feed','messages','channel','socialProfile'];return <nav className="az-social-bottom" aria-label="Навигация сообщества">{items.map(p=>{const Icon=icons[p];return <button key={p} aria-current={page===p||p==='feed'&&page==='community'||p==='channel'&&page==='updates'?'page':undefined} onClick={()=>go(p)}><Icon size={22}/><span>{p==='channel'?'Канал':p==='socialProfile'?'Профиль':pages[p]}</span></button>})}</nav>}
-function ChannelHead(){const {user,go,run,toast,busy}=useApp();const state=useChannelStatus(true);const [muted,setMuted]=useState(false);useEffect(()=>{if(state)setMuted(state.muted)},[state]);return <section className="az-channel-head"><div className="az-channel-identity"><img src={mediaRoot+'icon.svg'} alt="AutoZar1x"/><div><h2>AutoZar1x <Verified size={20}/></h2><p>Официальный канал · новости проекта</p></div></div><p>Все участники AutoZar1x автоматически получают доступ к каналу. Его можно читать в любое время. Уведомления можно отключить.</p>{user&&<button className="btn secondary full" disabled={busy||!state} onClick={()=>void run(async()=>{const s=await (await import('./cloud.ts')).experience<ChannelState>('channelMute',{muted:!muted});setMuted(s.muted);window.dispatchEvent(new Event('az-channel-change'));toast(s.muted?'Уведомления канала выключены':'Уведомления канала включены')})}>{muted?<BellOff size={18}/>:<Bell size={18}/>} {muted?'Включить уведомления':'Выключить уведомления'}</button>}<button className="text-button" onClick={()=>go('updates')}><History size={17}/> Центр обновлений</button></section>}
+function SocialNav({page}:{page:Page}){const {go}=useApp();const items:Page[]=['news','feed','messages','channel','updates','socialProfile'];return <nav className="az-social-bottom" aria-label="Навигация сообщества">{items.map(p=>{const Icon=icons[p];return <button key={p} aria-current={page===p||p==='feed'&&page==='community'?'page':undefined} onClick={()=>go(p)}><Icon size={22}/><span>{p==='channel'?'Канал':p==='updates'?'Обновления':p==='socialProfile'?'Профиль':pages[p]}</span></button>})}</nav>}
+function ChannelHead(){const {user,run,toast,busy}=useApp();const state=useChannelStatus(true);const [muted,setMuted]=useState(false);useEffect(()=>{if(state)setMuted(state.muted)},[state]);return <section className="az-channel-head"><div className="az-channel-identity"><img src={mediaRoot+'icon.svg'} alt="AutoZar1x"/><div><h2>AutoZar1x <Verified size={20}/></h2><p>Официальный канал · новости проекта</p></div></div><p>Все участники AutoZar1x автоматически получают доступ к каналу. Его можно читать в любое время. Уведомления можно отключить.</p>{user&&<button className="btn secondary full" disabled={busy||!state} onClick={()=>void run(async()=>{const s=await (await import('./cloud.ts')).experience<ChannelState>('channelMute',{muted:!muted});setMuted(s.muted);window.dispatchEvent(new Event('az-channel-change'));toast(s.muted?'Уведомления канала выключены':'Уведомления канала включены')})}>{muted?<BellOff size={18}/>:<Bell size={18}/>} {muted?'Включить уведомления':'Выключить уведомления'}</button>}</section>}
 function UpdateCenter(){return <section className="az-release stack"><div className="az-channel-head"><History size={30}/><h2>История обновлений AutoZar1x</h2><p>Что нового в сервисе и что готовится дальше.</p></div><article className="story"><small>17 декабря 2026 · Интерфейс</small><h3>Авто и Сообщество</h3><p>Два пространства с отдельной навигацией, официальный канал, настройки уведомлений, улучшенная поддержка и оформление профиля.</p></article><article className="story"><small>17 декабря 2026 · Сообщество</small><h3>Публикации и профили</h3><p>Подписчики, достижения, поиск, история изменений и закреплённые официальные новости.</p></article><article className="story"><small>В планах</small><h3>Дальнейшее развитие</h3><p>Улучшение стабильности, проверка безопасности и новые автомобильные инструменты.</p></article></section>}
 
 function Header({ page, exitDemo }: { page: Page | 'welcome'; exitDemo: () => void }) {
@@ -119,11 +121,12 @@ function Header({ page, exitDemo }: { page: Page | 'welcome'; exitDemo: () => vo
   useEffect(()=>{setMenu(false)},[page])
   useEffect(()=>{if(!menu)return;const close=(e:Event)=>{if(!menuRef.current?.contains(e.target as Node))setMenu(false)};document.addEventListener('pointerdown',close);return()=>document.removeEventListener('pointerdown',close)},[menu])
   const channel=useChannelStatus(page==='channel')
-  const { unread, supportUnread, support, dismissSupport } = useUnread()
+  const { unread, supportUnread, support, activation, dismissSupport } = useUnread()
   const alert = car && (schedule(car, day).some((s) => s.soon) || car.condition !== 'ok')
   return (
     <header className={social?'az-social-header':'az-auto-header'}>
       <div className="frame top">
+        {pagesBuild&&<div className="az-switch" ref={menuRef}><button className="az-switch-button" aria-label="Меню AutoZar1x" aria-expanded={menu} onClick={()=>setMenu(v=>!v)}><Ellipsis size={25}/></button>{menu&&<div className="az-switch-menu"><small>Меню AutoZar1x</small><button onClick={()=>{setMenu(false);go('overview')}}><CarFront/> Авто</button><button onClick={()=>{setMenu(false);go('feed')}}><UsersRound/> Сообщество</button><button onClick={()=>{setMenu(false);go('channel')}}><Radio/> Официальный канал <Verified size={16}/>{!!channel?.unread&&!channel.muted&&<i>{channel.unread}</i>}</button><button onClick={()=>{setMenu(false);go('support')}}><Headphones/> Поддержка</button></div>}</div>}
         <button className="wordmark" aria-label="AutoZar1x" onClick={() => go(social?'feed':'overview')}>
           <svg viewBox="0 0 47 34" aria-hidden="true">
             <path fill="currentColor" d={logoPath} />
@@ -187,7 +190,7 @@ function Header({ page, exitDemo }: { page: Page | 'welcome'; exitDemo: () => vo
               </span>
             )}
           </div>
-          {pagesBuild&&<div className="az-switch" ref={menuRef}><button className="az-switch-button" aria-label="Разделы AutoZar1x" aria-expanded={menu} onClick={()=>setMenu(v=>!v)}><Ellipsis size={25}/></button>{menu&&<div className="az-switch-menu"><small>Пространства AutoZar1x</small><button onClick={()=>{setMenu(false);go('overview')}}><CarFront/> Авто</button><button onClick={()=>{setMenu(false);go('feed')}}><UsersRound/> Сообщество</button><button onClick={()=>{setMenu(false);go('channel')}}><Radio/> Официальный канал <Verified size={16}/>{!!channel?.unread&&!channel.muted&&<i>{channel.unread}</i>}</button><button onClick={()=>{setMenu(false);go('support')}}><Headphones/> Поддержка</button></div>}</div>}
+          {pagesBuild&&<button className="az-space-toggle" aria-label={social?'Перейти в Авто':'Перейти в Сообщество'} title={social?'Перейти в Авто':'Перейти в Сообщество'} onClick={()=>go(social?'overview':'feed')}><span>{social?<CarFront size={21}/>:<UsersRound size={21}/>}<ArrowLeftRight size={12}/></span><small>{social?'Авто':'Сообщество'}</small></button>}
         </div>
       </div>
       {!social&&<div className="hub-wrap">
@@ -211,6 +214,7 @@ function Header({ page, exitDemo }: { page: Page | 'welcome'; exitDemo: () => vo
           })}
         </div>
       </div>}
+      {activation && <ActivationAlert key={activation.id} notice={activation} close={dismissSupport}/>}
       {support && <SupportAlert key={support.id} notice={support} close={dismissSupport} view={() => { dismissSupport(); open({ type: 'bell' }) }} />}
     </header>
   )
@@ -761,7 +765,7 @@ function App() {
               ) : page === 'support' ? (
                 <SupportPage full />
               ) : (
-                page==='updates'?<UpdateCenter/>:<>{page==='channel'&&<ChannelHead/>}<Community key={page} feedOnly={page === 'feed'} newsOnly={page === 'news'||page==='channel'} channelOnly={page==='channel'} startMode={page==='messages'?'chat':page==='socialProfile'?'profile':undefined}/>{page==='channel'&&<button className="tool-row az-update-link" onClick={()=>go('updates')}><History size={20}/><span><b>Центр обновлений</b><small>История версий и новые возможности</small></span><span>›</span></button>}</>
+                page==='updates'?<UpdateCenter/>:<>{page==='channel'&&<ChannelHead/>}<Community key={page} feedOnly={page === 'feed'} newsOnly={page === 'news'||page==='channel'} channelOnly={page==='channel'} startMode={page==='messages'?'chat':page==='socialProfile'?'profile':undefined}/></>
               )}
             </Suspense>
           </>

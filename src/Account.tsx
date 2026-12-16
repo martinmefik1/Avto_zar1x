@@ -565,6 +565,7 @@ export function Pro({ tier }: { tier?: 'Lite' | 'Go' | 'Pro' }) {
       open({ type: 'pro' })
       select(active === 'Free' ? 'Pro' : active)
       setCode('')
+      if(pagesBuild&&op==='redeem'){window.dispatchEvent(new Event('az-inbox'));return}
       const upgraded = result.user.proUntil > (user?.proUntil || 0)
       const gained = upgraded ? 'Pro' : result.user.goUntil > (user?.goUntil || 0) ? 'Go' : 'Лайт'
       const valid = upgraded
