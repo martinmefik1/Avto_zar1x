@@ -861,7 +861,6 @@ export function SupportReset(){
   const {run,busy,toast,garage,account,open}=useApp()
   const [request,setRequest]=useState<SupportResetState|null>(restoreSupportReset)
   const [email,setEmail]=useState(request?.email||'')
-  const [mailSent,setMailSent]=useState(false)
   const remember=(next:SupportResetState|null)=>{
     setRequest(next)
     if(next)sessionStorage.setItem(supportResetStorage,JSON.stringify(next))
@@ -869,25 +868,21 @@ export function SupportReset(){
   }
   const telegram=request?'https://t.me/AutoZar1xAdminBot?start=reset_'+request.ticket:''
   return <div className="stack support-reset">
-    <div className="support-feature"><h2>Восстановление доступа</h2><p>Оператор примет обращение в Telegram, задаст вопросы и после проверки разрешит восстановление. Не отправляйте пароли или коды из письма в чат.</p></div>
+    <div className="support-feature"><h2>Восстановление доступа</h2><p>Оператор примет обращение в Telegram, задаст вопросы и после проверки разрешит восстановление. Не отправляйте пароли или кодовые слова в чат.</p></div>
     {!request ? <form className="stack" onSubmit={e=>{e.preventDefault();void run(async()=>{
       const next:SupportResetState={email:email.trim().toLowerCase(),ticket:randomHex(16),browser:randomHex(32),expires:Date.now()+24*60*60*1000,step:'verify'}
       await (await import('./cloud.ts')).supportResetRequest(next.email,next.ticket,next.browser)
-      remember(next);setMailSent(false);window.location.assign('https://t.me/AutoZar1xAdminBot?start=reset_'+next.ticket)
+      remember(next);window.location.assign('https://t.me/AutoZar1xAdminBot?start=reset_'+next.ticket)
     })}}>
       <Field title="Электронная почта"><input type="email" value={email} onChange={e=>setEmail(e.target.value)} required maxLength={240} autoComplete="email" placeholder="name@example.com"/></Field>
       <button className="btn primary full" disabled={busy}>Перейти в поддержку Telegram</button>
-    </form>:request.step==='verify'?<form className="stack" onSubmit={e=>{e.preventDefault();const code=String(new FormData(e.currentTarget).get('code')||'').trim();void run(async()=>{
-      await (await import('./cloud.ts')).supportResetVerify(request.email,request.ticket,request.browser,code)
-      remember({...request,step:'code'});toast('Почта подтверждена')
-    })}}>
-      <div className="card stack"><b>Обращение создано</b><small>Номер: {request.ticket}</small><a className="btn primary full" href={telegram} target="_blank" rel="noopener noreferrer">Открыть диалог в Telegram</a><p>Дождитесь принятия обращения. В ходе проверки подтвердите почту непосредственно на сайте.</p></div>
-      <details className="card stack"><summary>Подтвердить аккаунт кодовым словом (без письма)</summary><p>Введите ранее установленное кодовое слово только здесь, не в Telegram.</p><Field title="Кодовое слово"><input id="az-reset-word" type="password" autoComplete="off" minLength={5}/></Field><button type="button" className="btn secondary full" disabled={busy} onClick={()=>void run(async()=>{const word=(document.getElementById('az-reset-word') as HTMLInputElement)?.value||'';await (await import('./cloud.ts')).supportResetProof(request.email,request.ticket,request.browser,word);remember({...request,step:'code'});toast('Владение аккаунтом подтверждено')})}>Подтвердить кодовым словом</button></details>
-      <button type="button" className="btn secondary full" disabled={busy} onClick={()=>void run(async()=>{await (await import('./cloud.ts')).supportResetMail(request.email,request.ticket,request.browser);setMailSent(true);toast('Если аккаунт существует, письмо отправлено.')})}>{mailSent?'Отправить письмо повторно':'Получить код на почту'}</button>
-      <p>{mailSent?'Проверьте входящие и папку «Спам».':'Введите полученный по почте код, не сообщая его оператору.'}</p>
-      <Field title="Код из письма"><input name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{8}" required maxLength={8}/></Field>
-      <button className="btn primary full" disabled={busy}>Подтвердить почту</button>
-    </form>:<>
+    </form>:request.step==='verify'?<div className="stack">
+      <div className="card stack"><b>Обращение создано</b><small>Номер: {request.ticket}</small><a className="btn primary full" href={telegram} target="_blank" rel="noopener noreferrer">Открыть диалог в Telegram</a><p>Дождитесь принятия обращения оператором. Письмо на почту не требуется.</p></div>
+      <form className="stack" onSubmit={e=>{e.preventDefault();const word=String(new FormData(e.currentTarget).get('word')||'');void run(async()=>{await (await import('./cloud.ts')).supportResetProof(request.email,request.ticket,request.browser,word);remember({...request,step:'code'});toast('Владение аккаунтом подтверждено')})}}>
+        <Field title="Кодовое слово аккаунта"><input name="word" type="password" autoComplete="off" required minLength={5} /></Field><small>Введите ранее установленное кодовое слово только здесь. Не передавайте его оператору в Telegram.</small>
+        <button className="btn primary full" disabled={busy}>Подтвердить аккаунт</button>
+      </form>
+    </div>:<>
       <div className="card stack"><b>Владение аккаунтом подтверждено</b><small>Продолжайте диалог с оператором. После ручной проверки он отправит вам код на 5 минут.</small><a className="btn primary full" href={telegram} target="_blank" rel="noopener noreferrer">Вернуться в диалог Telegram</a></div>
       <form className="stack" onSubmit={e=>{e.preventDefault();const fd=new FormData(e.currentTarget),password=String(fd.get('password')),code=String(fd.get('code')).trim();if(password!==fd.get('repeat'))return toast('Пароли не совпадают.');void run(async()=>{
         if(request.expires<=Date.now()){remember(null);toast('Запрос истёк. Создайте новый.');return}
@@ -907,7 +902,7 @@ export function SupportReset(){
       </form>
     </>}
     {request&&<button className="text-button" onClick={()=>remember(null)}>Начать новый запрос</button>}
-    <small>Никогда не сообщайте пароль, резервный код или код из письма даже поддержке. Старый пароль восстановить невозможно.</small>
+    <small>Никогда не сообщайте пароль, кодовое слово или резервный код даже поддержке. Старый пароль восстановить невозможно.</small>
     <button className="text-button" onClick={()=>open({type:'auth'})}>Вернуться ко входу</button>
   </div>
 }

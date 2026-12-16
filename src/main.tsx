@@ -192,12 +192,12 @@ function BlockedScreen({until,reason}:{until:string;reason:string}) {
   const seconds=Math.max(0,Math.ceil((Date.parse(until)-now)/1000))
   const days=Math.floor(seconds/86400),hours=Math.floor(seconds%86400/3600),minutes=Math.floor(seconds%3600/60)
   const clock=[hours,minutes,seconds%60].map(n=>String(n).padStart(2,'0')).join(':')
-  return <div className="splash az-blocked"><img alt="AutoZar1x" src={mediaRoot+'icon.svg'} width="64"/><div className="az-blocked-icon"><ShieldAlert size={36}/></div>
+  return <div className="splash az-blocked"><img alt="AutoZar1x" src={mediaRoot+'icon.svg'} width="56"/><section className="az-blocked-panel"><div className="az-blocked-icon"><ShieldAlert size={36}/></div>
     <h1>{seconds?'Доступ временно ограничен':'Срок блокировки истёк'}</h1>
     <div className="az-blocked-reason"><small>Причина:</small><p>{reason}</p></div>
     <div className="az-blocked-timer"><small>{seconds?'До окончания блокировки':'Блокировка завершена'}</small><strong>{days?days+' д. ':''}{clock}</strong><small>До {new Date(until).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'})} МСК</small></div>
     <p>{seconds?'Если считаете ограничение ошибочным, обратитесь в поддержку.':'Обновите страницу, чтобы восстановить доступ к аккаунту.'}</p>
-    <button className="btn primary" onClick={()=>location.reload()}>{seconds?'Проверить статус':'Обновить страницу'}</button><Contacts/>
+    <button className="btn primary full" onClick={()=>location.reload()}>{seconds?'Проверить статус':'Обновить страницу'}</button></section><Contacts/>
     <button className="text-button" onClick={()=>{localStorage.removeItem('az1-auth-v1');sessionStorage.removeItem('az1-auth-v1');location.reload()}}>Выйти из аккаунта</button>
   </div>
 }
@@ -501,6 +501,11 @@ function App() {
     try {
       await fn()
     } catch (error) {
+      if(error instanceof Error && error.message.startsWith('AZ_BLOCKED:')){
+        setPopup(null)
+        setFailure(error.message)
+        return
+      }
       toast(
         error instanceof Error && !(error instanceof TypeError || error instanceof DOMException)
           ? error.message
