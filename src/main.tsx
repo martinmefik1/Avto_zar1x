@@ -2,7 +2,6 @@ import { createRoot } from 'react-dom/client'
 import { Component, lazy, Suspense, useEffect, useRef, useState } from 'react'
 import {
   UsersRound,
-  Ellipsis,
   ArrowLeftRight,
   PanelsTopLeft,
   MessageCircle,
@@ -118,17 +117,12 @@ function Header({ page, exitDemo }: { page: Page | 'welcome'; exitDemo: () => vo
   } = useApp()
   const name = profile?.name ?? user?.name
   const social=socialPages.includes(page as Page)
-  const [menu,setMenu]=useState(false)
-  const menuRef=useRef<HTMLDivElement>(null)
-  useEffect(()=>{setMenu(false)},[page])
-  useEffect(()=>{if(!menu)return;const close=(e:Event)=>{if(!menuRef.current?.contains(e.target as Node))setMenu(false)};document.addEventListener('pointerdown',close);return()=>document.removeEventListener('pointerdown',close)},[menu])
-  const channel=useChannelStatus(page==='channel')
+  useChannelStatus(page==='channel')
   const { unread, supportUnread, support, activation, dismissSupport } = useUnread()
   const alert = car && (schedule(car, day).some((s) => s.soon) || car.condition !== 'ok')
   return (
     <header className={social?'az-social-header':'az-auto-header'}>
       <div className="frame top">
-        {pagesBuild&&<div className="az-switch" ref={menuRef}><button className="az-switch-button" aria-label="Меню AutoZar1x" aria-expanded={menu} onClick={()=>setMenu(v=>!v)}><Ellipsis size={25}/></button>{menu&&<div className="az-switch-menu"><small>Меню AutoZar1x</small><button onClick={()=>{setMenu(false);go('overview')}}><CarFront/> Авто</button><button onClick={()=>{setMenu(false);go('feed')}}><UsersRound/> Сообщество</button><button onClick={()=>{setMenu(false);go('channel')}}><Radio/> Официальный канал <Verified size={16}/>{!!channel?.unread&&!channel.muted&&<i>{channel.unread}</i>}</button><button onClick={()=>{setMenu(false);go('support')}}><Headphones/> Поддержка</button></div>}</div>}
         <button className="wordmark" aria-label="AutoZar1x" onClick={() => go(social?'feed':'overview')}>
           <svg viewBox="0 0 47 34" aria-hidden="true">
             <path fill="currentColor" d={logoPath} />
@@ -192,7 +186,7 @@ function Header({ page, exitDemo }: { page: Page | 'welcome'; exitDemo: () => vo
               </span>
             )}
           </div>
-          {pagesBuild&&<button className="az-space-toggle" aria-label={social?'Перейти в Авто':'Перейти в Сообщество'} title={social?'Перейти в Авто':'Перейти в Сообщество'} onClick={()=>go(social?'overview':'feed')}><span>{social?<CarFront size={21}/>:<UsersRound size={21}/>}<ArrowLeftRight size={12}/></span><small>{social?'Авто':'Сообщество'}</small></button>}
+          {pagesBuild&&<button className="az-space-toggle" aria-label={social?'Перейти в Авто':'Перейти в Сообщество'} title={social?'Перейти в Авто':'Перейти в Сообщество'} onClick={()=>go(social?'overview':'channel')}><span>{social?<CarFront size={21}/>:<UsersRound size={21}/>}<ArrowLeftRight size={12}/></span><small>{social?'Авто':'Сообщество'}</small></button>}
         </div>
       </div>
       {!social&&<div className="hub-wrap">
