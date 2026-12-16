@@ -42,6 +42,10 @@ export function Auth({
     const password = String(fd.get('password'))
     const address = email.trim().toLowerCase()
     const invite = String(fd.get('invite') || '').trim().toLowerCase()
+    const slug = String(fd.get('slug') || '').trim().toLowerCase()
+    const nickname = String(fd.get('nickname') || '').trim()
+    if (pagesBuild && register && (!/^[a-z0-9_]{3,24}$/.test(slug) || !nickname || !fd.has('sharing')))
+      return toast('Укажите уникальный ID, имя и подтвердите публикацию профиля.')
     if (closedBeta && pagesBuild && register && !/^[a-f0-9]{32}$/.test(invite))
       return toast('Для регистрации нужен действующий код приглашения.')
     const word =
@@ -70,7 +74,7 @@ export function Auth({
         selected: cars.find((c) => c.id === garage.selected)?.id ?? cars[0]?.id ?? '',
       }
       const result = pagesBuild
-        ? await (await import('./cloud.ts')).signIn(register, address, password, initial, code, word, invite)
+        ? await (await import('./cloud.ts')).signIn(register, address, password, initial, code, word, invite, slug, nickname)
         : await api<Snapshot>(register ? 'register' : 'login', {
             email: address,
             password,
@@ -145,7 +149,14 @@ export function Auth({
               <input name="invite" type="password" autoComplete="off" minLength={32} maxLength={32} pattern="[a-fA-F0-9]{32}" required={register} />
             </Field>
           )}
-          {pagesBuild && register && <p className="hint">После регистрации заполните профиль и выберите уникальный ID.</p>}
+          {pagesBuild && register && <>
+            <Field title="Уникальный ID">
+              <input name="slug" required minLength={3} maxLength={24} pattern="[a-zA-Z0-9_]{3,24}" autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="Например, motorist_77" />
+              <small>От 3 до 24 латинских букв, цифр или _. ID можно менять только один раз в год.</small>
+            </Field>
+            <Field title="Имя или псевдоним"><input name="nickname" required maxLength={42} defaultValue={garage.profile?.name} /></Field>
+            <label className="share-check"><input name="sharing" type="checkbox" required /><span>Разрешаю публикацию ID и имени по <a href={legal('sharing')} target="_blank" rel="noreferrer">условиям сообщества</a>.</span></label>
+          </>}
           {reset && (
             <div className="auth-tabs">
               {['Резервный код', 'Кодовое слово'].map((l, i) => (

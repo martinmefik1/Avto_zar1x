@@ -48,6 +48,15 @@ export function ProfileSummary() {
     user,
     open,
   } = useApp()
+  const [publicId, setPublicId] = useState('')
+  useEffect(() => {
+    setPublicId('')
+    if (!user || !pagesBuild) return
+    let active = true
+    void import('./cloud.ts').then(c => c.social<{ mine?: string }>('privacy'))
+      .then(r => { if (active) setPublicId(r.mine || '') }).catch(() => {})
+    return () => { active = false }
+  }, [user?.id])
   const name = profile?.name ?? (user?.id ? undefined : user?.name)
   const details = [
     profile?.city,
@@ -63,6 +72,7 @@ export function ProfileSummary() {
           {name || (user ? 'Водитель' : 'Гость')}{' '}
           {user?.owner && <span className="owner-mark">OWNER</span>}
         </h3>
+        {publicId && <small translate="no">ID: @{user?.owner ? 'Zar1x' : publicId}</small>}
         {details && <small>{details}</small>}
         {user && (
           <small>
@@ -242,6 +252,7 @@ export function DriverForm() {
               autoCorrect="off" spellCheck={false} placeholder="Например, motorist_77"
               required readOnly={!!user?.owner} disabled={identity === undefined} />
             <small>{identityError ? 'Не удалось загрузить профиль. Откройте редактор повторно.' : identity === undefined ? 'Загрузка ID…' : 'От 3 до 24 латинских букв, цифр или _. ID должен быть уникальным.'}</small>
+            <small>{user?.owner ? 'ID владельца зарезервирован.' : 'ID можно менять только один раз в год.'}</small>
           </Field>
         )}
         <Field title="Имя или ник">

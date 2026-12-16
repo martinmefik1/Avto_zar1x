@@ -176,7 +176,7 @@ function Editor({ initial, done }: { initial?: Profile | null; done: (s: string)
           placeholder="Например, motorist_77"
           defaultValue={initial?.slug}
         />
-        <small>Латинские буквы, цифры и _. Регистр не учитывается.</small>
+        <small>Латинские буквы, цифры и _. Регистр не учитывается. ID можно менять только один раз в год.</small>
       </Field>
       <Field title="Имя или псевдоним">
         <input

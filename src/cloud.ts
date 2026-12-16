@@ -260,12 +260,14 @@ export async function signIn(
   code?: string,
   word?: string,
   invite?: string,
+  slug?: string,
+  nickname?: string,
 ) {
   const { digest, credential } = await derive(email, password)
   const tokens = await callAccount({
     ...(word ? { word: await wordProof(word) } : {}),
     action: code || (!register && word) ? 'reset' : register ? 'register' : 'login',
-    ...(register ? { consent: '2026-12-16', invite: invite || '' } : {}),
+    ...(register ? { consent: '2026-12-16', invite: invite || '', slug: slug || '', nickname: nickname || '' } : {}),
     digest,
     credential,
     ...(code ? { code: code.toLowerCase().replace(/[-\s]/g, '') } : {}),
@@ -395,6 +397,7 @@ export async function social<T>(op: string, args: Record<string, unknown> = {}):
   await sessionForOwner()
   const { data, error } = await client.rpc('autozar1x_social', { op, args })
   const messages: Record<string, string> = {
+    id_year_limit: 'ID можно менять только один раз в год. Остальные данные профиля доступны для изменения.',
     restricted: 'Этот водитель ограничил приём сообщений.',
     pro: 'Эта настройка доступна с Pro.',
     taken: 'Имя или ID уже заняты либо зарезервированы. Выберите другие.',
@@ -405,7 +408,7 @@ export async function social<T>(op: string, args: Record<string, unknown> = {}):
     plan: 'Лимит публикаций исчерпан. В Pro нет месячного лимита.',
   }
   if (error || data?.error)
-    throw Error(messages[data?.error] || 'Действие не выполнено. Проверьте поля и подключение.')
+    throw Error(messages[data?.error || error?.message] || 'Действие не выполнено. Проверьте поля и подключение.')
   if (['comment', 'post', 'seen'].includes(op)) window.dispatchEvent(new Event('az-inbox'))
   return data as T
 }
