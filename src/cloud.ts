@@ -400,7 +400,8 @@ export async function social<T>(op: string, args: Record<string, unknown> = {}):
   const { data, error } = await client.rpc('autozar1x_social', { op, args })
   const messages: Record<string, string> = {
     id_year_limit: 'ID можно менять только один раз в год. Остальные данные профиля доступны для изменения.',
-    restricted: 'Этот водитель ограничил приём сообщений.',
+    restricted: 'Действие ограничено настройками доступа.',
+    invalid: 'Проверьте длину и формат полей.',
     pro: 'Эта настройка доступна с Pro.',
     taken: 'Имя или ID уже заняты либо зарезервированы. Выберите другие.',
     slug: 'Выберите другой ID. От 3 до 24 латинских букв, цифр или знаков _.',
