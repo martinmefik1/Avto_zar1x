@@ -1,5 +1,9 @@
-import { Headphones, Mail, Send } from 'lucide-react'
+import { Verified } from './Driver.tsx'
+import { mediaRoot } from './runtime.ts'
+import { Headphones, Mail, Send, ShieldAlert } from 'lucide-react'
 import { useState, useRef, useEffect } from 'react'
+export function SupportIdentity({compact=false}:{compact?:boolean}){return <span className={'az-support-identity'+(compact?' compact':'')}><img src={mediaRoot+'support-avatar.webp'} alt="AutoZar1x — официальная поддержка"/><Verified size={compact?18:23}/></span>}
+export function SupportWarning(){return <aside className="az-support-warning"><ShieldAlert size={23}/><div><b>Внимание!</b><p>Используйте только оригинальные ссылки поддержки на официальном сайте AutoZar1x. Не передавайте пароли, коды входа и данные банковских карт.</p></div></aside>}
 export function Contacts() {
   return (
     <div className="contacts">
@@ -17,7 +21,7 @@ export function Contacts() {
 export function Support() {
   return (
     <aside className="support-box">
-      <strong>Поддержка AutoZar1x</strong>
+      <SupportIdentity/><strong>Официальная поддержка AutoZar1x</strong><SupportWarning/>
       <Contacts />
       <small>ИНН 500124268460</small>
     </aside>

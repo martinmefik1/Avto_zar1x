@@ -1,3 +1,4 @@
+import { SupportIdentity, SupportWarning } from './Support.tsx'
 import { useEffect, useState } from 'react'
 import {
   Check,
@@ -262,8 +263,9 @@ export function SupportPage({ full = false }: { full?: boolean }) {
   return (
     <div className={'support-screen stack' + (full ? ' full-support' : '')}>
       <div className="support-feature">
-        <Headphones />
-        <h2>Чем помочь?</h2>
+        <SupportIdentity/>
+        <h2>Официальная поддержка AutoZar1x</h2>
+        <SupportWarning/>
         <p>Напишите в Telegram или на почту. Для вопроса по оплате укажите дату, тариф и ID профиля.</p>
         <Contacts />
         {pagesBuild&&<button className="btn secondary full" onClick={()=>open({type:'supportReset'})}><KeyRound size={18}/> Сбросить пароль через поддержку</button>}

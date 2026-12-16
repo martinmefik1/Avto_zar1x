@@ -22,9 +22,9 @@ import { legal } from './Preferences.tsx'
 import { quota } from './Tier.tsx'
 import { useSignal } from './signals.ts'
 import { resizePhoto } from './photo.ts'
-import { Avatar, Verified, CreatorBadges } from './Driver.tsx'
+import { Avatar, Verified, CreatorBadges, CreatorLinkSettings } from './Driver.tsx'
 import { mediaRoot } from './runtime.ts'
-type Custom = { theme?: string; status?: string; subtitle?: string; cover?: string | null }
+type Custom = { background?:string|null; theme?: string; status?: string; subtitle?: string; cover?: string | null }
 type Profile = Person & { bio: string; cars: { name: string; past: boolean }[]; customization?: Custom; followers?:number; following?:number; isFollowing?:boolean; publishedCount?:number; yearMember?:boolean }
 type Reaction = 'like' | 'heart' | 'fire'
 type Reactions = Record<Reaction, number> & { mine?: Reaction }
@@ -320,7 +320,7 @@ function PostCard({ post, mine, visit, setup, reload }: { post: Post; mine?: str
   useEffect(() => setReactions(post.reactions), [post.reactions])
   return <article className={'story az-post'+(post.pinned_at?' az-pinned-post':'')}>
     <div className="az-post-head"><button className="slug" onClick={() => visit(post.slug)}><Identity person={post.kind==='news'?{...post,avatar:post.avatar||mediaRoot+'icon-192.png'}:post} /></button><small>№{post.id}<br />{stamp(post.created_at)}</small></div>
-    {post.owner && <span className="az-official"><BadgeCheck size={18} aria-hidden="true"/> {post.kind==='news'?'Официальная новость':'Официальная публикация'}</span>}
+    {post.owner && <span className="az-official"><Verified size={18}/> {post.kind==='news'?'Официальная новость':'Официальная публикация'}</span>}
     {post.pinned_at&&<span className="az-pin-label"><Pin size={15}/> Закреплённая новость</span>}
     <h3 translate="no">{post.title}</h3>
     {post.updated_at&&<div className="az-edited"><small>Изменено {stamp(post.updated_at)}</small><button className="text-button" onClick={()=>{if(!setup())return;if(history!==null)setHistory(null);else void run(async()=>setHistory((await call<{items:Revision[]}>('postHistory',{id:post.id})).items))}}><History size={15}/> {history!==null?'Свернуть историю':'История изменений'}</button></div>}
@@ -376,8 +376,9 @@ function Customize({ profile, done }: { profile: Profile; done: () => void }) {
   const { user, run, busy, toast } = useApp()
   const [theme,setTheme]=useState(profile.customization?.theme||'default')
   const [cover,setCover]=useState<string|null>(profile.customization?.cover||null)
+  const [background,setBackground]=useState<string|null>(profile.customization?.background||null)
   const [loading,setLoading]=useState(false)
-  return <form className="stack community-form" onSubmit={e=>{e.preventDefault();const fd=new FormData(e.currentTarget);void run(async()=>{await call('customize',{theme,cover,status:read(fd,'status'),subtitle:user?.owner?read(fd,'subtitle'):''});toast('Оформление сохранено');done()})}}>
+  return <form className="stack community-form" onSubmit={e=>{e.preventDefault();const fd=new FormData(e.currentTarget);void run(async()=>{await (await import('./cloud.ts')).experience('profileBackground',{background});await call('customize',{theme,cover,status:read(fd,'status'),subtitle:user?.owner?read(fd,'subtitle'):''});toast('Оформление сохранено');done()})}}>
     <h3>Оформление профиля</h3><p className="hint">Измените обложку, цвет и статус. Предпросмотр обновляется сразу, а настройки будут видны в публичном профиле после сохранения.</p>
     <div className="az-cover az-cover-preview" style={{backgroundColor:themes[theme]||themes.default}}>{cover&&<img src={cover} alt="Обложка"/>}<span className="az-cover-preview-label"><Avatar name={profile.nickname} photo={profile.avatar}/><b>{profile.nickname}</b>{profile.owner&&<Verified/>}</span></div>
     <Field title="Цвет профиля"><div className="az-theme-palette">{Object.entries(themes).filter(([key])=>user?.owner||!['gold','ocean'].includes(key)).map(([key,color])=><button type="button" key={key} aria-label={key} aria-pressed={theme===key} style={{backgroundColor:color}} onClick={()=>setTheme(key)}/>)}</div></Field>
@@ -385,6 +386,7 @@ function Customize({ profile, done }: { profile: Profile; done: () => void }) {
     {user?.owner&&<Field title="Подпись создателя"><input name="subtitle" defaultValue={profile.customization?.subtitle} maxLength={100} placeholder="Создатель AutoZar1x"/></Field>}
     <Field title="Обложка"><input type="file" accept="image/jpeg,image/png,image/webp" disabled={loading} onChange={async e=>{const f=e.target.files?.[0];if(!f)return;setLoading(true);try{setCover(await resizePhoto(f,'car'))}catch{toast('Не удалось загрузить обложку')}finally{setLoading(false)}}}/></Field>
     {cover&&<button type="button" className="text-button" onClick={()=>setCover(null)}>Убрать обложку</button>}
+    <Field title="Фон профиля · Pro"><input type="file" accept="image/jpeg,image/png,image/webp" disabled={loading} onChange={async e=>{const file=e.target.files?.[0];if(!file)return;setLoading(true);try{setBackground(await resizePhoto(file,'car'))}catch{toast('Не удалось загрузить фон')}finally{setLoading(false)}}}/></Field>{background&&<><div className="az-background-preview" style={{backgroundImage:'url('+background+')'}}/><button type="button" className="text-button" onClick={()=>setBackground(null)}>Удалить фон</button></>}
     <button className="btn primary full" disabled={busy||loading}>Сохранить оформление</button>
   </form>
 }
@@ -397,7 +399,7 @@ function ProfileCard({profile,mine,write,edit,customize,message,reload,visit}: {
   const custom=profile.customization||{}
   return <article className="driver-card az-profile">
     <div className="az-cover" style={{backgroundColor:themes[custom.theme||'default']||themes.default}}>{custom.cover&&<img src={custom.cover} alt="Обложка профиля"/>}</div>
-    <div className="az-profile-inner"><div className="az-profile-avatar"><Avatar name={profile.nickname} photo={profile.avatar}/>{profile.owner&&<Verified size={26}/>}</div>
+    <div className={"az-profile-inner"+(custom.background?" az-profile-background":"")} style={custom.background?{backgroundImage:"linear-gradient(#101410bb,#101410ed),url("+custom.background+")"}:undefined}><div className="az-profile-avatar"><Avatar name={profile.nickname} photo={profile.avatar}/>{profile.owner&&<Verified size={26}/>}</div>
     <h2 translate="no">{profile.nickname} {profile.owner&&<Verified/>}</h2><small translate="no">@{profile.owner?'Zar1x':profile.slug}</small>
     {profile.owner&&<><small className="az-verified-sender"><Verified size={16}/> Официальный аккаунт AutoZar1x</small><CreatorBadges/></>}
     {custom.subtitle&&<b>{custom.subtitle}</b>}{custom.status&&<p className="az-status">{custom.status}</p>}{profile.bio&&<p translate="no">{profile.bio}</p>}
@@ -405,7 +407,7 @@ function ProfileCard({profile,mine,write,edit,customize,message,reload,visit}: {
     {list&&<div className="az-follow-list"><div className="az-post-tools"><b>{list.kind==='followers'?'Подписчики':'Подписки'}</b><button className="text-button" onClick={()=>setList(null)}>Закрыть</button></div>{list.users.map(person=><button key={person.slug} className="tool-row" onClick={()=>visit(person.slug)}><Identity person={person}/><ArrowRight size={17}/></button>)}{list.users.length===0&&<small>Пока никого нет.</small>}{list.more&&<button className="btn secondary" onClick={()=>void run(()=>showList(list.kind,list.users.at(-1)?.slug))}>Показать ещё</button>}</div>}
     {!own&&mine&&<button className={'btn full '+(profile.isFollowing?'secondary':'primary')} disabled={busy} onClick={()=>void run(async()=>{await call('follow',{slug:profile.slug,following:!profile.isFollowing});toast(profile.isFollowing?'Вы отписались':'Вы подписались');setList(null);reload()})}><UserRoundPlus size={17}/> {profile.isFollowing?'Отписаться':'Подписаться'}</button>}
     <div className="az-achievements"><h3><Award size={19}/> Достижения</h3><div>{achievements.map(a=><span key={a.label} className={a.done?'earned':''} title={a.done?'Получено':'Ещё не получено'}><Award size={15}/> {a.label}{a.done?' · получено':''}</span>)}</div></div>
-    {own?<div className="az-profile-actions"><button className="btn primary" onClick={write}><Plus size={16}/> Новый пост</button><button className="btn secondary" onClick={edit}><Pencil size={16}/> Профиль</button>{(plan==='Pro'||user?.owner)&&<button className="btn secondary" onClick={customize}>Оформление</button>}</div>:(!profile.owner&&<button className="btn primary full" onClick={message}><MessageCircle size={17}/> Написать сообщение</button>)}
+    {own&&user?.owner&&<CreatorLinkSettings/>}{own?<div className="az-profile-actions"><button className="btn primary" onClick={write}><Plus size={16}/> Новый пост</button><button className="btn secondary" onClick={edit}><Pencil size={16}/> Профиль</button>{(plan==='Pro'||user?.owner)&&<button className="btn secondary" onClick={customize}>Оформление</button>}</div>:(!profile.owner&&<button className="btn primary full" onClick={message}><MessageCircle size={17}/> Написать сообщение</button>)}
     {profile.cars.length>0&&<div className="az-profile-cars"><h3>Автомобили</h3>{profile.cars.map((car,i)=><div className="owned" key={i}><CarFront size={17}/>{car.name}<small>{car.past?'Раньше':'Сейчас'}</small></div>)}</div>}</div>
   </article>
 }

@@ -20,7 +20,7 @@ import { labelPlan, paidTier, TierIcon } from './Tier.tsx'
 import { demoId, garageSchema, planLimits, planPrice, planFor, type Snapshot } from '../shared/model.ts'
 import { type Forecast, forecast, journalCSV } from '../server/report.ts'
 import { api, useApp, fmt, showDate, money, download } from './context.ts'
-import { Creator, ProfileSummary } from './Driver.tsx'
+import { Creator, ProfileSummary, CreatorLinkSettings } from './Driver.tsx'
 import { Field, Actions } from './EntryForm.tsx'
 
 export function Auth({
@@ -344,6 +344,7 @@ export function Profile() {
   return (
     <>
       <ProfileSummary />
+      <CreatorLinkSettings/>
       {!user && (
         <p className="hint">
           Войдите, чтобы пользоваться личным гаражом на разных устройствах. Демо доступно без входа.

@@ -8,7 +8,6 @@ import {
   UserRound,
   History,
   BellOff,
-  BadgeCheck,
   Newspaper,
   Headphones,
   Compass,
@@ -41,7 +40,7 @@ import { Intro, firstWatch } from './Intro.tsx'
 import { AboutVideo, Welcome, logoPath } from './Welcome.tsx'
 import { Overview } from './Overview.tsx'
 import { Costs, GaragePage, Journal, Service } from './Pages.tsx'
-import { Avatar, Creator } from './Driver.tsx'
+import { Avatar, Creator, Verified } from './Driver.tsx'
 import { Modal } from './Modal.tsx'
 import '@fontsource-variable/onest'
 import './style.css'
@@ -100,7 +99,7 @@ function useChannelStatus(read=false){
  },[user?.id,read]);return state
 }
 function SocialNav({page}:{page:Page}){const {go}=useApp();const items:Page[]=['news','feed','messages','channel','socialProfile'];return <nav className="az-social-bottom" aria-label="Навигация сообщества">{items.map(p=>{const Icon=icons[p];return <button key={p} aria-current={page===p||p==='feed'&&page==='community'||p==='channel'&&page==='updates'?'page':undefined} onClick={()=>go(p)}><Icon size={22}/><span>{p==='channel'?'Канал':p==='socialProfile'?'Профиль':pages[p]}</span></button>})}</nav>}
-function ChannelHead(){const {user,go,run,toast,busy}=useApp();const state=useChannelStatus(true);const [muted,setMuted]=useState(false);useEffect(()=>{if(state)setMuted(state.muted)},[state]);return <section className="az-channel-head"><div className="az-channel-identity"><img src={mediaRoot+'icon.svg'} alt="AutoZar1x"/><div><h2>AutoZar1x <BadgeCheck className="az-verified" size={20}/></h2><p>Официальный канал · новости проекта</p></div></div><p>Все участники AutoZar1x автоматически получают доступ к каналу. Его можно читать в любое время. Уведомления можно отключить.</p>{user&&<button className="btn secondary full" disabled={busy||!state} onClick={()=>void run(async()=>{const s=await (await import('./cloud.ts')).experience<ChannelState>('channelMute',{muted:!muted});setMuted(s.muted);window.dispatchEvent(new Event('az-channel-change'));toast(s.muted?'Уведомления канала выключены':'Уведомления канала включены')})}>{muted?<BellOff size={18}/>:<Bell size={18}/>} {muted?'Включить уведомления':'Выключить уведомления'}</button>}<button className="text-button" onClick={()=>go('updates')}><History size={17}/> Центр обновлений</button></section>}
+function ChannelHead(){const {user,go,run,toast,busy}=useApp();const state=useChannelStatus(true);const [muted,setMuted]=useState(false);useEffect(()=>{if(state)setMuted(state.muted)},[state]);return <section className="az-channel-head"><div className="az-channel-identity"><img src={mediaRoot+'icon.svg'} alt="AutoZar1x"/><div><h2>AutoZar1x <Verified size={20}/></h2><p>Официальный канал · новости проекта</p></div></div><p>Все участники AutoZar1x автоматически получают доступ к каналу. Его можно читать в любое время. Уведомления можно отключить.</p>{user&&<button className="btn secondary full" disabled={busy||!state} onClick={()=>void run(async()=>{const s=await (await import('./cloud.ts')).experience<ChannelState>('channelMute',{muted:!muted});setMuted(s.muted);window.dispatchEvent(new Event('az-channel-change'));toast(s.muted?'Уведомления канала выключены':'Уведомления канала включены')})}>{muted?<BellOff size={18}/>:<Bell size={18}/>} {muted?'Включить уведомления':'Выключить уведомления'}</button>}<button className="text-button" onClick={()=>go('updates')}><History size={17}/> Центр обновлений</button></section>}
 function UpdateCenter(){return <section className="az-release stack"><div className="az-channel-head"><History size={30}/><h2>История обновлений AutoZar1x</h2><p>Что нового в сервисе и что готовится дальше.</p></div><article className="story"><small>17 декабря 2026 · Интерфейс</small><h3>Авто и Сообщество</h3><p>Два пространства с отдельной навигацией, официальный канал, настройки уведомлений, улучшенная поддержка и оформление профиля.</p></article><article className="story"><small>17 декабря 2026 · Сообщество</small><h3>Публикации и профили</h3><p>Подписчики, достижения, поиск, история изменений и закреплённые официальные новости.</p></article><article className="story"><small>В планах</small><h3>Дальнейшее развитие</h3><p>Улучшение стабильности, проверка безопасности и новые автомобильные инструменты.</p></article></section>}
 
 function Header({ page, exitDemo }: { page: Page | 'welcome'; exitDemo: () => void }) {
@@ -182,13 +181,13 @@ function Header({ page, exitDemo }: { page: Page | 'welcome'; exitDemo: () => vo
                 className={'rank-pin rank-' + (user.owner ? 'owner' : plan)}
                 title={user.owner ? 'Официальный аккаунт' : labelPlan(plan)}
                 aria-label={user.owner ? 'Официальный аккаунт' : labelPlan(plan)}
-                style={{ pointerEvents: 'none' }}
+                style={{ pointerEvents: user.owner?'auto':'none' }}
               >
-                <TierIcon level={user.owner ? 'OWNER' : plan} size={14} />
+                {user.owner?<Verified size={14}/>:<TierIcon level={plan} size={14}/>}
               </span>
             )}
           </div>
-          {pagesBuild&&<div className="az-switch" ref={menuRef}><button className="az-switch-button" aria-label="Разделы AutoZar1x" aria-expanded={menu} onClick={()=>setMenu(v=>!v)}><Ellipsis size={25}/></button>{menu&&<div className="az-switch-menu"><small>Пространства AutoZar1x</small><button onClick={()=>{setMenu(false);go('overview')}}><CarFront/> Авто</button><button onClick={()=>{setMenu(false);go('feed')}}><UsersRound/> Сообщество</button><button onClick={()=>{setMenu(false);go('channel')}}><Radio/> Официальный канал <BadgeCheck className="az-verified" size={16}/>{!!channel?.unread&&!channel.muted&&<i>{channel.unread}</i>}</button><button onClick={()=>{setMenu(false);go('support')}}><Headphones/> Поддержка</button></div>}</div>}
+          {pagesBuild&&<div className="az-switch" ref={menuRef}><button className="az-switch-button" aria-label="Разделы AutoZar1x" aria-expanded={menu} onClick={()=>setMenu(v=>!v)}><Ellipsis size={25}/></button>{menu&&<div className="az-switch-menu"><small>Пространства AutoZar1x</small><button onClick={()=>{setMenu(false);go('overview')}}><CarFront/> Авто</button><button onClick={()=>{setMenu(false);go('feed')}}><UsersRound/> Сообщество</button><button onClick={()=>{setMenu(false);go('channel')}}><Radio/> Официальный канал <Verified size={16}/>{!!channel?.unread&&!channel.muted&&<i>{channel.unread}</i>}</button><button onClick={()=>{setMenu(false);go('support')}}><Headphones/> Поддержка</button></div>}</div>}
         </div>
       </div>
       {!social&&<div className="hub-wrap">
@@ -248,12 +247,12 @@ function BlockedScreen({until,reason}:{until:string;reason:string}) {
     return()=>{clearInterval(t);document.removeEventListener('visibilitychange',run);window.removeEventListener('online',run)}
   },[])
   useEffect(()=>{if(seconds===0)void check()},[seconds===0])
-  return <div className="splash az-blocked"><img alt="AutoZar1x" src={mediaRoot+'icon.svg'} width="56"/><section className="az-blocked-panel"><div className="az-blocked-icon"><ShieldAlert size={36}/></div>
+  return <div className="splash az-blocked"><div className="az-block-brand"><img alt="AutoZar1x" src={mediaRoot+'icon.svg'} width="44"/><span>AutoZar1x<small>Безопасность аккаунта</small></span></div><section className="az-blocked-panel"><div className="az-blocked-icon"><ShieldAlert size={32}/></div>
     <h1>{seconds?'Доступ временно ограничен':'Срок блокировки истёк'}</h1>
     <div className="az-blocked-reason"><small>Причина:</small><p>{activeReason}</p></div>
-    <div className="az-blocked-timer"><small>{seconds?'До окончания блокировки':'Блокировка завершена'}</small><strong>{days?days+' д. ':''}{clock}</strong><small>До {new Date(activeUntil).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'})} МСК</small></div>
+    <div className="az-blocked-timer"><small>{seconds?'До окончания блокировки':'Блокировка завершена'}</small>{days>0&&<small>{days} д.</small>}<div className="az-clock">{clock.split(":").map((v,i)=><div key={i}><strong>{v}</strong><small>{["ЧАС","МИН","СЕК"][i]}</small></div>)}</div><small>До {new Date(activeUntil).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'})} МСК</small></div>
     <p>{seconds?'Если считаете ограничение ошибочным, обратитесь в поддержку.':'Проверяем доступ на сервере. Сайт откроется автоматически после подтверждения.'}</p>
-    <div className="az-check-status" role="status"><i/>{status}</div><button className="btn primary full" onClick={()=>void check()}>Проверить статус сейчас</button></section><Contacts/>
+    <div className="az-check-status" role="status"><i/>{status}</div><button className="btn primary full" onClick={()=>void check()}>Проверить статус сейчас</button><Contacts/></section>
     <button className="text-button" onClick={()=>{localStorage.removeItem('az1-auth-v1');sessionStorage.removeItem('az1-auth-v1');location.reload()}}>Выйти из аккаунта</button>
   </div>
 }

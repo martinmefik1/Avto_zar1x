@@ -1,27 +1,29 @@
-import { useEffect, type FormEvent, useState } from 'react'
+import { useEffect, type FormEvent, useState, useRef } from 'react'
 import { ArrowUpRight, BadgeCheck, Camera, Pencil, UserRound, UserRoundPlus, X } from 'lucide-react'
 import { reserved } from './aliases.ts'
 import { useApp } from './context.ts'
 import { Actions, Field, number, read } from './EntryForm.tsx'
+import { createPortal } from 'react-dom'
 import { pagesBuild } from './runtime.ts'
 import { legal } from './Preferences.tsx'
 import { resizePhoto } from './photo.ts'
 
 export function Creator() {
+  const handle=useCreatorHandle()
   return (
     <a
       className="creator"
-      href="https://youtube.com/@zarix_pro?si=jyfzdo8BPskD7wIH"
+      href={"https://youtube.com/@"+handle}
       target="_blank"
       rel="noopener noreferrer"
-      aria-label="Создатель AutoZar1x — @zarix_pro на YouTube"
+      aria-label={"Создатель AutoZar1x — @"+handle+" на YouTube"}
     >
       <span>Создатель AutoZar1x</span>
       <svg aria-hidden="true" width="22" height="16" viewBox="0 0 22 16">
         <rect x="0" y=".3" width="22" height="15.4" rx="4.5" fill="#ff0033" />
         <path d="M9 4.5 15 8 9 11.5Z" fill="#fff" />
       </svg>
-      <b>@zarix_pro</b>
+      <b>@{handle}</b>
       <ArrowUpRight aria-hidden="true" size={15} />
     </a>
   )
@@ -42,7 +44,14 @@ export function Avatar({ name, photo }: { name?: string; photo?: string }) {
   )
 }
 
-export function Verified({size=20}:{size?:number}) {return <BadgeCheck size={size} className="az-verified" aria-label="Официальный аккаунт"/>}
+export function useCreatorHandle(){const [handle,setHandle]=useState('zarix_pro');useEffect(()=>{let active=true;const load=()=>{if(pagesBuild)void import('./cloud.ts').then(c=>c.creatorHandle()).then(h=>{if(active)setHandle(h)}).catch(()=>{})};load();window.addEventListener('az-creator-link',load);return()=>{active=false;window.removeEventListener('az-creator-link',load)}},[]);return handle}
+export function CreatorLinkSettings(){const {user,run,toast,busy}=useApp();const handle=useCreatorHandle();const [value,setValue]=useState(handle);useEffect(()=>setValue(handle),[handle]);if(!user?.owner||!pagesBuild)return null;return <form className="stack az-creator-setting" onSubmit={e=>{e.preventDefault();void run(async()=>{await (await import('./cloud.ts')).experience('creatorLink',{handle:value.trim().replace(/^@/,'')});window.dispatchEvent(new Event('az-creator-link'));toast('Ссылка YouTube обновлена')})}}><h3>Канал YouTube создателя</h3><Field title="Имя канала после @"><input value={value} onChange={e=>setValue(e.target.value)} required maxLength={31} placeholder="zarix_pro"/></Field><small>Это ссылка в подписи создателя на всём сайте. ID официального аккаунта AutoZar1x остаётся защищённым.</small><button className="btn secondary full" disabled={busy}>Сохранить ссылку</button></form>}
+export function Verified({size=20}:{size?:number}) {
+ const [pos,setPos]=useState<{left:number;top:number;host:HTMLElement}|null>(null);const anchor=useRef<HTMLSpanElement>(null);const tip=useRef<HTMLDivElement>(null)
+ useEffect(()=>{if(!pos)return;const close=(e:Event)=>{if(!anchor.current?.contains(e.target as Node)&&!tip.current?.contains(e.target as Node))setPos(null)};const key=(e:KeyboardEvent)=>{if(e.key==='Escape')setPos(null)};const clear=()=>setPos(null);document.addEventListener('pointerdown',close,true);document.addEventListener('keydown',key);window.addEventListener('resize',clear);window.addEventListener('scroll',clear,true);return()=>{document.removeEventListener('pointerdown',close,true);document.removeEventListener('keydown',key);window.removeEventListener('resize',clear);window.removeEventListener('scroll',clear,true)}},[pos])
+ function toggle(){const a=anchor.current;if(!a)return;const r=a.getBoundingClientRect();setPos(old=>old?null:{left:Math.max(8,Math.min(innerWidth-254,r.left+r.width/2-120)),top:r.bottom+82>innerHeight?r.top-74:r.bottom+8,host:a.closest('dialog')||document.body})}
+ return <span ref={anchor} role="button" tabIndex={0} className="az-verify-trigger" aria-label="Официальный аккаунт AutoZar1x" aria-expanded={!!pos} onClick={e=>{e.preventDefault();e.stopPropagation();toggle()}} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();toggle()}}}><BadgeCheck size={size} className="az-verified" aria-hidden="true"/>{pos&&createPortal(<div ref={tip} role="status" className="az-verify-pop" style={{left:pos.left,top:Math.max(8,pos.top)}} onClick={e=>e.stopPropagation()}><b>Официальный аккаунт AutoZar1x</b><small>Проверенный аккаунт проекта</small></div>,pos.host)}</span>
+}
 export function CreatorBadges(){return <div className="az-creator-badges"><span className="az-badge-creator">Создатель AutoZar1x</span><span className="az-badge-dev">Разработчик</span><span className="az-badge-youtube">Ютубер</span></div>}
 export function ProfileSummary() {
   const {
