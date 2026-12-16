@@ -1,7 +1,7 @@
 import { Verified } from './Driver.tsx'
 import { SupportIdentity } from './Support.tsx'
 import { useEffect, useRef, useState } from 'react'
-import { BellRing, Headphones, UsersRound, X } from 'lucide-react'
+import { BellRing, UsersRound, X } from 'lucide-react'
 import { useApp } from './context.ts'
 import { schedule, demoId, shift, type Garage } from '../shared/model.ts'
 import { pagesBuild, mediaRoot } from './runtime.ts'

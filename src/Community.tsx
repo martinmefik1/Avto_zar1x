@@ -8,7 +8,6 @@ import {
   ArrowRight,
   Pencil,
   Trash2,
-  BadgeCheck,
   Award,
   Pin,
   History,
