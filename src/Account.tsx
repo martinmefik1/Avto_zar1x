@@ -870,14 +870,16 @@ export function SupportReset(){
   return <div className="stack support-reset">
     <div className="support-feature"><h2>Восстановление доступа</h2><p>Оператор примет обращение в Telegram, задаст вопросы и после проверки разрешит восстановление. Не отправляйте пароли или кодовые слова в чат.</p></div>
     {!request ? <form className="stack" onSubmit={e=>{e.preventDefault();void run(async()=>{
-      const next:SupportResetState={email:email.trim().toLowerCase(),ticket:randomHex(16),browser:randomHex(32),expires:Date.now()+24*60*60*1000,step:'verify'}
-      await (await import('./cloud.ts')).supportResetRequest(next.email,next.ticket,next.browser)
-      remember(next);window.location.assign('https://t.me/AutoZar1xAdminBot?start=reset_'+next.ticket)
+      const address=email.trim().toLowerCase(), browser=randomHex(32)
+      const ticket=await (await import('./cloud.ts')).supportResetCreate(address,browser)
+      const next:SupportResetState={email:address,ticket,browser,expires:Date.now()+24*60*60*1000,step:'verify'}
+      remember(next)
+      window.location.assign('https://t.me/AutoZar1xAdminBot?start=reset_'+ticket)
     })}}>
       <Field title="Электронная почта"><input type="email" value={email} onChange={e=>setEmail(e.target.value)} required maxLength={240} autoComplete="email" placeholder="name@example.com"/></Field>
       <button className="btn primary full" disabled={busy}>Перейти в поддержку Telegram</button>
     </form>:request.step==='verify'?<div className="stack">
-      <div className="card stack"><b>Обращение создано</b><small>Номер: {request.ticket}</small><a className="btn primary full" href={telegram} target="_blank" rel="noopener noreferrer">Открыть диалог в Telegram</a><p>Дождитесь принятия обращения оператором. Письмо на почту не требуется.</p></div>
+      <div className="card stack"><b>Запрос зарегистрирован на сервере</b><small>Бот присвоит номер обращения после перехода. Если Telegram не открылся автоматически, нажмите кнопку ниже.</small><a className="btn primary full" href={telegram} target="_blank" rel="noopener noreferrer">Открыть диалог в Telegram</a><p>Дождитесь принятия обращения оператором. Письмо на почту не требуется.</p></div>
       <form className="stack" onSubmit={e=>{e.preventDefault();const word=String(new FormData(e.currentTarget).get('word')||'');void run(async()=>{await (await import('./cloud.ts')).supportResetProof(request.email,request.ticket,request.browser,word);remember({...request,step:'code'});toast('Владение аккаунтом подтверждено')})}}>
         <Field title="Кодовое слово аккаунта"><input name="word" type="password" autoComplete="off" required minLength={5} /></Field><small>Введите ранее установленное кодовое слово только здесь. Не передавайте его оператору в Telegram.</small>
         <button className="btn primary full" disabled={busy}>Подтвердить аккаунт</button>
@@ -901,7 +903,7 @@ export function SupportReset(){
         <button className="btn primary full" disabled={busy}>Сбросить пароль</button>
       </form>
     </>}
-    {request&&<button className="text-button" onClick={()=>remember(null)}>Начать новый запрос</button>}
+    {request&&<button className="text-button" onClick={()=>{remember(null);toast('Теперь можно создать новый запрос. Предыдущий диалог не закрывается автоматически.')}}>Создать новое обращение</button>}
     <small>Никогда не сообщайте пароль, кодовое слово или резервный код даже поддержке. Старый пароль восстановить невозможно.</small>
     <button className="text-button" onClick={()=>open({type:'auth'})}>Вернуться ко входу</button>
   </div>

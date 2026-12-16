@@ -528,3 +528,9 @@ export async function supportResetMail(email:string,ticket:string,browser:string
 export async function supportResetProof(email:string,ticket:string,browser:string,word:string) {
   await callAccount({action:'supportResetProof',email,ticket,browser,code:await wordProof(word)})
 }
+
+export async function supportResetCreate(email:string,browser:string):Promise<string> {
+  const data=await callAccount({action:'supportResetCreate',email,browser})
+  if(data.result!=='ok'||typeof data.ticket!=='string'||!(/^[a-f0-9]{32}$/.test(data.ticket)))throw Error('Запрос не зарегистрирован. Попробуйте ещё раз.')
+  return data.ticket
+}
