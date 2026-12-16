@@ -848,9 +848,10 @@ type SupportResetState = {email:string;ticket:string;browser:string;expires:numb
 const supportResetStorage='az-support-reset-v1'
 function restoreSupportReset():SupportResetState|null {
   try {
-    const saved=JSON.parse(sessionStorage.getItem(supportResetStorage)||'null') as SupportResetState|null
+    const saved=JSON.parse(sessionStorage.getItem(supportResetStorage)||localStorage.getItem(supportResetStorage)||'null') as SupportResetState|null
     if(saved&&saved.expires>Date.now()&&/^[a-f0-9]{32}$/.test(saved.ticket)&&/^[a-f0-9]{64}$/.test(saved.browser))return saved
     sessionStorage.removeItem(supportResetStorage)
+    localStorage.removeItem(supportResetStorage)
   }catch{}
   return null
 }
@@ -861,10 +862,13 @@ export function SupportReset(){
   const {run,busy,toast,garage,account,open}=useApp()
   const [request,setRequest]=useState<SupportResetState|null>(restoreSupportReset)
   const [email,setEmail]=useState(request?.email||'')
+  const [checkedCode,setCheckedCode]=useState('')
   const remember=(next:SupportResetState|null)=>{
     setRequest(next)
-    if(next)sessionStorage.setItem(supportResetStorage,JSON.stringify(next))
-    else sessionStorage.removeItem(supportResetStorage)
+    try {
+      if(next){sessionStorage.setItem(supportResetStorage,JSON.stringify(next));localStorage.setItem(supportResetStorage,JSON.stringify(next))}
+      else {sessionStorage.removeItem(supportResetStorage);localStorage.removeItem(supportResetStorage);setCheckedCode('')}
+    }catch{}
   }
   const telegram=request?'https://t.me/AutoZar1xAdminBot?start=reset_'+request.ticket:''
   return <div className="stack support-reset">
@@ -878,17 +882,22 @@ export function SupportReset(){
     })}}>
       <Field title="Электронная почта"><input type="email" value={email} onChange={e=>setEmail(e.target.value)} required maxLength={240} autoComplete="email" placeholder="name@example.com"/></Field>
       <button className="btn primary full" disabled={busy}>Перейти в поддержку Telegram</button>
-    </form>:request.step==='verify'?<div className="stack">
-      <div className="card stack"><b>Запрос зарегистрирован на сервере</b><small>Бот присвоит номер обращения после перехода. Если Telegram не открылся автоматически, нажмите кнопку ниже.</small><a className="btn primary full" href={telegram} target="_blank" rel="noopener noreferrer">Открыть диалог в Telegram</a><p>Дождитесь принятия обращения оператором. Письмо на почту не требуется.</p></div>
-      <form className="stack" onSubmit={e=>{e.preventDefault();const word=String(new FormData(e.currentTarget).get('word')||'');void run(async()=>{await (await import('./cloud.ts')).supportResetProof(request.email,request.ticket,request.browser,word);remember({...request,step:'code'});toast('Владение аккаунтом подтверждено')})}}>
-        <Field title="Кодовое слово аккаунта"><input name="word" type="password" autoComplete="off" required minLength={5} /></Field><small>Введите ранее установленное кодовое слово только здесь. Не передавайте его оператору в Telegram.</small>
-        <button className="btn primary full" disabled={busy}>Подтвердить аккаунт</button>
-      </form>
-    </div>:<>
-      <div className="card stack"><b>Владение аккаунтом подтверждено</b><small>Продолжайте диалог с оператором. После ручной проверки он отправит вам код на 5 минут.</small><a className="btn primary full" href={telegram} target="_blank" rel="noopener noreferrer">Вернуться в диалог Telegram</a></div>
-      <form className="stack" onSubmit={e=>{e.preventDefault();const fd=new FormData(e.currentTarget),password=String(fd.get('password')),code=String(fd.get('code')).trim();if(password!==fd.get('repeat'))return toast('Пароли не совпадают.');void run(async()=>{
+    </form>:<>
+      <div className="card stack az-reset-status"><b>Обращение на восстановление</b><small>Оператор задаст вопросы в Telegram. После проверки он отправит одноразовый код на 5 минут.</small><a className="btn secondary full" href={telegram} target="_blank" rel="noopener noreferrer">Открыть диалог в Telegram</a></div>
+      {!checkedCode?<form className="stack" onSubmit={e=>{e.preventDefault();const fd=new FormData(e.currentTarget),code=String(fd.get('code')||'').toLowerCase().replace(/[-\s]/g,''),word=String(fd.get('word')||'');void run(async()=>{
         if(request.expires<=Date.now()){remember(null);toast('Запрос истёк. Создайте новый.');return}
-        const result=await (await import('./cloud.ts')).signIn(false,request.email,password,garage,code,undefined,undefined,undefined,undefined,{ticket:request.ticket,browser:request.browser})
+        const cloud=await import('./cloud.ts')
+        if(request.step==='verify'){await cloud.supportResetProof(request.email,request.ticket,request.browser,word);remember({...request,step:'code'})}
+        await cloud.supportResetCheck(request.email,request.ticket,request.browser,code)
+        setCheckedCode(code);toast('Код принят. Придумайте новый пароль.')
+      })}}>
+        <h3>Введите код от поддержки</h3>
+        <Field title="Одноразовый код"><input name="code" autoComplete="one-time-code" autoCapitalize="none" spellCheck={false} required maxLength={60} placeholder="Код из Telegram"/></Field>
+        {request.step==='verify'&&<><Field title="Кодовое слово аккаунта"><input name="word" type="password" autoComplete="off" required minLength={5}/></Field><small>Для защиты аккаунта введите ранее установленное кодовое слово только на сайте. Письмо не требуется.</small></>}
+        <button className="btn primary full" disabled={busy}>Проверить код</button>
+      </form>:<form className="stack" onSubmit={e=>{e.preventDefault();const fd=new FormData(e.currentTarget),password=String(fd.get('password'));if(password!==fd.get('repeat'))return toast('Пароли не совпадают.');void run(async()=>{
+        if(request.expires<=Date.now()){remember(null);toast('Запрос истёк. Создайте новый.');return}
+        const result=await (await import('./cloud.ts')).signIn(false,request.email,password,garage,checkedCode,undefined,undefined,undefined,undefined,{ticket:request.ticket,browser:request.browser})
         remember(null)
         const recovery=result.recovery
         delete result.recovery
@@ -897,11 +906,13 @@ export function SupportReset(){
         else open(null)
         toast('Пароль изменён')
       })}}>
-        <Field title="Код от поддержки (5 минут)"><input name="code" autoComplete="off" required maxLength={60} placeholder="Одноразовый код"/></Field>
+        <div className="az-reset-confirmed"><Check size={20}/> Код подтверждён</div>
+        <h3>Создайте новый пароль</h3>
         <Field title="Новый пароль"><input name="password" type="password" autoComplete="new-password" required minLength={8} maxLength={128}/></Field>
         <Field title="Повторите пароль"><input name="repeat" type="password" autoComplete="new-password" required minLength={8} maxLength={128}/></Field>
-        <button className="btn primary full" disabled={busy}>Сбросить пароль</button>
-      </form>
+        <button className="btn primary full" disabled={busy}>Сохранить новый пароль</button>
+        <button type="button" className="text-button" onClick={()=>setCheckedCode('')}>Ввести другой код</button>
+      </form>}
     </>}
     {request&&<button className="text-button" onClick={()=>{remember(null);toast('Теперь можно создать новый запрос. Предыдущий диалог не закрывается автоматически.')}}>Создать новое обращение</button>}
     <small>Никогда не сообщайте пароль, кодовое слово или резервный код даже поддержке. Старый пароль восстановить невозможно.</small>

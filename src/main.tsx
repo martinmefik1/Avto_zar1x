@@ -305,6 +305,11 @@ function App() {
           : await api<Snapshot | null>('session')
         if (data && location.hash !== '#intro') setIntro(null)
         account(data)
+        if (new URLSearchParams(location.search).has('recover')) {
+          history.replaceState(null, '', location.pathname + location.hash)
+          setIntro(null)
+          setPopup({type:'supportReset'})
+        }
         if (new URLSearchParams(location.search).has('inbox') && data) {
           history.replaceState(null, '', location.pathname + location.hash)
           setPopup({ type: 'bell' })
