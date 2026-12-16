@@ -186,6 +186,21 @@ function Header({ page, exitDemo }: { page: Page | 'welcome'; exitDemo: () => vo
   )
 }
 
+function BlockedScreen({until,reason}:{until:string;reason:string}) {
+  const [now,setNow]=useState(Date.now)
+  useEffect(()=>{const timer=window.setInterval(()=>setNow(Date.now()),1000);return()=>window.clearInterval(timer)},[])
+  const seconds=Math.max(0,Math.ceil((Date.parse(until)-now)/1000))
+  const days=Math.floor(seconds/86400),hours=Math.floor(seconds%86400/3600),minutes=Math.floor(seconds%3600/60)
+  const clock=[hours,minutes,seconds%60].map(n=>String(n).padStart(2,'0')).join(':')
+  return <div className="splash az-blocked"><img alt="AutoZar1x" src={mediaRoot+'icon.svg'} width="64"/><div className="az-blocked-icon"><ShieldAlert size={36}/></div>
+    <h1>{seconds?'Доступ временно ограничен':'Срок блокировки истёк'}</h1>
+    <div className="az-blocked-reason"><small>Причина:</small><p>{reason}</p></div>
+    <div className="az-blocked-timer"><small>{seconds?'До окончания блокировки':'Блокировка завершена'}</small><strong>{days?days+' д. ':''}{clock}</strong><small>До {new Date(until).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'})} МСК</small></div>
+    <p>{seconds?'Если считаете ограничение ошибочным, обратитесь в поддержку.':'Обновите страницу, чтобы восстановить доступ к аккаунту.'}</p>
+    <button className="btn primary" onClick={()=>location.reload()}>{seconds?'Проверить статус':'Обновить страницу'}</button><Contacts/>
+    <button className="text-button" onClick={()=>{localStorage.removeItem('az1-auth-v1');sessionStorage.removeItem('az1-auth-v1');location.reload()}}>Выйти из аккаунта</button>
+  </div>
+}
 function App() {
   const [intro, setIntro] = useState<'first' | 'replay' | null>(() => (firstWatch() ? 'first' : null))
   const [day, setDay] = useState(localDate)
@@ -561,6 +576,9 @@ function App() {
         <Contacts />
       </div>
     )
+  if(failure.startsWith('AZ_BLOCKED:')){
+    try{const block=JSON.parse(failure.slice('AZ_BLOCKED:'.length)) as {until:string;reason:string};return <BlockedScreen {...block}/> }catch{}
+  }
   if (loading || failure)
     return (
       <div className="splash">

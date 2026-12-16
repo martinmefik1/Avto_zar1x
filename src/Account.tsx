@@ -279,8 +279,8 @@ export function Auth({
         <button disabled={busy} className="text-button center" onClick={() => setReset(!reset)}>
           {reset ? 'Вспомнил пароль' : 'Забыли пароль?'}
         </button>
-      {pagesBuild&&!register&&<button className="text-button center" onClick={()=>open({type:'supportReset'})}>Сбросить пароль через поддержку</button>}
       )}
+      {pagesBuild&&!register&&<button className="text-button center" onClick={()=>open({type:'supportReset'})}>Сбросить пароль через поддержку</button>}
     </>
   )
 }

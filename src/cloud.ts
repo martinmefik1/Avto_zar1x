@@ -93,10 +93,8 @@ async function openKey(token: string, id: string, invite?: string) {
     callAccount({ action: 'unlock', ...(invite ? { invite } : {}) }, token),
     membership('status').catch(() => null),
   ])
-  if (blocked?.until)
-    throw Error(
-      'Доступ ограничен до ' + new Date(blocked.until).toLocaleString('ru-RU') + ' · ' + blocked.reason,
-    )
+  if (blocked?.until && Date.parse(blocked.until)>Date.now())
+    throw Error('AZ_BLOCKED:'+JSON.stringify({until:blocked.until,reason:blocked.reason||'Не указана'}))
   if (!/^[0-9a-f]{64}$/.test(key)) throw Error('Не удалось открыть ключ гаража.')
   const material = Uint8Array.from((key as string).match(/../g)!, (x) => Number.parseInt(x, 16))
   current = {
