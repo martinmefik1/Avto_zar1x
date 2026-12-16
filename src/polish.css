@@ -1518,3 +1518,16 @@ dialog .dialog-inner>.dialog-title,dialog .panel-title.dialog-title{background:t
 .az-photo-preview button{position:absolute;top:6px;right:6px;background:#141719df;color:white;border:1px solid #ffffff33;border-radius:9px;padding:7px;display:grid;place-items:center}
 .az-photo-preview small{position:absolute;bottom:5px;left:5px;right:5px;background:#141719df;color:#fff;padding:3px;border-radius:5px;text-align:center;font-size:10px}
 @media(max-width:370px){.az-photo-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.az-mfa.az-mfa-panel{padding:14px!important}}
+
+/* Global owner announcement: fixed above navigation, readable by guests, no dismiss control. */
+#root{padding-top:var(--az-banner-height,0px)}
+#root header{top:var(--az-banner-height,0px)}
+.az-global-banner{box-sizing:border-box;background:#ffd84d;color:#292000;border-bottom:1px solid #d6ab28;font-family:inherit;text-align:left;overflow-wrap:anywhere;white-space:pre-wrap;line-height:1.35;font-size:13px;font-weight:600;box-shadow:0 3px 14px #0002}
+.az-global-banner-fixed{position:fixed;inset:0 0 auto;z-index:2147483640;padding-top:env(safe-area-inset-top,0px);max-height:40dvh;overflow-y:auto;overscroll-behavior:contain}
+.az-global-banner-content{display:flex;align-items:flex-start;gap:10px;width:min(100%,1180px);margin:0 auto;padding:10px max(16px,env(safe-area-inset-right,0px)) 10px max(16px,env(safe-area-inset-left,0px));box-sizing:border-box}
+.az-global-banner-content>svg{flex:none;margin-top:1px}
+.az-global-banner-content>div{min-width:0}
+.az-global-banner-content strong{display:block;color:#292000;font-size:12px;line-height:1.3;margin-bottom:2px;font-weight:800}
+.az-global-banner-content span{display:block;color:#292000}
+.az-global-banner-inline{position:sticky;top:0;z-index:30;max-height:32dvh;overflow:auto;border-radius:inherit}
+@media(min-width:850px){.az-global-banner-content{justify-content:center;text-align:left}}

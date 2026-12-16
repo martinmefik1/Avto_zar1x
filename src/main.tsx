@@ -54,6 +54,7 @@ import { allowed, ping } from './connection.ts'
 import { Cookies, SupportPage, setAppearanceTier, MfaPrompt } from './Preferences.tsx'
 
 import './polish.css'
+import { BannerProvider, GlobalBanner } from './GlobalBanner.tsx'
 import { labelPlan, paidTier, TierIcon } from './Tier.tsx'
 import { activated } from './Account.tsx'
 
@@ -852,7 +853,10 @@ class SiteGuard extends Component<{ children: React.ReactNode }, { failed: boole
   }
 }
 createRoot(document.getElementById('root')!).render(
-  <SiteGuard>
-    <App />
-  </SiteGuard>,
+  <BannerProvider>
+    <GlobalBanner />
+    <SiteGuard>
+      <App />
+    </SiteGuard>
+  </BannerProvider>,
 )
