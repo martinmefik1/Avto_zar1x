@@ -3,11 +3,23 @@ self.addEventListener('install', () => self.skipWaiting())
 self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()))
 self.addEventListener('push', (event) => {
   event.waitUntil((async () => {
-    let support = false
-    try { support = event.data?.json()?.kind === 'support' } catch {}
-    await self.registration.showNotification(support ? 'Сообщение от поддержки' : 'AutoZar1x', {
-      body: support ? 'Официальная поддержка AutoZar1x. Откройте приложение, чтобы прочитать сообщение.' : 'Новое событие. Откройте уведомления в приложении.',
-      tag: support ? 'autozar1x-support-' + Date.now() : 'autozar1x-inbox',
+    let payload = {}
+    try { payload = event.data?.json() || {} } catch {}
+    const message = typeof payload.message === 'string' ? payload.message : ''
+    const support = payload.kind === 'support' || message.startsWith('Поддержка AutoZar1x · ')
+    const title = support ? 'Сообщение от поддержки'
+      : /^Новое сообщение/.test(message) ? 'Новое сообщение'
+      : /прокомментировал/i.test(message) ? 'Новый комментарий'
+      : /^(На модерации|Публикация|Модерация)/i.test(message) ? 'Модерация публикации'
+      : /обслуживани|срок работы/i.test(message) ? 'Напоминание о ТО'
+      : /подписк|активирован|промокод/i.test(message) ? 'Подписка AutoZar1x'
+      : /оплат|плат[её]ж/i.test(message) ? 'Оплата AutoZar1x'
+      : 'AutoZar1x · Событие аккаунта'
+    const body = (support ? message.replace(/^Поддержка AutoZar1x · /, '') : message)
+      || 'Откройте уведомления в приложении.'
+    await self.registration.showNotification(title, {
+      body,
+      tag: 'autozar1x-event-' + (payload.noticeId || Date.now()),
       icon: './public/icon-192.png',
       badge: './public/icon-192.png',
     })

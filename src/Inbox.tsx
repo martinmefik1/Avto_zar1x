@@ -92,8 +92,8 @@ export function useUnread() {
           localStorage.setItem(supportMarker, String(latest[0].id))
         if (latest.length && latest[0].id > max) {
           const support = freshSupport.at(-1)
-          if (support) alertOnDevice(id, 'az-support-' + support.id, 'Откройте AutoZar1x, чтобы прочитать сообщение.', 'Сообщение от поддержки')
-          else if (!latest[0].seen) alertOnDevice(id, 'az-inbox', 'У вас новое уведомление в AutoZar1x.')
+          if (support) alertOnDevice(id, 'az-support-' + support.id, supportText(support), 'Сообщение от поддержки')
+          else if (!latest[0].seen) alertOnDevice(id, 'az-event-' + latest[0].id, latest[0].message, 'AutoZar1x · Событие аккаунта')
           localStorage.setItem(marker, String(latest[0].id))
         }
       } catch {
@@ -209,10 +209,10 @@ export function Inbox() {
         {!('Notification' in window)
           ? 'На iPhone добавьте сайт на экран «Домой» и откройте его оттуда для включения уведомлений.'
           : mode === 'push'
-            ? 'Включены фоновые уведомления об аккаунте и сроках ТО.'
+            ? 'Включены фоновые уведомления с содержанием событий аккаунта и напоминаниями о ТО. Текст может отображаться на экране блокировки в зависимости от настроек устройства.'
             : mode === 'on'
               ? 'Уведомляем, пока сайт открыт.'
-              : 'При включении фоновых уведомлений сохраним адрес доставки и даты напоминаний без названий работ и данных машины.'}
+              : 'При включении фоновых уведомлений сохраним адрес и ключи доставки, даты напоминаний и будем передавать содержание событий в зашифрованном виде. Текст может отображаться на экране блокировки.'}
       </small>
       {items.length > 0 && <h3>События аккаунта</h3>}
       {items.map((i) => (
