@@ -266,7 +266,7 @@ export function AddEntry() {
     </button>
   )
 }
-export function Sparkline({ data }: { data: number[] }) {
+export function Sparkline({ data, straight = false }: { data: number[]; straight?: boolean }) {
   const id = useId()
   if (data.length < 2) return null
   const max = Math.max(...data),
@@ -282,6 +282,7 @@ export function Sparkline({ data }: { data: number[] }) {
       b = points[i],
       prev = points[i - 2] || a,
       next = points[i + 1] || b
+    if(straight){path+=' L'+b.join(',');continue}
     path +=
       ' C' +
       [

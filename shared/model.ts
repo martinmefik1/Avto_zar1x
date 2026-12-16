@@ -192,7 +192,8 @@ export function taskInfo(t: Task, odometer: number, day: string) {
   const days = t.dueDate ? daysBetween(day, t.dueDate) : Infinity
   const late = km <= 0 || days <= 0
   const soon = km <= 1500 || days <= 30
-  const byKm = km / 50 <= days
+  // A reached deadline must take precedence over estimates of future use.
+  const byKm = km <= 0 ? (days > 0 || km / 50 <= days) : days <= 0 ? false : km / 50 <= days
   const ratio = (left: number, total: number) =>
     left <= 0 ? 1 : Math.max(0, 1 - left / Math.max(1, total))
   const progress = Math.max(
@@ -224,6 +225,15 @@ export function complete(car: Car, t: Task, e: Entry, repeat: boolean): Car {
 }
 export function total(items: Entry[]) {
   return Math.round(items.reduce((s, e) => s + Math.round(e.cost * 100), 0)) / 100
+}
+// One actual odometer reading per day; no invented mileage for missing dates.
+export function mileageHistory(items: Entry[], day?: string) {
+  const values = new Map<string, number>()
+  for (const e of items) {
+    if (e.km == null || (day && e.date > day)) continue
+    values.set(e.date, Math.max(values.get(e.date) ?? 0, e.km))
+  }
+  return [...values].sort(([a],[b]) => a.localeCompare(b)).map(([date, km]) => ({date,km}))
 }
 export function distance(items: Entry[]) {
   const values = items.flatMap((e) => (e.km == null ? [] : [e.km]))

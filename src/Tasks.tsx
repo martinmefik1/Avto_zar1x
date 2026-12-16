@@ -65,7 +65,7 @@ export function TaskForm({ task: t }: { task?: Task }) {
             <option value={v} key={v} />
           ))}
         </datalist>
-        <Field title="На пробеге, км">
+        <Field title="Пробег для выполнения, км">
           <input
             name="dueKm"
             type="number"
@@ -75,7 +75,7 @@ export function TaskForm({ task: t }: { task?: Task }) {
             defaultValue={t?.dueKm}
           />
         </Field>
-        <Field title="К дате">
+        <Field title="Выполнить до даты">
           <input
             name="dueDate"
             type="date"
@@ -85,10 +85,9 @@ export function TaskForm({ task: t }: { task?: Task }) {
           />
         </Field>
         <p className="hint wide">
-          Укажите пробег, дату или оба срока. Напомним на сайте за 1 500 км или за 30 дней, смотря что
-          наступит раньше.
+          Текущий пробег: {fmt(current)} км. Укажите целевой пробег, дату или оба срока. Работа станет срочной при наступлении любого из условий.
         </p>
-        <Field title="Повтор через, км">
+        <Field title="После выполнения повторять каждые, км">
           <input
             name="intervalKm"
             type="number"
@@ -98,7 +97,7 @@ export function TaskForm({ task: t }: { task?: Task }) {
             placeholder="Без повтора"
           />
         </Field>
-        <Field title="Повтор через, мес.">
+        <Field title="После выполнения повторять каждые, мес.">
           <input
             name="intervalMonths"
             type="number"
@@ -176,7 +175,7 @@ export function TaskDetails({ task: t }: { task: Task }) {
         {t.dueDate && (
           <button className="btn secondary" onClick={() => calendar(t, car)}>
             <CalendarPlus size={18} />
-            Добавить в календарь (.ics)
+            Добавить в календарь
           </button>
         )}
       </div>

@@ -1,7 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { ArrowRight, Bell, CarFront, Check, ChevronRight, Gauge, Pencil, Plus, X } from 'lucide-react'
-import { average, conditions, demoId, mileage, recent, schedule, tanks } from '../shared/model.ts'
-import { fmt, useApp, type Popup } from './context.ts'
+import { average, conditions, demoId, mileage, mileageHistory, recent, schedule, tanks } from '../shared/model.ts'
+import { fmt, showDate, useApp, type Popup } from './context.ts'
 import { EntryForm } from './EntryForm.tsx'
 import { CarForm } from './CarForm.tsx'
 import { TaskDetails, TaskForm } from './Tasks.tsx'
@@ -273,6 +273,7 @@ function Notifications({ health = false }: { health?: boolean }) {
 function Readings({ fuel = false }: { fuel?: boolean }) {
   const { car, open, go } = useApp()
   const history = car.entries.filter((e) => (fuel ? e.kind === 'fuel' : e.km != null)).sort(recent)
+  const readings = mileageHistory(car.entries).slice(-12)
   const spans = tanks(history),
     avg = average(spans)
   return (
@@ -296,6 +297,7 @@ function Readings({ fuel = false }: { fuel?: boolean }) {
         {fuel ? <Plus size={18} /> : <Gauge size={18} />}
         {fuel ? 'Добавить заправку' : 'Обновить пробег'}
       </button>
+      {!fuel && <MileageChart readings={readings}/>}
       <div className="section-list">
         {history.slice(0, 5).map((e) => (
           <Row e={e} key={e.id} />
@@ -306,4 +308,18 @@ function Readings({ fuel = false }: { fuel?: boolean }) {
       </button>
     </>
   )
+}
+
+function MileageChart({readings}:{readings:ReturnType<typeof mileageHistory>}){
+  if(readings.length<2)return <p className="hint">Добавьте показания за два разных дня, чтобы построить график.</p>
+  const first=readings[0],last=readings.at(-1)!,min=Math.min(...readings.map(r=>r.km)),max=Math.max(...readings.map(r=>r.km))
+  const t=(date:string)=>Date.parse(date+'T12:00:00Z')
+  const points=readings.map(r=>[52+(t(r.date)-t(first.date))/Math.max(1,t(last.date)-t(first.date))*254,104-(r.km-min)/Math.max(1,max-min)*76])
+  return <section className="az-mileage-chart"><h3>История одометра</h3><small>{showDate(first.date,true)} — {showDate(last.date,true)} · {fmt(last.km-first.km)} км по показаниям</small>
+    <svg viewBox="0 0 320 136" role="img" aria-label="График показаний одометра по датам">
+      {[28,66,104].map((y,i)=><g key={y}><line x1="52" x2="306" y1={y} y2={y} stroke="currentColor" opacity=".14"/><text x="46" y={y+4} textAnchor="end" fill="currentColor" fontSize="9">{fmt(Math.round(max-(max-min)*i/2))}</text></g>)}
+      <polyline points={points.map(p=>p.join(',')).join(' ')} fill="none" stroke="var(--lime)" strokeWidth="2.5" strokeLinejoin="round"/>
+      {points.map(([x,y],i)=><circle key={readings[i].date} cx={x} cy={y} r="3" fill="var(--lime)"><title>{readings[i].date}: {fmt(readings[i].km)} км</title></circle>)}
+      <text x="52" y="126" fontSize="10" fill="currentColor">{first.date.slice(5).split('-').reverse().join('.')}</text><text x="306" y="126" textAnchor="end" fontSize="10" fill="currentColor">{last.date.slice(5).split('-').reverse().join('.')}</text>
+    </svg><small>Точки — записанные показания, а не прогноз пробега.</small></section>
 }

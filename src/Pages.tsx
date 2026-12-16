@@ -223,6 +223,9 @@ export function Costs() {
 export function Service() {
   const { car, day, open, go } = useApp()
   const items = schedule(car, day)
+  const [taskFilter,setTaskFilter]=useState<'all'|'late'|'soon'|'later'>('all')
+  const groups={late:items.filter(s=>s.late),soon:items.filter(s=>s.soon&&!s.late),later:items.filter(s=>!s.soon&&!s.late)}
+  const visible=taskFilter==='all'?items:groups[taskFilter]
   const entries = car.entries
     .filter((e) => ['service', 'repair', 'tires', 'insurance'].includes(e.kind))
     .sort(recent)
@@ -241,10 +244,12 @@ export function Service() {
       <div className="lists">
         <section className="panel card">
           <PanelTitle title="План обслуживания" />
-          {items.map((s) => (
+          <div className="az-service-summary"><div><small>Текущий пробег</small><b>{fmt(mileage(car))} км</b></div><div><small>Бюджет работ по плану</small><b>{money(items.reduce((sum,s)=>sum+s.task.budget,0))}</b></div></div>
+          <div className="az-service-tabs">{(['all','late','soon','later'] as const).map(k=><button key={k} aria-pressed={taskFilter===k} onClick={()=>setTaskFilter(k)}>{k==='all'?'Все':k==='late'?'Просрочено':k==='soon'?'Скоро':'Позже'} <b>{k==='all'?items.length:groups[k].length}</b></button>)}</div>
+          {visible.map((s) => (
             <TaskRow key={s.task.id} s={s} expanded />
           ))}
-          {!items.length && <Empty>Добавьте напоминание по дате или пробегу</Empty>}
+          {!visible.length && <Empty>{items.length?'В этой категории работ нет':'Добавьте напоминание по дате или пробегу'}</Empty>}
           <p className="hint">
             <CalendarClock size={18} />
             Откройте работу, чтобы отметить её выполненной или добавить дату в календарь.

@@ -14,7 +14,7 @@ import {
 import {
   average,
   demoId,
-  distance,
+  mileageHistory,
   mileage,
   recent,
   schedule,
@@ -55,11 +55,11 @@ export function Metrics() {
       b = shift(a, 14)
     return { spent: total(e.filter((v) => v.date > a && v.date <= b)), date: b }
   }).filter((t) => e.some((v) => v.date <= t.date))
-  const readings = e
-    .filter((i) => i.km != null)
-    .sort(recent)
-    .slice(0, 13)
-    .reverse()
+  const readings = mileageHistory(e, day)
+  const windowReadings = readings.filter(r=>r.date>=from)
+  const baseline = readings.filter(r=>r.date<from).at(-1)
+  const lastReading = windowReadings.at(-1)
+  const driven = lastReading && (baseline || windowReadings.length>1) ? Math.max(0,lastReading.km-(baseline||windowReadings[0]).km) : null
   return (
     <div className="metrics">
       <button className="metric card lime" onClick={() => open({ type: 'odometer' })}>
@@ -71,9 +71,9 @@ export function Metrics() {
           {fmt(mileage(car))} <em>км</em>
         </span>
         <span className="comparison">
-          <strong>+{fmt(distance(current))} км</strong> за 30 дней
+          {driven!==null ? <><strong>+{fmt(driven)} км</strong> по замерам за период</> : 'Недостаточно замеров за 30 дней'}
         </span>
-        <Sparkline data={readings.slice(1).map((v, i) => v.km! - readings[i].km!)} />
+        <Sparkline data={readings.slice(-13).map(r=>r.km)} straight />
       </button>
       <button className="metric card blue" onClick={() => go('costs')}>
         <span className="metric-name">

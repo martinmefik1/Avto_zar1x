@@ -41,6 +41,7 @@ export function Estimate() {
   const { car, day, toast, run, busy } = useApp()
   const [lines, set] = useState([blank()])
   const [report, show] = useState<ReturnType<typeof compareEstimate>>()
+  const enteredTotal=lines.reduce((sum,l)=>sum+(Number.isFinite(Number(l.price))?Math.max(0,Number(l.price)):0),0)
   const suggestions = [
     ...new Set([
       ...car.entries
@@ -56,11 +57,7 @@ export function Estimate() {
   }
   return (
     <div className="stack estimate">
-      <p>
-        Введите работы из сметы или выберите их из журнала. Сравним с последним обслуживанием и
-        подготовим вопросы мастеру. Например, если масло уже меняли, увидите прошлую цену и пробег с
-        замены.
-      </p>
+      <div className="az-estimate-intro"><h3>Проверка сметы СТО</h3><p>1. Перенесите каждую позицию из сметы мастера.<br/>2. Укажите полную стоимость этой позиции.<br/>3. Сравните с вашей историей ремонта и планом ТО.</p><small>Сервис не оценивает рыночные цены и не определяет исправность автомобиля.</small></div>
       {suggestions.length > 0 && (
         <div className="suggestions">
           {suggestions.slice(0, 4).map((s) => (
@@ -153,18 +150,19 @@ export function Estimate() {
             Ещё работа
           </button>
         )}
+        <div className="az-service-summary"><div><small>Позиций в смете</small><b>{lines.length}</b></div><div><small>Общая сумма</small><b>{money(enteredTotal)}</b></div></div>
         <button className="btn primary" disabled={busy}>
-          Проверить смету
+          Сравнить с историей и планом ТО
         </button>
       </form>
       {report && (
         <>
-          <strong>Итого по смете · {money(report.total)}</strong>
+          <h3>Результат проверки</h3><strong>Итого по смете · {money(report.total)}</strong><small>Совпадений с журналом: {report.rows.filter(r=>r.prior).length} из {report.rows.length}</small>
           {report.check > 0 && (
             <div className="scan-ad">
               <ClipboardCheck />
               <span>
-                <b>Уточните позиции на {money(report.check)}</b>
+                <b>Стоит уточнить у мастера позиции на {money(report.check)}</b>
                 <small>
                   Это стоимость работ, которые стоит обсудить с мастером. Итог зависит от состояния
                   автомобиля и состава сметы.
@@ -185,7 +183,7 @@ export function Estimate() {
                   {r.prior.cost ? ' · ' + money(r.prior.cost) : ''}
                 </p>
               ) : (
-                <p>В журнале нет совпадений по названию.</p>
+                <p>Нет сопоставимой записи в журнале. Это не означает, что работа лишняя.</p>
               )}
               {r.difference !== null && (
                 <b>
