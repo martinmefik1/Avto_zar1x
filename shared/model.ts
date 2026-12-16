@@ -137,19 +137,20 @@ export interface Account {
   name: string
   email: string
   proUntil: number
+  liteUntil?: number
   goUntil: number
   trialUsed: boolean
   price: number | null
 }
-export type Plan = 'Free' | 'Go' | 'Pro'
-export const planLimits: Record<Plan, number> = { Free: 1, Go: 2, Pro: 15 }
-export const planPrice = { Go: 199, Pro: 499 }
+export type Plan = 'Free' | 'Lite' | 'Go' | 'Pro'
+export const planLimits: Record<Plan, number> = { Free: 1, Lite: 1, Go: 2, Pro: 15 }
+export const planPrice = { Lite: 99, Go: 199, Pro: 499 }
 export function planFor(
-  user: Pick<Account, 'proUntil' | 'goUntil' | 'skew'> | null,
+  user: Pick<Account, 'proUntil' | 'goUntil' | 'liteUntil' | 'skew'> | null,
   now = Date.now() + (user?.skew || 0),
 ): Plan {
   if (user && user.proUntil > now) return 'Pro'
-  return user && user.goUntil > now ? 'Go' : 'Free'
+  return user && user.goUntil > now ? 'Go' : user && (user.liteUntil ?? 0) > now ? 'Lite' : 'Free'
 }
 export interface Snapshot {
   user: Account

@@ -12,10 +12,11 @@ import {
   Download,
   Upload,
   LogOut,
-  Crown,
+  Ticket,
   Trash2,
   RefreshCw,
 } from 'lucide-react'
+import { labelPlan, paidTier, TierIcon } from './Tier.tsx'
 import { demoId, garageSchema, planLimits, planPrice, planFor, type Snapshot } from '../shared/model.ts'
 import { type Forecast, forecast, journalCSV } from '../server/report.ts'
 import { api, useApp, fmt, showDate, money, download } from './context.ts'
@@ -79,14 +80,16 @@ export function Auth({
       const recovery =
         'recovery' in result && typeof result.recovery === 'string' ? result.recovery : null
       if ('recovery' in result) delete result.recovery
-      account(result)
+      account(result, true)
+      const greet = () => toast(register ? 'Добро пожаловать!' : 'С возвращением!')
       if (recovery) {
         open({ type: 'recovery', code: recovery, thenCar: add, thenPro })
+        greet()
         return
       }
       if (add) open({ type: 'car' })
       else if (thenPro) open({ type: 'pro' })
-      else toast(register ? 'Аккаунт создан' : 'Вы вошли в аккаунт')
+      greet()
       if (needsCode) toast('Не удалось получить резервный код. Выпустите новый в профиле.')
     })
   }
@@ -327,14 +330,18 @@ export function Profile() {
       )}
       <div className="section-list tier-row">
         <button className="row" onClick={() => open({ type: 'pro' })}>
-          <Crown className="lime" size={20} />
+          {!user?.owner && plan === 'Free' ? (
+            <Ticket size={20} />
+          ) : (
+            <TierIcon level={user?.owner ? 'OWNER' : plan} size={20} />
+          )}
           <b className="row-main">
             {user?.owner ? (
               <span className="owner-mark">OWNER</span>
             ) : plan === 'Free' ? (
               'Тарифы и промокоды'
             ) : (
-              'Моя подписка · ' + plan
+              'Моя подписка · ' + labelPlan(plan)
             )}
           </b>
           <ChevronRight size={17} />
@@ -351,7 +358,7 @@ export function Profile() {
             <span>Смотреть ещё раз</span>
           </span>
           <img src={mediaRoot + 'intro/signal.webp'} alt="" width="368" height="184" />
-          <small>0:05</small>
+          <small>0:10</small>
         </button>
       </section>
       <Creator />
@@ -448,6 +455,11 @@ export function Backups() {
   )
 }
 const benefits = {
+  Lite: [
+    'До 3 постов в месяц в сообществе',
+    'Один автомобиль с журналом расходов',
+    'Месячный бюджет, остаток на день и предупреждения о перерасходе',
+  ],
   Go: [
     ...(pagesBuild ? ['До 5 постов в месяц в сообществе'] : []),
     'Два автомобиля с отдельными журналами',
@@ -477,9 +489,9 @@ export function until(ms: number) {
 export function activated(tier: string, ms: number) {
   return 'Подписка ' + tier + ' активирована ' + until(ms)
 }
-export function Pro({ tier }: { tier?: 'Go' | 'Pro' }) {
+export function Pro({ tier }: { tier?: 'Lite' | 'Go' | 'Pro' }) {
   const { user, plan, pro, car, run, account, open, toast, busy } = useApp()
-  const [selected, select] = useState(tier ?? (plan === 'Go' ? 'Go' : 'Pro'))
+  const [selected, select] = useState(tier ?? (plan === 'Free' ? 'Pro' : plan))
   const [period, chooseTerm] = useState<'month' | 'year'>('month')
   const annual = period === 'year'
   const [accept, agree] = useState(false)
@@ -522,16 +534,23 @@ export function Pro({ tier }: { tier?: 'Go' | 'Pro' }) {
       select(active === 'Free' ? 'Pro' : active)
       setCode('')
       const upgraded = result.user.proUntil > (user?.proUntil || 0)
-      const gained = upgraded ? 'Pro' : 'Go'
-      const valid = upgraded ? result.user.proUntil : result.user.goUntil
+      const gained = upgraded ? 'Pro' : result.user.goUntil > (user?.goUntil || 0) ? 'Go' : 'Лайт'
+      const valid = upgraded
+        ? result.user.proUntil
+        : gained === 'Go'
+          ? result.user.goUntil
+          : result.user.liteUntil || 0
       toast(
         checked?.paid && checked.untilMs
-          ? activated(checked.tier === 'go' ? 'Go' : 'Pro', checked.untilMs)
+          ? activated(labelPlan(paidTier(checked.tier)), checked.untilMs)
           : checked?.canceled
             ? 'Оплата отменена.'
             : checked
               ? 'Платёж пока не подтверждён.'
-              : op === 'redeem' || upgraded || result.user.goUntil > (user?.goUntil || 0)
+              : op === 'redeem' ||
+                  upgraded ||
+                  (result.user.liteUntil || 0) > (user?.liteUntil || 0) ||
+                  result.user.goUntil > (user?.goUntil || 0)
                 ? activated(gained, valid)
                 : 'Статус подписки обновлён',
       )
@@ -549,10 +568,14 @@ export function Pro({ tier }: { tier?: 'Go' | 'Pro' }) {
               </>
             ) : (
               <>
-                {plan} активна {until(pro ? user.proUntil : user.goUntil)}
+                {labelPlan(plan)} активна{' '}
+                {until(pro ? user.proUntil : plan === 'Lite' ? user.liteUntil || 0 : user.goUntil)}
               </>
             )}
           </strong>
+          {plan !== 'Lite' && (user.liteUntil || 0) > Math.max(user.proUntil, user.goUntil) && (
+            <small>Затем Лайт {until(user.liteUntil!)}</small>
+          )}
           {pro && user.goUntil > user.proUntil && (
             <small>Затем Go {until(user.goUntil)} · Дни Go сохранены</small>
           )}
@@ -569,7 +592,7 @@ export function Pro({ tier }: { tier?: 'Go' | 'Pro' }) {
         </div>
       )}
       <div className="plan-options" role="group" aria-label="Сравнить тарифы">
-        {(['Go', 'Pro'] as const).map((t) => (
+        {(pagesBuild ? (['Lite', 'Go', 'Pro'] as const) : (['Go', 'Pro'] as const)).map((t) => (
           <button
             className={'plan-choice ' + t.toLowerCase() + '-plan'}
             key={t}
@@ -577,8 +600,8 @@ export function Pro({ tier }: { tier?: 'Go' | 'Pro' }) {
             onClick={() => select(t)}
           >
             <b>
-              {t}
-              {t === 'Pro' && <Crown size={16} />}
+              <TierIcon level={t} />
+              {labelPlan(t)}
             </b>
             <span>
               {money(

@@ -176,7 +176,7 @@ test('Заставка открывается один раз, звук можн
   const player = page.locator('dialog.signal')
   const film = player.locator('video')
   await expect(player).toBeVisible()
-  await expect.poll(() => film.evaluate((v) => (v as HTMLVideoElement).duration)).toBeCloseTo(5.4, 1)
+  await expect.poll(() => film.evaluate((v) => (v as HTMLVideoElement).duration)).toBeCloseTo(10, 1)
   await expect(film).toHaveJSProperty('muted', true)
   await player.getByText(/Включить звук|Смотреть со звуком/).click()
   await expect(film).toHaveJSProperty('muted', false)
@@ -192,7 +192,7 @@ test('Заставка открывается один раз, звук можн
   await expect(page.getByText('Смотреть ещё раз')).toBeVisible()
 })
 test('Если ролик недоступен, логотип и кнопка ведут на главную', async ({ page }) => {
-  await page.route('**/signal.mp4', (r) => r.abort())
+  await page.route('**/launch.mp4', (r) => r.abort())
   await page.goto(siteUrl())
   await expect(page.locator('dialog.signal img')).toBeVisible()
   await page.getByText('Открыть AutoZar1x').click()
@@ -257,6 +257,9 @@ test('Лента, сообщество, полезное и поддержка �
   await expect(modal.getByText('Данные и резервные копии')).toBeVisible()
   await modal.getByText('Тарифы и промокоды').click()
   await modal.getByText(/Год ·/).click()
+  await modal.locator('.lite-plan').click()
+  await expect(modal.locator('.lite-plan')).toContainText('990')
+  await expect(modal.locator('.savings')).toContainText('198')
   await expect(modal.locator('.go-plan')).toContainText('1 990')
   await expect(modal.locator('.pro-plan')).toContainText('4 990')
   await modal.locator('.pro-plan').click()
@@ -287,7 +290,7 @@ test('Согласие на cookie, переключение языка и от�
 test('Кольцо расходов круглое с записями и без них, поездка в демо, выбор Go и Pro', async ({
   page,
 }) => {
-  await page.addInitScript(() => localStorage.setItem('autozar1x-intro-v2', '1'))
+  await page.addInitScript(() => localStorage.setItem('autozar1x-intro-v3', '1'))
   await page.goto(siteUrl())
   await page.getByText('Демо-режим', { exact: true }).click()
   async function checkCircle() {
@@ -307,7 +310,8 @@ test('Кольцо расходов круглое с записями и без
   await checkCircle()
   const modal = page.getByRole('dialog')
   await page.locator('.budget-card').click()
-  await expect(modal.locator('.go-plan')).toHaveAttribute('aria-pressed', 'true')
+  await expect(modal.locator('.lite-plan')).toContainText('99 ₽')
+  await expect(modal.locator('.lite-plan')).toHaveAttribute('aria-pressed', 'true')
   await expect(modal.locator('.go-plan')).toContainText('199 ₽')
   await expect(modal.locator('.pro-plan')).toContainText('499 ₽')
   await modal.getByLabel('Закрыть').click()
@@ -339,4 +343,32 @@ test('Кольцо расходов круглое с записями и без
   await page.getByRole('link', { name: 'Расходы' }).click()
   await expect(page.locator('.donut strong')).toHaveText('0 ₽')
   await checkCircle()
+})
+
+test('Четыре шины, пять калькуляторов и профиль диагностики', async ({ page }) => {
+  await page.goto(siteUrl() + '#useful')
+  const w = page.locator('.wheel-grid input')
+  for (const [i, n] of [2.4, 2.2, 2.5, 2.1, 2.2, 2.3].entries()) await w.nth(i).fill(String(n))
+  await expect(page.locator('.pressure output')).toContainText('0,40 бар')
+  await expect(page.locator('.pressure output')).toContainText('0,10 бар')
+  await expect(page.locator('.pressure')).toContainText('-0,30 бар')
+  await page.getByText('Сбросить замеры').click()
+  await expect(w.nth(4)).toHaveValue('')
+  const checks: [number[], string][] = [
+    [[45, 8, 5], '500 км'],
+    [[2800, 100, 100, 3], '1 000 ₽'],
+    [[120000, 0, 12], '10 000 ₽'],
+    [[205, 55, 16], '631,9 мм'],
+    [[60, 20, 80, 10, 10], '400 ₽'],
+  ]
+  await expect(page.locator('.tool-calc')).toHaveCount(checks.length)
+  for (const [j, [values, expected]] of checks.entries()) {
+    const tile = page.locator('.tool-calc').nth(j)
+    for (const [i, n] of values.entries()) await tile.locator('input').nth(i).fill(String(n))
+    await expect(tile.locator('output')).toContainText(expected)
+  }
+  await page.locator('.tool-author a').click()
+  await expect(page.locator('h3').first()).toHaveText('Zar1x · Диагностика VAG')
+  await page.locator('.hub [href="#places"]').click()
+  await expect(page.getByText('Где выгоднее?')).toBeVisible()
 })

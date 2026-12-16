@@ -22,11 +22,11 @@ export function BudgetCard() {
   return (
     <button
       className={'tool-row budget-card' + (budget && left < 0 ? ' over' : '')}
-      onClick={() => open(available ? { type: 'budget' } : { type: 'pro', tier: 'Go' })}
+      onClick={() => open(available ? { type: 'budget' } : { type: 'pro', tier: 'Lite' })}
     >
       <Wallet size={21} />
       <span>
-        <b>Бюджет на месяц {!available && <em>Go</em>}</b>
+        <b>Бюджет на месяц {!available && <em>Лайт</em>}</b>
         {budget ? (
           <>
             <small>

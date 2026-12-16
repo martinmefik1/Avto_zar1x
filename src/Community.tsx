@@ -14,6 +14,7 @@ import { demoId } from '../shared/model.ts'
 import { Actions, Field, read } from './EntryForm.tsx'
 import { Chat, Identity, type Person } from './Chat.tsx'
 import { legal } from './Preferences.tsx'
+import { quota } from './Tier.tsx'
 import { useSignal } from './signals.ts'
 type Profile = Person & { bio: string; cars: { name: string; past: boolean }[] }
 type Post = Person & {
@@ -338,7 +339,11 @@ export function Community({ feedOnly = false }: { feedOnly?: boolean } = {}) {
     }
   }
   useEffect(() => {
-    if (user) void visit(undefined, undefined, true)
+    const driver = location.hash.match(/^#community\/([a-z0-9_]{3,24})$/i)?.[1]
+    if (user && location.hash === '#community/!create') {
+      void visit(undefined, undefined, true)
+      show('edit')
+    } else if (user) void visit(driver, undefined, !driver)
     return () => {
       seq.current++
     }
@@ -358,7 +363,9 @@ export function Community({ feedOnly = false }: { feedOnly?: boolean } = {}) {
     return (
       <div className="stack blank join-hub">
         <UsersRound size={32} className="lime" />
-        <h3>Опыт других водителей</h3>
+        <h3>
+          {location.hash === '#community/zar1x' ? 'Zar1x · Диагностика VAG' : 'Опыт других водителей'}
+        </h3>
         <p>
           Находите владельцев по ID, читайте, как они решали проблемы с машиной, и задавайте вопросы в
           комментариях.
@@ -384,15 +391,12 @@ export function Community({ feedOnly = false }: { feedOnly?: boolean } = {}) {
     return false
   }
   function write() {
-    if (plan === 'Free') return open({ type: 'pro', tier: 'Go' })
     if (!setup()) return
     void run(async () => {
       const q = await call<{ count: number; tier: string }>('quota')
       used(q.count)
-      if (q.tier === 'Go' && q.count >= 5) {
-        toast(
-          'Вы отправили 5 постов за этот месяц. Следующий доступен с начала месяца по Москве или в Pro.',
-        )
+      if (q.count >= quota[q.tier as keyof typeof quota]) {
+        toast('Лимит публикаций исчерпан. Дождитесь начала месяца по Москве или смените тариф.')
         return
       }
       show('post')
@@ -515,8 +519,12 @@ export function Community({ feedOnly = false }: { feedOnly?: boolean } = {}) {
         <form className="stack" onSubmit={post}>
           <h3>История ремонта</h3>
           <p className="hint">
-            {plan === 'Go'
-              ? 'Отправлено за месяц по Москве — ' + qty + ' из 5. Каждая отправка учитывается.'
+            {plan !== 'Pro'
+              ? 'Отправлено за месяц по Москве — ' +
+                qty +
+                ' из ' +
+                quota[plan] +
+                '. Каждая отправка учитывается.'
               : 'Pro · Без месячного лимита.'}{' '}
             Текст и ID будут переданы модератору в Telegram. Не добавляйте персональные данные.
           </p>
@@ -588,7 +596,7 @@ export function Community({ feedOnly = false }: { feedOnly?: boolean } = {}) {
           {(!profile || profile.slug === mine) && (
             <button disabled={busy} className="btn primary" onClick={write}>
               <Plus size={18} />
-              Написать пост {plan === 'Free' ? '· Go / Pro' : ''}
+              Написать пост
             </button>
           )}
           {feed.posts.map((p) => (
@@ -606,7 +614,7 @@ export function Community({ feedOnly = false }: { feedOnly?: boolean } = {}) {
                 <Thread post={p} visit={visit} setup={setup} />
               ) : (
                 <strong className={p.reason ? 'red' : 'lime'}>
-                  {p.reason ? 'Отклонено · ' + p.reason : 'На модерации'}
+                  {p.slug === mine && p.reason ? 'Отклонено · ' + p.reason : 'На модерации'}
                 </strong>
               )}
             </article>

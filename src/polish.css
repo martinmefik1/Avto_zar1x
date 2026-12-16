@@ -415,7 +415,7 @@ body:has(.hub-page .community, .hub-page .join-hub) .hub-heading,
 }
 .settings-sections button > svg,
 .settings-sections a > svg:last-child,
-.options button > svg:last-child {
+.options button > svg:last-child:not(:first-child) {
   margin-left: auto;
   color: #8f949e;
 }
@@ -882,4 +882,395 @@ html[data-size='big']
 .dialog-title .help button:focus:not(:focus-visible),
 .signal-top .help button:focus:not(:focus-visible) {
   outline: none;
+}
+
+dialog:focus {
+  outline: none;
+}
+.options > div button {
+  justify-content: flex-start;
+}
+.options > div button svg:first-child {
+  margin-left: 0;
+  flex-shrink: 0;
+}
+.options > .btn.secondary {
+  justify-content: center;
+  text-align: center;
+  gap: 8px;
+}
+.options > .btn.secondary svg {
+  margin: 0;
+  flex-shrink: 0;
+}
+.owner-mark,
+.row-main .owner-mark,
+.identity .owner-mark {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  width: max-content !important;
+  max-width: max-content;
+  justify-self: start;
+  align-self: center;
+  flex: none !important;
+  background: linear-gradient(112deg, #41141f, #8c1426 30%, #c82b3a 49%, #651120 73%, #39141b) 0% 50% /
+    240% 100%;
+  color: #fff1f3 !important;
+  border-color: #ff506486;
+  box-shadow:
+    inset 0 1px #ff8e9b38,
+    0 1px 14px #f41c391b;
+  animation: owner-red 4.7s ease-in-out infinite alternate;
+}
+.owner-mark:after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  background: linear-gradient(112deg, transparent 30%, #ffffff4d, transparent 70%);
+  transform: translateX(-118%);
+  animation: owner-light 5.2s ease-in-out infinite;
+}
+@keyframes owner-light {
+  0%,
+  55% {
+    transform: translateX(-118%);
+  }
+  86%,
+  100% {
+    transform: translateX(118%);
+  }
+}
+@keyframes owner-red {
+  to {
+    background-position: 100% 50%;
+  }
+}
+.tier-row:has(.owner-mark) .row > svg:first-child {
+  color: #ff6771;
+}
+.account-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.account-wrap:has(.rank-pin) {
+  margin-left: 7px;
+}
+.account-wrap .rank-pin {
+  position: absolute;
+  bottom: -6px;
+  left: -9px;
+  background: var(--lime);
+  color: #152000;
+  width: 23px;
+  height: 23px;
+  display: grid;
+  place-items: center;
+  z-index: 2;
+  border: 2px solid #101115;
+  border-radius: 50%;
+  transition: transform 0.2s;
+}
+.rank-pin:after {
+  content: '';
+  position: absolute;
+  inset: -4px 0 -8px -6px;
+}
+.account-wrap .rank-pin:hover {
+  transform: scale(1.13);
+}
+.account-wrap .rank-owner {
+  background: linear-gradient(130deg, #ff6475, #c40a23 72%);
+  color: white;
+  box-shadow: 0 2px 9px #f22b4950;
+}
+.account-wrap .rank-Go {
+  background: #88c6ff;
+}
+.account-wrap .rank-Lite {
+  background: #c9aeff;
+}
+.plan-choice.lite-plan {
+  --tone: #c9aeff;
+}
+.plan-options:has(.lite-plan) {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.plan-options:has(.lite-plan) button {
+  padding: 14px 12px;
+}
+.plan-options:has(.lite-plan) b {
+  font-size: 15px;
+}
+.plan-options:has(.lite-plan) span {
+  font-size: clamp(16px, 4.7vw, 21px);
+}
+.plan-options:has(.lite-plan) small {
+  display: block;
+  font-size: 12px;
+}
+.welcome-toast[role] {
+  position: fixed;
+  z-index: 3000;
+  top: calc(16px + env(safe-area-inset-top));
+  right: 16px;
+  box-shadow: 0 8px 40px #0005;
+  color: #f5fff0;
+  background: #1a221a;
+  border: 1px solid #bdfb5066;
+  padding: 14px 18px;
+  font-size: 15px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  border-radius: 16px;
+  pointer-events: none;
+  animation: arrive 4.6s both;
+}
+.welcome-toast:before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  background: var(--lime);
+  box-shadow: 0 0 11px #bdfb5099;
+  border-radius: 100%;
+}
+@keyframes arrive {
+  0%,
+  100% {
+    transform: translateY(-13px);
+    opacity: 0;
+  }
+  9%,
+  90% {
+    opacity: 1;
+    transform: none;
+  }
+}
+.vag img {
+  object-position: center 55%;
+  mask-image: linear-gradient(to right, transparent, #000 26%);
+  transition: transform 0.8s cubic-bezier(0.15, 0.7, 0.25, 1);
+}
+.vag:hover img {
+  transform: scale(1.025);
+}
+.tool-author a {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-color: #c4ff5655;
+}
+.tool-author a:hover {
+  color: var(--lime);
+}
+.use-grid > article.tool-tile > svg {
+  color: var(--lime);
+}
+.wheel-grid,
+.places .parts,
+.place-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.wheel-grid label,
+.tool-calc label,
+.places label:not(.share-check) {
+  color: #c0c6ce;
+  display: grid;
+  gap: 7px;
+  font-size: 14px;
+  min-width: 0;
+}
+.wheel-grid small {
+  color: #aab1bb;
+  font-size: 12px;
+}
+.wheel-grid b {
+  font-size: 13px;
+}
+.wheel-grid .amber {
+  color: #ffcb6d;
+}
+.use-grid > .pressure {
+  grid-row: span 2;
+}
+.pressure output {
+  display: grid;
+  gap: 9px;
+}
+.pressure output span {
+  font-size: 15px;
+  color: var(--text);
+  font-weight: 550;
+}
+.pressure output div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 14px;
+  color: var(--low);
+}
+.pressure output b {
+  font-size: 17px;
+  color: var(--lime);
+}
+.use-grid article:has(input:invalid) input:invalid {
+  border-color: #f5ac68;
+}
+.place-lead,
+.place-card,
+.place-form {
+  padding: clamp(18px, 3vw, 30px);
+}
+.place-lead {
+  display: flex;
+  gap: 20px;
+  align-items: center;
+  background: radial-gradient(ellipse at 2% -10%, #bdfb5015, transparent 63%), #181a1f;
+}
+.place-lead p,
+.place-form small,
+.place-card small {
+  color: var(--low);
+}
+.place-lead h2 {
+  margin-bottom: 5px;
+}
+.place-lead > svg,
+.place-lead > .btn {
+  flex: none;
+}
+.place-lead .btn {
+  margin-left: auto;
+}
+.places-search {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 1fr minmax(140px, 25%);
+  gap: 10px;
+  position: relative;
+}
+.places-search svg {
+  position: absolute;
+  left: 15px;
+  color: var(--low);
+}
+.places-search input {
+  padding-left: 42px;
+}
+.places input,
+.places select {
+  min-width: 0;
+}
+.place-form {
+  max-width: 740px;
+  width: 100%;
+  margin-inline: auto;
+}
+.place-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.place-card strong,
+.place-card button[aria-pressed='true'] {
+  color: var(--lime);
+}
+.place-card a[translate] {
+  font-size: 14px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.place-card p {
+  white-space: pre-wrap;
+}
+.place-card > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  gap: 8px;
+}
+.place-card > div:last-child {
+  margin-top: auto;
+  border-top: 1px solid var(--edge);
+  padding-top: 13px;
+  color: var(--low);
+}
+.place-card button[aria-pressed='false'] {
+  color: #bfc3cc;
+}
+@media (max-width: 850px) {
+  .vag img {
+    height: 56vw;
+    object-position: center 54%;
+    mask-image: linear-gradient(to bottom, transparent, #000 27%);
+  }
+  .vag > div {
+    padding-bottom: 49vw;
+  }
+  .hub {
+    gap: 13px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    white-space: nowrap;
+  }
+  .hub a {
+    font-size: clamp(11.5px, 3.05vw, 14px);
+  }
+  .place-lead {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .place-lead .btn {
+    margin-left: 0;
+  }
+  .place-list {
+    grid-template-columns: 100%;
+  }
+  .places-search {
+    grid-template-columns: 1fr minmax(110px, 40%);
+  }
+  .places-search select {
+    font-size: 13px;
+    padding: 8px;
+  }
+  .wheel-grid {
+    gap: 13px 10px;
+  }
+  .wheel-grid label {
+    font-size: 13px;
+  }
+}
+@media (max-width: 460px) {
+  .plan-options:has(.lite-plan) button {
+    padding: 12px 7px;
+  }
+  .plan-options:has(.lite-plan) {
+    gap: 5px;
+  }
+  .plan-options:has(.lite-plan) b {
+    font-size: 14px;
+    gap: 4px;
+  }
+  .plan-options:has(.lite-plan) span {
+    font-size: clamp(15px, 4.5vw, 19px);
+  }
+  .hub {
+    gap: 10px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .owner-mark,
+  .owner-mark:after {
+    animation: none;
+  }
 }

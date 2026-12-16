@@ -117,7 +117,7 @@ export function Modal({ popup, message }: { popup: Popup; message: string }) {
   const ref = useRef<HTMLDialogElement>(null)
   const guard =
     popup.type === 'budget' && plan === 'Free'
-      ? 'Go'
+      ? 'Lite'
       : !pro &&
           (popup.type === 'estimate' ||
             popup.type === 'book' ||
@@ -158,7 +158,14 @@ export function Modal({ popup, message }: { popup: Popup; message: string }) {
         </div>
         {body}
         {message && (
-          <div className="inline-toast" role="alert">
+          <div
+            className={
+              message === 'С возвращением!' || message === 'Добро пожаловать!'
+                ? 'welcome-toast'
+                : 'inline-toast'
+            }
+            role="alert"
+          >
             {message}
           </div>
         )}

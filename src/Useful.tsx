@@ -5,13 +5,18 @@ import {
   ScanLine,
   ParkingCircle,
   Timer,
-  Scale,
+  Gauge,
+  Wallet,
+  BatteryCharging,
+  Calculator,
+  CircleDot,
+  Milestone,
   MapPin,
   Trash2,
   Check,
 } from 'lucide-react'
-import { fmt } from './context.ts'
-import { mediaRoot } from './runtime.ts'
+import { fmt, money } from './context.ts'
+import { mediaRoot, pagesBuild } from './runtime.ts'
 type Park = { lat?: number; lon?: number; note: string; at: number; until?: number }
 const parkKey = 'az-parking-v1'
 function Parking() {
@@ -131,22 +136,18 @@ function Parking() {
     </article>
   )
 }
-function Calc({ kind }: { kind: 'fuel' | 'pressure' | 'time' }) {
+function Calc({ kind }: { kind: 'fuel' | 'time' }) {
   const [a, A] = useState(''),
     [b, B] = useState('')
   const [title, I, x, y] =
     kind === 'fuel'
       ? (['Реальный расход', Fuel, 'Пройдено, км', 'Залито, л'] as const)
-      : kind === 'pressure'
-        ? (['Давление в шинах', Scale, 'Давление, бар', ''] as const)
-        : (['Время в пути', Timer, 'Расстояние, км', 'Средняя скорость, км/ч'] as const)
+      : (['Время в пути', Timer, 'Расстояние, км', 'Средняя скорость, км/ч'] as const)
   const minutes = Math.round((+a * 60) / +b)
   const result =
     kind === 'fuel'
       ? fmt((+b * 100) / +a, 1) + ' л / 100 км'
-      : kind === 'pressure'
-        ? fmt(+a * 14.5038, 1) + ' PSI · ' + fmt(+a * 100, 1) + ' кПа'
-        : Math.floor(minutes / 60) + ' ч ' + (minutes % 60) + ' мин'
+      : Math.floor(minutes / 60) + ' ч ' + (minutes % 60) + ' мин'
   return (
     <article className="card tool-tile">
       <I />
@@ -154,9 +155,7 @@ function Calc({ kind }: { kind: 'fuel' | 'pressure' | 'time' }) {
       <p>
         {kind === 'fuel'
           ? 'Между двумя заправками до полного бака. Сложите литры с учётом последней заправки.'
-          : kind === 'time'
-            ? 'Приблизительно, без остановок и пробок.'
-            : 'Перевод из бар в PSI и кПа. Нужное давление указано на табличке автомобиля.'}
+          : 'Приблизительно, без остановок и пробок.'}
       </p>
       <input
         type="number"
@@ -191,7 +190,9 @@ export function Useful() {
       <article className="card vag">
         <div>
           <div className="tool-author">
-            <ScanLine size={17} /> Zar1x <span className="owner-mark">OWNER</span>
+            <ScanLine size={17} />{' '}
+            <a href={pagesBuild ? '#community/zar1x' : 'https://youtube.com/@zarix_pro'}>Zar1x</a>{' '}
+            <span className="owner-mark">OWNER</span>
           </div>
           <h2>Диагностика VAG</h2>
           <p>
@@ -207,12 +208,188 @@ export function Useful() {
             Написать Zar1x <ArrowUpRight size={17} />
           </a>
         </div>
-        <img src={mediaRoot + 'intro/studio.webp'} alt="" />
+        <img src={mediaRoot + 'vag.webp'} alt="Audi RS 6" />
       </article>
       <Parking />
       <Calc kind="fuel" />
-      <Calc kind="pressure" />
+      <Pressure />
       <Calc kind="time" />
+      {tools.map((t) => (
+        <Tool key={t.title} spec={t} />
+      ))}
     </div>
+  )
+}
+
+const axles = ['Норма спереди', 'Норма сзади']
+const wheels = ['Переднее левое', 'Переднее правое', 'Заднее левое', 'Заднее правое']
+function Pressure() {
+  const [bars, update] = useState(['', '', '', '', '', ''])
+  const values = bars.map((x) => (+x > 0 && +x <= 15 ? Number(x) : NaN))
+  const delta = (i: number) => fmt(Math.abs(values[i] - values[i + 1]), 2) + ' бар'
+  return (
+    <article className="card tool-tile pressure">
+      <Gauge />
+      <h2>Давление в шинах</h2>
+      <p>Замерьте на холодных шинах, в барах. Норму для каждой оси возьмите с таблички автомобиля.</p>
+      <div className="wheel-grid">
+        {[...axles, ...wheels].map((label, i) => {
+          const bar = values[i],
+            diff = bar - values[i < 4 ? 0 : 1]
+          return (
+            <label key={label}>
+              {label}
+              <input
+                aria-label={label}
+                type="number"
+                step="0.01"
+                min="0.01"
+                max="15"
+                inputMode="decimal"
+                value={bars[i]}
+                onChange={(e) => update(bars.map((v, j) => (j === i ? e.target.value : v)))}
+                placeholder="бар"
+              />
+              {i >= 2 && Number.isFinite(bar) && (
+                <>
+                  {Number.isFinite(diff) && (
+                    <b className={Math.abs(diff) >= 0.005 ? 'amber' : 'lime'}>
+                      {Math.abs(diff) < 0.005
+                        ? 'По норме'
+                        : (diff > 0 ? '+' : '') + fmt(diff, 2) + ' бар'}
+                    </b>
+                  )}
+                  <small>
+                    {fmt(bar * 14.5038, 1)} PSI · {fmt(bar * 100)} кПа
+                  </small>
+                </>
+              )}
+            </label>
+          )
+        })}
+      </div>
+      <output>
+        <span>Разница слева и справа</span>
+        <div>
+          Спереди <b>{Number.isFinite(values[2] + values[3]) ? delta(2) : '—'}</b>
+        </div>
+        <div>
+          Сзади <b>{Number.isFinite(values[4] + values[5]) ? delta(4) : '—'}</b>
+        </div>
+      </output>
+      <button className="text-button" onClick={() => update(bars.map(() => ''))}>
+        Сбросить замеры
+      </button>
+    </article>
+  )
+}
+type Spec = {
+  title: string
+  icon: typeof Gauge
+  note: string
+  fields: [string, number, number, number?][]
+  result: (n: number[]) => string
+}
+const tools: Spec[] = [
+  {
+    title: 'Запас хода',
+    icon: Milestone,
+    note: 'Сколько можно проехать до резерва при текущем расходе.',
+    fields: [
+      ['Остаток в баке, л', 0, 500],
+      ['Расход, л / 100 км', 0.1, 150],
+      ['Оставить в запасе, л', 0, 500, 0],
+    ],
+    result: ([v, c, r]) =>
+      v <= r ? 'Остался только резерв' : fmt(Math.floor(((v - r) * 100) / c)) + ' км',
+  },
+  {
+    title: 'Разделить расходы',
+    icon: Wallet,
+    note: 'Поровну между всеми участниками поездки, включая водителя.',
+    fields: [
+      ['Топливо, ₽', 0, 1e7],
+      ['Платные дороги, ₽', 0, 1e7, 0],
+      ['Парковка, ₽', 0, 1e7, 0],
+      ['Человек', 1, 100],
+    ],
+    result: ([f, t, p, n]) =>
+      Number.isInteger(n) ? money((f + t + p) / n) + ' с человека' : 'Укажите целое число людей',
+  },
+  {
+    title: 'Автокредит',
+    icon: Calculator,
+    note: 'Ориентировочный аннуитетный платёж без комиссий и страховки.',
+    fields: [
+      ['Сумма кредита, ₽', 1, 1e9],
+      ['Ставка, % годовых', 0, 100],
+      ['Срок, мес.', 1, 360],
+    ],
+    result: ([s, p, n]) => {
+      const r = p / 1200,
+        m = r ? (s * r) / (1 - (1 + r) ** -n) : s / n
+      return Number.isInteger(n)
+        ? money(Math.round(m)) + ' в месяц · переплата ' + money(Math.round(m * n - s))
+        : 'Укажите целое число месяцев'
+    },
+  },
+  {
+    title: 'Размер колеса',
+    icon: CircleDot,
+    note: 'Пример маркировки 205/55 R16. Допустимые размеры уточните в инструкции автомобиля.',
+    fields: [
+      ['Ширина шины, мм', 75, 500],
+      ['Профиль, %', 10, 100],
+      ['Обод, дюймы', 8, 30],
+    ],
+    result: ([w, h, r]) => {
+      const d = r * 25.4 + w * h * 0.02
+      return 'Диаметр ' + fmt(d, 1) + ' мм · ' + fmt(1e6 / (d * Math.PI)) + ' об/км'
+    },
+  },
+  {
+    title: 'Зарядка электромобиля',
+    icon: BatteryCharging,
+    note: 'Оценка стоимости по полезной ёмкости батареи и потерям при зарядке.',
+    fields: [
+      ['Ёмкость, кВт·ч', 1, 500],
+      ['Сейчас, %', 0, 100],
+      ['Цель, %', 1, 100],
+      ['Тариф, ₽ / кВт·ч', 0, 5000],
+      ['Потери, %', 0, 50, 10],
+    ],
+    result: ([k, a, b, t, l]) => {
+      const energy = (k * (b - a)) / (100 - l)
+      return b <= a ? 'Цель уже достигнута' : fmt(energy, 1) + ' кВт·ч · ' + money(energy * t)
+    },
+  },
+]
+function Tool({ spec }: { spec: Spec }) {
+  const { title, icon: Icon, note, fields, result } = spec
+  const [v, set] = useState(fields.map((f) => String(f[3] ?? '')))
+  const valid = fields.every(([, low, high], i) => v[i] !== '' && +v[i] >= low && +v[i] <= high)
+  return (
+    <article className="card tool-tile tool-calc">
+      <Icon />
+      <h2>{title}</h2>
+      <p>{note}</p>
+      {fields.map(([name, low, high], i) => (
+        <label key={name}>
+          {name}
+          <input
+            type="number"
+            inputMode="decimal"
+            step="any"
+            min={low}
+            max={high}
+            value={v[i]}
+            onChange={(e) => set(v.map((x, j) => (i === j ? e.target.value : x)))}
+          />
+        </label>
+      ))}
+      <output>
+        {valid ? result(v.map(Number)) : v.every(Boolean) ? 'Проверьте значения' : 'Введите данные'}
+      </output>
+    </article>
   )
 }

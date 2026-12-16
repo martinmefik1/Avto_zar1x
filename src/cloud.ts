@@ -1,3 +1,4 @@
+import { aliasTag, reserved } from './aliases.ts'
 import { createClient } from '@supabase/supabase-js'
 import { garageSchema, type Garage, type Snapshot, type Account } from '../shared/model.ts'
 import { cloudUrl, publishableKey } from './runtime.ts'
@@ -19,7 +20,7 @@ const client = createClient(cloudUrl, publishableKey, {
   },
 })
 const encoder = new TextEncoder()
-type Access = Pick<Account, 'goUntil' | 'proUntil' | 'trialUsed' | 'owner' | 'skew'>
+type Access = Pick<Account, 'liteUntil' | 'goUntil' | 'proUntil' | 'trialUsed' | 'owner' | 'skew'>
 let current: ({ id: string; key: CryptoKey } & Access) | undefined
 
 // Only a derived credential and an opaque email digest go to the account service.
@@ -88,10 +89,14 @@ async function unlock(box: Box, id: string) {
 }
 
 async function openKey(token: string, id: string) {
-  const [{ key, proUntil }, access] = await Promise.all([
+  const [{ key, proUntil, blocked }, access] = await Promise.all([
     callAccount({ action: 'unlock' }, token),
     membership('status').catch(() => null),
   ])
+  if (blocked?.until)
+    throw Error(
+      'Доступ ограничен до ' + new Date(blocked.until).toLocaleString('ru-RU') + ' · ' + blocked.reason,
+    )
   if (!/^[0-9a-f]{64}$/.test(key)) throw Error('Не удалось открыть ключ гаража.')
   const material = Uint8Array.from((key as string).match(/../g)!, (x) => Number.parseInt(x, 16))
   current = {
@@ -121,6 +126,7 @@ async function membership(operation: 'status' | 'redeem', promo?: string): Promi
     throw Error('Не удалось проверить тариф.')
   return {
     proUntil: data.proUntil,
+    liteUntil: data.liteUntil || 0,
     goUntil: data.goUntil,
     trialUsed: data.trialUsed,
     owner: data.owner === true,
@@ -206,6 +212,7 @@ function snapshot(id: string, garage: Garage, version: number): Snapshot {
       skew: current?.skew,
       proUntil: current?.proUntil || 0,
       trialUsed: current?.trialUsed ?? false,
+      liteUntil: current?.liteUntil || 0,
       goUntil: current?.goUntil || 0,
       price: null,
     },
@@ -269,7 +276,17 @@ export async function signIn(
     await openKey(tokens.access_token, id)
     const snapshot =
       register && (initial.profile || initial.cars.length)
-        ? await storeGarage(initial, 0)
+        ? await storeGarage(initial, 0).catch(async (e) => {
+            // A guest may already have the same name as a member. Preserve the garage and recovery flow.
+            if (!initial.profile || e.message !== 'Имя недоступно. Выберите другой ник.') throw e
+            return storeGarage(
+              {
+                ...initial,
+                profile: { ...initial.profile, name: 'Водитель_' + crypto.randomUUID().slice(0, 10) },
+              },
+              0,
+            )
+          })
         : await load(id)
     return { ...snapshot, recovery: tokens.code ? formatted(tokens.code) : undefined }
   } catch (e) {
@@ -304,18 +321,23 @@ export async function changePassword(email: string, password: string, next: stri
   rememberAddress(prior.user.id, email)
   return localStorage.getItem('az-mask-' + prior.user.id)!
 }
-export async function storeGarage(garage: Garage, version: number) {
+export async function storeGarage(garage: Garage, version: number, claimName = true) {
   if (!current) throw Error('Для сохранения войдите в аккаунт.')
   const id = current.id
+  const name = garage.profile?.name
+  if (claimName && name && !current.owner && reserved(name))
+    throw Error('Имя недоступно. Выберите другой ник.')
+  const names = claimName ? { nickname_tag: name ? await aliasTag(name) : null } : {}
   const box = await lock(garage, id)
   const query = version
     ? client
         .from(table)
-        .update({ garage: box, version: version + 1 })
+        .update({ ...names, garage: box, version: version + 1 })
         .eq('user_id', id)
         .eq('version', version)
-    : client.from(table).insert({ garage: box })
+    : client.from(table).insert({ ...names, garage: box })
   const { data, error } = await query.select('version').maybeSingle()
+  if (error?.message === 'name_taken') throw Error('Имя недоступно. Выберите другой ник.')
   if (error?.code === '23505' || (!data && !error))
     throw Error('Гараж изменился на другом устройстве. Обновите страницу.')
   if (error || !data)
@@ -370,7 +392,7 @@ export async function social<T>(op: string, args: Record<string, unknown> = {}):
   const messages: Record<string, string> = {
     restricted: 'Этот водитель ограничил приём сообщений.',
     pro: 'Эта настройка доступна с Pro.',
-    taken: 'Этот ID уже занят. Выберите другой.',
+    taken: 'Имя или ID уже заняты либо зарезервированы. Выберите другие.',
     slug: 'Выберите другой ID. От 3 до 24 латинских букв, цифр или знаков _.',
     limit: 'Слишком много запросов. Повторите через 15 минут.',
     missing: 'Публикация или профиль недоступны.',
@@ -402,7 +424,7 @@ export async function sbp(
   return data as {
     url?: string
     ready?: boolean
-    tier: 'go' | 'pro'
+    tier: 'lite' | 'go' | 'pro'
     id?: string
     test?: boolean
     canceled?: boolean
@@ -447,11 +469,15 @@ export async function signOutOthers() {
   if (error) throw Error('Не удалось завершить другие сеансы.')
 }
 export async function syncAccess() {
-  const { goUntil, proUntil, owner, skew, trialUsed } = await checkMembership('status')
-  return { goUntil, proUntil, owner, skew, trialUsed }
+  const { liteUntil, goUntil, proUntil, owner, skew, trialUsed } = await checkMembership('status')
+  return { liteUntil, goUntil, proUntil, owner, skew, trialUsed }
 }
 export async function syncGarage(id: string) {
   return load(id)
+}
+export async function restricted() {
+  const { data, error } = await client.rpc('autozar1x_access')
+  return !error && !!data?.until
 }
 export function subscribe(id: string, signal: (name: string) => void) {
   const channel = client

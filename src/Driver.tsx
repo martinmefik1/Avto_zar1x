@@ -1,5 +1,6 @@
 import { useEffect, type FormEvent, useState } from 'react'
 import { ArrowUpRight, Camera, Pencil, UserRound, UserRoundPlus, X } from 'lucide-react'
+import { reserved } from './aliases.ts'
 import { useApp } from './context.ts'
 import { Actions, Field, number, read } from './EntryForm.tsx'
 import { pagesBuild } from './runtime.ts'
@@ -109,6 +110,7 @@ export function DriverForm() {
       drivingSince: number(fd, 'drivingSince'),
       avatar,
     }
+    if (!user?.owner && reserved(next.name)) return toast('Имя недоступно. Выберите другой ник.')
     if (!next.name) return toast('Укажите имя или ник.')
     if (await save({ ...garage, profile: next }, 'Профиль сохранён')) {
       if (published !== undefined && (published !== shared || avatar !== profile?.avatar)) {
@@ -207,6 +209,9 @@ export function DriverForm() {
             onChange={(e) => setName(e.target.value)}
             placeholder="Как к вам обращаться?"
           />
+          {user && pagesBuild && (
+            <small>Ник уникален. Для проверки занятости сохраняется его хеш.</small>
+          )}
         </Field>
         <Field title="Город">
           <input

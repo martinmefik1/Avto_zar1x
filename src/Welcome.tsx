@@ -24,7 +24,7 @@ export function AboutVideo() {
 }
 
 export function Welcome({ startDemo, cookie }: { startDemo: () => void; cookie: React.ReactNode }) {
-  const { newCar, busy, open, go } = useApp()
+  const { newCar, busy, open, go, user } = useApp()
   return (
     <section className="welcome" aria-labelledby="welcome-title">
       <div className="stage">
@@ -34,13 +34,21 @@ export function Welcome({ startDemo, cookie }: { startDemo: () => void; cookie: 
         <div className="welcome-copy">
           <div className="eyebrow">
             <i />
-            AutoZar1x
+            {user ? 'Обзор' : 'AutoZar1x'}
           </div>
-          <h1 id="welcome-title">
-            Меньше забот.
-            <br />
-            <span>Больше дороги.</span>
-          </h1>
+          {user ? (
+            <h1 id="welcome-title">
+              Ваш гараж
+              <br />
+              <span>пока пуст.</span>
+            </h1>
+          ) : (
+            <h1 id="welcome-title">
+              Меньше забот.
+              <br />
+              <span>Больше дороги.</span>
+            </h1>
+          )}
           <p>Помните каждую замену, следите за расходами и узнавайте о ближайшем ТО до поездки.</p>
           <div className="actions">
             <button className="btn primary" onClick={newCar} disabled={busy}>

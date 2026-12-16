@@ -18,6 +18,7 @@ export const pages = {
   garage: 'Гараж',
   feed: 'Лента',
   community: 'Сообщество',
+  places: 'Места',
   useful: 'Полезное',
   support: 'Поддержка',
 }
@@ -41,7 +42,7 @@ export type Popup =
   | { type: 'car'; vehicle?: Car }
   | { type: 'editProfile'; editing: boolean }
   | { type: 'budget' | 'trip' | 'book' | 'estimate' }
-  | { type: 'pro'; tier?: 'Go' | 'Pro' }
+  | { type: 'pro'; tier?: 'Lite' | 'Go' | 'Pro' }
   | { type: 'recovery'; code: string; thenCar?: boolean; thenPro?: boolean }
   | { type: 'auth'; register?: boolean; thenPro?: boolean; thenCar?: boolean }
   | { type: 'confirm'; title: string; description: string; action: () => unknown; positive?: string }
@@ -64,7 +65,7 @@ export interface AppContext {
   newCar: () => void
   watchIntro: () => void
   select: (id: string) => Promise<void>
-  account: (data: Snapshot | null) => void
+  account: (data: Snapshot | null, entering?: boolean) => void
   toast: (s: string) => void
   run: (fn: () => Promise<void>) => Promise<void>
 }

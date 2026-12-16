@@ -10,7 +10,7 @@ import {
   BookOpen,
   CarFront,
   ChevronDown,
-  Crown,
+  MapPinned,
   LayoutGrid,
   LogOut,
   Wallet,
@@ -46,16 +46,21 @@ import { allowed, ping } from './connection.ts'
 import { Cookies, SupportPage } from './Preferences.tsx'
 
 import './polish.css'
+import { labelPlan, paidTier, TierIcon } from './Tier.tsx'
 import { activated } from './Account.tsx'
 
+const Places = lazy(() => import('./Places.tsx'))
 const Community = lazy(() => import('./Community.tsx').then((m) => ({ default: m.Community })))
 const Useful = lazy(() => import('./Useful.tsx').then((m) => ({ default: m.Useful })))
 const key = 'autozar1x-guest-v1'
 const routes = Object.keys(pages) as Page[]
-const hub: Page[] = pagesBuild ? ['feed', 'community', 'useful', 'support'] : ['useful', 'support']
+const hub: Page[] = pagesBuild
+  ? ['feed', 'community', 'places', 'useful', 'support']
+  : ['useful', 'support']
 const icons = {
   feed: Newspaper,
   community: UsersRound,
+  places: MapPinned,
   useful: Compass,
   support: Headphones,
   overview: LayoutGrid,
@@ -65,7 +70,7 @@ const icons = {
   garage: CarFront,
 }
 function route() {
-  const hash = location.hash.slice(1) as Page
+  const hash = location.hash.slice(1).split('/')[0] as Page
   return routes.includes(hash) ? hash : 'overview'
 }
 function guest(): Garage {
@@ -98,7 +103,7 @@ function Header({ page, exitDemo }: { page: Page | 'welcome'; exitDemo: () => vo
         {car && (
           <nav aria-label="Основная навигация">
             {routes
-              .filter((id) => !['feed', 'community', 'useful', 'support'].includes(id))
+              .filter((id) => !['feed', 'community', 'places', 'useful', 'support'].includes(id))
               .map((id) => {
                 const Icon = icons[id]
                 return (
@@ -130,24 +135,28 @@ function Header({ page, exitDemo }: { page: Page | 'welcome'; exitDemo: () => vo
               <LogOut size={16} />
               Выйти из демо
             </button>
-          ) : user?.owner ? (
-            <button className="owner-mark owner-top" onClick={() => open({ type: 'pro' })}>
-              OWNER
+          ) : !user || (plan === 'Free' && !user.owner) ? (
+            <button className="pro" onClick={() => open({ type: 'pro' })}>
+              Тарифы
             </button>
-          ) : (
-            <button
-              className={'pro ' + (plan !== 'Free' ? 'paid' : '')}
-              onClick={() => open({ type: 'pro' })}
-            >
-              <Crown size={16} />
-              {plan === 'Free' ? 'Тарифы' : plan}
+          ) : null}
+          <div className="account-wrap">
+            <button className="account" aria-label="Профиль" onClick={() => open({ type: 'profile' })}>
+              <Avatar name={name} photo={profile?.avatar} />
+              <b>{name?.split(' ')[0] || 'Профиль'}</b>
+              <ChevronDown size={16} />
             </button>
-          )}
-          <button className="account" aria-label="Профиль" onClick={() => open({ type: 'profile' })}>
-            <Avatar name={name} photo={profile?.avatar} />
-            <b>{name?.split(' ')[0] || 'Профиль'}</b>
-            <ChevronDown size={16} />
-          </button>
+            {user && (user.owner || plan !== 'Free') && (
+              <button
+                className={'rank-pin rank-' + (user.owner ? 'owner' : plan)}
+                title={user.owner ? 'OWNER' : labelPlan(plan)}
+                aria-label={user.owner ? 'OWNER' : labelPlan(plan)}
+                onClick={() => open({ type: 'pro' })}
+              >
+                <TierIcon level={user.owner ? 'OWNER' : plan} size={14} />
+              </button>
+            )}
+          </div>
         </div>
       </div>
       <div className="hub-wrap">
@@ -209,7 +218,7 @@ function App() {
   const pro = plan === 'Pro'
   useEffect(() => {
     if (!user || plan === 'Free') return
-    const expires = plan === 'Pro' ? user.proUntil : user.goUntil
+    const expires = plan === 'Pro' ? user.proUntil : plan === 'Lite' ? user.liteUntil || 0 : user.goUntil
     const update = () => refreshPlan((v) => v + 1)
     const timer = window.setTimeout(
       update,
@@ -254,7 +263,13 @@ function App() {
     setMessage('')
     setStack((old) => old.slice(0, -1))
   }
-  function account(data: Snapshot | null) {
+  function account(data: Snapshot | null, entering = false) {
+    if (data && entering) {
+      history.replaceState(null, '', location.pathname + '#overview')
+      setPage('overview')
+      setFilter(undefined)
+      window.scrollTo(0, 0)
+    }
     if ((data?.user.id ?? data?.user.email) !== (user?.id ?? user?.email)) setDemoOpen(false)
     setSession(data)
     setGarage(data ? data.garage : guest())
@@ -286,8 +301,8 @@ function App() {
             const payment = await cloud.sbp('check', undefined, id)
             if (payment.paid && payment.untilMs) {
               account(await cloud.activate('status'))
-              setPopup({ type: 'pro', tier: payment.tier === 'go' ? 'Go' : 'Pro' })
-              toast(activated(payment.tier === 'go' ? 'Go' : 'Pro', payment.untilMs))
+              setPopup({ type: 'pro', tier: paidTier(payment.tier) })
+              toast(activated(labelPlan(paidTier(payment.tier)), payment.untilMs))
             } else
               toast(
                 payment.canceled
@@ -379,6 +394,7 @@ function App() {
       if (cancelled) return
       if (signals.has('plan') || signals.has('sync')) {
         try {
+          if (signals.has('sync') && (await cloud.restricted()) && !cancelled) return location.reload()
           const next = await cloud.syncAccess()
           if (!cancelled && !lock.current)
             setSession((s) => (s && s.user.id === id ? { ...s, user: { ...s.user, ...next } } : s))
@@ -411,6 +427,7 @@ function App() {
     }
     function signal(name: string) {
       if (cancelled) return
+      if (name === 'access') return location.reload()
       if (name === 'sync' || name === 'inbox') ping('inbox')
       if (['sync', 'feed', 'inbox'].includes(name)) ping('feed')
       if (['sync', 'mail'].includes(name)) ping('mail')
@@ -488,7 +505,13 @@ function App() {
           throw Error('Для добавления автомобиля откройте «Тарифы».')
         account(
           pagesBuild
-            ? await (await import('./cloud.ts')).storeGarage(parsed.data, session.version)
+            ? await (
+                await import('./cloud.ts')
+              ).storeGarage(
+                parsed.data,
+                session.version,
+                parsed.data.profile?.name !== garage.profile?.name,
+              )
             : await api<Snapshot>('garage', { garage: parsed.data, version: session.version }, 'PUT'),
         )
       } else {
@@ -632,7 +655,9 @@ function App() {
               <h1>{page === 'feed' ? 'Лента новостей' : pages[page]}</h1>
             </div>
             <Suspense fallback={<p role="status">Открываем раздел…</p>}>
-              {page === 'useful' ? (
+              {page === 'places' ? (
+                <Places />
+              ) : page === 'useful' ? (
                 <Useful />
               ) : page === 'support' ? (
                 <SupportPage full />
@@ -681,7 +706,12 @@ function App() {
         <Modal key={popup.type} popup={popup} message={msg} />
       ) : (
         msg && (
-          <div role="status" className="toast">
+          <div
+            role="status"
+            className={
+              msg === 'С возвращением!' || msg === 'Добро пожаловать!' ? 'welcome-toast' : 'toast'
+            }
+          >
             {msg}
           </div>
         )

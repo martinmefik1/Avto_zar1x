@@ -1,9 +1,17 @@
 import { useLayoutEffect, useRef, useState, useEffect } from 'react'
-import { ArrowRight, Play, Volume2, VolumeX } from 'lucide-react'
+import {
+  ArrowRight,
+  ChartNoAxesCombined,
+  BellRing,
+  ClipboardCheck,
+  Play,
+  Volume2,
+  VolumeX,
+} from 'lucide-react'
 import { Help } from './Support.tsx'
 import { mediaRoot } from './runtime.ts'
 import './intro.css'
-const mark = 'autozar1x-intro-v2'
+const mark = 'autozar1x-intro-v3'
 export function firstWatch() {
   if (location.hash === '#intro') return true
   try {
@@ -62,6 +70,24 @@ export function Intro({ replay, finish }: { replay: boolean; finish: () => void 
     }, 500)
     return () => clearInterval(t)
   }, [idle, failed])
+  // Use the media clock so pauses, scrubbing and browser buffering stop the graphics too.
+  useEffect(() => {
+    if (failed) return
+    let frame = 0
+    const f = () => {
+      const v = ref.current,
+        el = sheet.current
+      if (!v || !el) return
+      const t = v.currentTime
+      for (const [i, start] of [1.68, 4.38, 4.78, 6.08, 7.38, 8.69].entries()) {
+        const x = Math.min(1, Math.max(0, (t - start) / (i === 1 ? 0.79 : 0.62)))
+        el.style.setProperty('--s' + i, String(1 - (1 - x) ** 3))
+      }
+      frame = requestAnimationFrame(f)
+    }
+    f()
+    return () => cancelAnimationFrame(frame)
+  }, [failed])
   function sound() {
     const v = ref.current!
     if (!v) return
@@ -100,7 +126,7 @@ export function Intro({ replay, finish }: { replay: boolean; finish: () => void 
           muted={silent}
           playsInline
           preload="auto"
-          src={mediaRoot + 'intro/signal.mp4'}
+          src={mediaRoot + 'intro/launch.mp4'}
           onPlaying={() => pause(false)}
           onPause={() => pause(true)}
           onTimeUpdate={(e) => time(e.currentTarget.currentTime)}
@@ -108,6 +134,30 @@ export function Intro({ replay, finish }: { replay: boolean; finish: () => void 
           onEnded={close}
           aria-label="Объёмный логотип AutoZar1x со звуковым оформлением"
         />
+      )}
+      {!failed && (
+        <>
+          <div className="signal-caption">
+            Новая культура
+            <br />
+            <em>учёта расходов на авто</em>
+          </div>
+          <div className="signal-list">
+            <div>
+              <ChartNoAxesCombined />
+              <b>Расходы по категориям</b>
+            </div>
+            <div>
+              <BellRing />
+              <b>Напоминания о ТО</b>
+            </div>
+            <div>
+              <ClipboardCheck />
+              <b>Проверка сметы СТО</b>
+              <small>PRO</small>
+            </div>
+          </div>
+        </>
       )}
       <div className="signal-sound">
         {failed ? (
@@ -121,7 +171,7 @@ export function Intro({ replay, finish }: { replay: boolean; finish: () => void 
           </button>
         )}
       </div>
-      <div className="film-line" style={{ transform: 'scaleX(' + Math.min(1, elapsed / 5.4) + ')' }} />
+      <div className="film-line" style={{ transform: 'scaleX(' + Math.min(1, elapsed / 10) + ')' }} />
     </dialog>
   )
 }
