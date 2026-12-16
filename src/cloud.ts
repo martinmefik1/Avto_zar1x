@@ -298,6 +298,7 @@ export async function signIn(
         : await load(id)
     return { ...snapshot, recovery: tokens.code ? formatted(tokens.code) : undefined }
   } catch (e) {
+    if(e instanceof Error && e.message.startsWith('AZ_BLOCKED:')) {current=undefined;throw e}
     await logout()
     throw e
   }

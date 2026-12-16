@@ -1,5 +1,5 @@
 import { useEffect, type FormEvent, useState } from 'react'
-import { ArrowUpRight, Camera, Pencil, UserRound, UserRoundPlus, X } from 'lucide-react'
+import { ArrowUpRight, BadgeCheck, Camera, Pencil, UserRound, UserRoundPlus, X } from 'lucide-react'
 import { reserved } from './aliases.ts'
 import { useApp } from './context.ts'
 import { Actions, Field, number, read } from './EntryForm.tsx'
@@ -42,6 +42,8 @@ export function Avatar({ name, photo }: { name?: string; photo?: string }) {
   )
 }
 
+export function Verified({size=20}:{size?:number}) {return <BadgeCheck size={size} className="az-verified" aria-label="Официальный аккаунт"/>}
+export function CreatorBadges(){return <div className="az-creator-badges"><span className="az-badge-creator">Создатель AutoZar1x</span><span className="az-badge-dev">Разработчик</span><span className="az-badge-youtube">Ютубер</span></div>}
 export function ProfileSummary() {
   const {
     garage: { profile },
@@ -66,12 +68,13 @@ export function ProfileSummary() {
     .join(' · ')
   return (
     <div className="driver-summary">
-      <Avatar name={name} photo={profile?.avatar} />
+      <span className="az-avatar-verified"><Avatar name={name} photo={profile?.avatar} />{user?.owner&&<Verified size={23}/>}</span>
       <div>
         <h3>
           {name || (user ? 'Водитель' : 'Гость')}{' '}
-          {user?.owner && <span className="owner-mark">OWNER</span>}
+          {user?.owner && <Verified/>}
         </h3>
+        {user?.owner&&<><small className="az-verified-sender"><Verified size={15}/> Официальный аккаунт AutoZar1x</small><CreatorBadges/></>}
         {publicId && <small translate="no">ID: @{user?.owner ? 'Zar1x' : publicId}</small>}
         {details && <small>{details}</small>}
         {user && (

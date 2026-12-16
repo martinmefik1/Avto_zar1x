@@ -150,8 +150,8 @@ function Header({ page, exitDemo }: { page: Page | 'welcome'; exitDemo: () => vo
             {user && (user.owner || plan !== 'Free') && (
               <span
                 className={'rank-pin rank-' + (user.owner ? 'owner' : plan)}
-                title={user.owner ? 'OWNER' : labelPlan(plan)}
-                aria-label={user.owner ? 'OWNER' : labelPlan(plan)}
+                title={user.owner ? 'Официальный аккаунт' : labelPlan(plan)}
+                aria-label={user.owner ? 'Официальный аккаунт' : labelPlan(plan)}
                 style={{ pointerEvents: 'none' }}
               >
                 <TierIcon level={user.owner ? 'OWNER' : plan} size={14} />
@@ -189,15 +189,40 @@ function Header({ page, exitDemo }: { page: Page | 'welcome'; exitDemo: () => vo
 function BlockedScreen({until,reason}:{until:string;reason:string}) {
   const [now,setNow]=useState(Date.now)
   useEffect(()=>{const timer=window.setInterval(()=>setNow(Date.now()),1000);return()=>window.clearInterval(timer)},[])
-  const seconds=Math.max(0,Math.ceil((Date.parse(until)-now)/1000))
+  const [activeUntil,setActiveUntil]=useState(until)
+  const [activeReason,setActiveReason]=useState(reason)
+  const seconds=Math.max(0,Math.ceil((Date.parse(activeUntil)-now)/1000))
   const days=Math.floor(seconds/86400),hours=Math.floor(seconds%86400/3600),minutes=Math.floor(seconds%3600/60)
   const clock=[hours,minutes,seconds%60].map(n=>String(n).padStart(2,'0')).join(':')
+  const checking=useRef(false)
+  const [status,setStatus]=useState('Автоматическая проверка доступа включена')
+  const check=async()=>{
+    if(checking.current)return
+    checking.current=true
+    try{
+      const restored=await (await import('./cloud.ts')).resume()
+      if(restored || restored===null) location.reload()
+    }catch(error){
+      if(error instanceof Error && error.message.startsWith('AZ_BLOCKED:')){
+        try{const b=JSON.parse(error.message.slice('AZ_BLOCKED:'.length));setActiveUntil(b.until);setActiveReason(b.reason)}catch{}
+        setStatus('Статус проверен · доступ ограничен')
+      }else setStatus('Не удалось проверить статус · повторим автоматически')
+    }finally{checking.current=false}
+  }
+  useEffect(()=>{
+    const run=()=>{if(!document.hidden)void check()}
+    const t=window.setInterval(run,15000)
+    document.addEventListener('visibilitychange',run);window.addEventListener('online',run)
+    run()
+    return()=>{clearInterval(t);document.removeEventListener('visibilitychange',run);window.removeEventListener('online',run)}
+  },[])
+  useEffect(()=>{if(seconds===0)void check()},[seconds===0])
   return <div className="splash az-blocked"><img alt="AutoZar1x" src={mediaRoot+'icon.svg'} width="56"/><section className="az-blocked-panel"><div className="az-blocked-icon"><ShieldAlert size={36}/></div>
     <h1>{seconds?'Доступ временно ограничен':'Срок блокировки истёк'}</h1>
-    <div className="az-blocked-reason"><small>Причина:</small><p>{reason}</p></div>
-    <div className="az-blocked-timer"><small>{seconds?'До окончания блокировки':'Блокировка завершена'}</small><strong>{days?days+' д. ':''}{clock}</strong><small>До {new Date(until).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'})} МСК</small></div>
-    <p>{seconds?'Если считаете ограничение ошибочным, обратитесь в поддержку.':'Обновите страницу, чтобы восстановить доступ к аккаунту.'}</p>
-    <button className="btn primary full" onClick={()=>location.reload()}>{seconds?'Проверить статус':'Обновить страницу'}</button></section><Contacts/>
+    <div className="az-blocked-reason"><small>Причина:</small><p>{activeReason}</p></div>
+    <div className="az-blocked-timer"><small>{seconds?'До окончания блокировки':'Блокировка завершена'}</small><strong>{days?days+' д. ':''}{clock}</strong><small>До {new Date(activeUntil).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'})} МСК</small></div>
+    <p>{seconds?'Если считаете ограничение ошибочным, обратитесь в поддержку.':'Проверяем доступ на сервере. Сайт откроется автоматически после подтверждения.'}</p>
+    <div className="az-check-status" role="status"><i/>{status}</div><button className="btn primary full" onClick={()=>void check()}>Проверить статус сейчас</button></section><Contacts/>
     <button className="text-button" onClick={()=>{localStorage.removeItem('az1-auth-v1');sessionStorage.removeItem('az1-auth-v1');location.reload()}}>Выйти из аккаунта</button>
   </div>
 }
@@ -305,6 +330,7 @@ function App() {
           : await api<Snapshot | null>('session')
         if (data && location.hash !== '#intro') setIntro(null)
         account(data)
+        if(!data && ['feed','community'].includes(route())) {history.replaceState(null,'',location.pathname+location.search+'#overview');setPage('overview')}
         if (new URLSearchParams(location.search).has('recover')) {
           history.replaceState(null, '', location.pathname + location.hash)
           setIntro(null)

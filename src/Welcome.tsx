@@ -53,8 +53,9 @@ export function Welcome({ startDemo, cookie }: { startDemo: () => void; cookie: 
           <div className="actions">
             <button className="btn primary" onClick={newCar} disabled={busy}>
               <Plus size={19} />
-              Добавить свой автомобиль
+              {user?'Добавить свой автомобиль':'Создать аккаунт'}
             </button>
+            {!user&&<button className="btn secondary" onClick={()=>open({type:'auth'})} disabled={busy}>Войти</button>}
             <button className="btn secondary" onClick={startDemo} disabled={busy}>
               <Play size={16} />
               Демо-режим

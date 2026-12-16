@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { BellRing, Headphones, UsersRound, X } from 'lucide-react'
+import { BadgeCheck, BellRing, Headphones, UsersRound, X } from 'lucide-react'
 import { useApp } from './context.ts'
 import { schedule, demoId, shift, type Garage } from '../shared/model.ts'
 import { pagesBuild, mediaRoot } from './runtime.ts'
@@ -19,7 +19,7 @@ export function SupportAlert({ notice, close, view }: { notice: Notice; close: (
     <div className="support-alert-body">
       <div className="support-alert-head"><span className="support-symbol"><Headphones size={24} /></span><button className="close" onClick={close} aria-label="Закрыть"><X size={20} /></button></div>
       <h2 id="support-alert-title">Сообщение от поддержки</h2>
-      <small>Официальная поддержка AutoZar1x</small>
+      <small className="az-verified-sender"><BadgeCheck size={18} className="az-verified" aria-hidden="true"/> Официальный аккаунт поддержки AutoZar1x</small>
       <p translate="no">{supportText(notice)}</p>
       <small>{new Date(notice.created_at).toLocaleString('ru-RU')}</small>
       <button className="btn full support-alert-action" onClick={view}>Открыть уведомления</button>
@@ -217,7 +217,7 @@ export function Inbox() {
       {items.length > 0 && <h3>События аккаунта</h3>}
       {items.map((i) => (
         <article key={i.id} className={[!i.seen ? 'fresh' : '', isSupport(i) ? 'support-notice' : ''].join(' ')}>
-          {isSupport(i) ? <><strong className="support-notice-label"><Headphones size={17} /> Сообщение от поддержки</strong><div translate="no">{supportText(i)}</div></> : i.message}
+          {isSupport(i) ? <><strong className="support-notice-label"><Headphones size={17} /> Сообщение от поддержки</strong><small className="az-verified-sender"><BadgeCheck size={16} className="az-verified"/> Официальный аккаунт поддержки AutoZar1x</small><div translate="no">{supportText(i)}</div></> : i.message}
           <small>{new Date(i.created_at).toLocaleString('ru-RU')}</small>
         </article>
       ))}

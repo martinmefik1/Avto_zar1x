@@ -18,7 +18,7 @@ import { legal } from './Preferences.tsx'
 import { quota } from './Tier.tsx'
 import { useSignal } from './signals.ts'
 import { resizePhoto } from './photo.ts'
-import { Avatar } from './Driver.tsx'
+import { Avatar, Verified, CreatorBadges } from './Driver.tsx'
 import { mediaRoot } from './runtime.ts'
 type Custom = { theme?: string; status?: string; subtitle?: string; cover?: string | null }
 type Profile = Person & { bio: string; cars: { name: string; past: boolean }[]; customization?: Custom }
@@ -378,8 +378,9 @@ function ProfileCard({profile,mine,write,edit,customize,message}: {profile:Profi
   const custom=profile.customization||{}
   return <article className="driver-card az-profile">
     <div className="az-cover" style={{backgroundColor:themes[custom.theme||'default']||themes.default}}>{custom.cover&&<img src={custom.cover} alt="Обложка профиля"/>}</div>
-    <div className="az-profile-inner"><div className="az-profile-avatar"><Avatar name={profile.nickname} photo={profile.avatar}/></div>
-    <h2 translate="no">{profile.nickname} {profile.owner&&<span className="owner-mark">OWNER</span>}</h2><small translate="no">@{profile.owner?'Zar1x':profile.slug}</small>
+    <div className="az-profile-inner"><div className="az-profile-avatar"><Avatar name={profile.nickname} photo={profile.avatar}/>{profile.owner&&<Verified size={26}/>}</div>
+    <h2 translate="no">{profile.nickname} {profile.owner&&<Verified/>}</h2><small translate="no">@{profile.owner?'Zar1x':profile.slug}</small>
+    {profile.owner&&<><small className="az-verified-sender"><Verified size={16}/> Официальный аккаунт AutoZar1x</small><CreatorBadges/></>}
     {custom.subtitle&&<b>{custom.subtitle}</b>}{custom.status&&<p className="az-status">{custom.status}</p>}{profile.bio&&<p translate="no">{profile.bio}</p>}
     {own?<div className="az-profile-actions"><button className="btn primary" onClick={write}><Plus size={16}/> Новый пост</button><button className="btn secondary" onClick={edit}><Pencil size={16}/> Профиль</button>{(plan==='Pro'||user?.owner)&&<button className="btn secondary" onClick={customize}>Оформление</button>}</div>:(!profile.owner&&<button className="btn primary full" onClick={message}><MessageCircle size={17}/> Написать сообщение</button>)}
     {profile.cars.length>0&&<div className="az-profile-cars"><h3>Автомобили</h3>{profile.cars.map((car,i)=><div className="owned" key={i}><CarFront size={17}/>{car.name}<small>{car.past?'Раньше':'Сейчас'}</small></div>)}</div>}</div>
@@ -398,22 +399,30 @@ export function Community({feedOnly=false,newsOnly=false}:{feedOnly?:boolean;new
   const [failure,setError]=useState('')
   const [more,setMore]=useState(false)
   const seq=useRef(0)
+  const loadedPages=useRef(1)
   const mine=feed?.mine
   const profile=feed?.profile?.slug===target?feed?.profile:null
   async function load(slug?:string,before?:number,term=search,quiet=false) {
     const n=++seq.current
     if(!quiet)setLoading(true)
     try {
-      const next=newsOnly ? {mine:user?.owner?'zar1x':null,profile:null,posts:(await (await import('./cloud.ts')).publicNews<{posts:Post[]}>(before)).posts} : await call<Feed>('feed',{slug,before,query:term})
+      const get=async(cursor?:number):Promise<Feed>=>newsOnly ? {mine:user?.owner?'zar1x':null,profile:null,posts:(await (await import('./cloud.ts')).publicNews<{posts:Post[]}>(cursor)).posts} : await call<Feed>('feed',{slug,before:cursor,query:term})
+      const next=await get(before)
+      const size=newsOnly?5:10
+      let lastSize=next.posts.length
+      if(quiet&&!before){
+        for(let page=1;page<loadedPages.current&&lastSize===size;page++){
+          if(n!==seq.current)return
+          const part=await get(next.posts.at(-1)?.id)
+          lastSize=part.posts.length
+          next.posts.push(...part.posts.filter(p=>!next.posts.some(o=>o.id===p.id)))
+        }
+      }
       if(n!==seq.current)return
       setError('')
-      const size=newsOnly?5:10
-      setMore(old=>quiet&&feed&&feed.posts.length>size?old:next.posts.length===size)
-      setFeed(old=>{
-        if(before&&old)return {...next,posts:[...old.posts,...next.posts.filter(p=>!old.posts.some(o=>o.id===p.id))]}
-        if(quiet&&old&&next.posts.length===size&&old.posts.length>size&&old.profile?.slug===next.profile?.slug){const last=next.posts.at(-1)!.id;return {...next,posts:[...next.posts,...old.posts.filter(p=>p.id<last)]}}
-        return next
-      })
+      if(before)loadedPages.current++;else if(!quiet)loadedPages.current=1
+      setMore(lastSize===size)
+      setFeed(old=>before&&old?{...next,posts:[...old.posts,...next.posts.filter(p=>!old.posts.some(o=>o.id===p.id))]}:next)
     } catch(e){if(n===seq.current)setError(e instanceof Error?e.message:'Не удалось загрузить')} finally {if(n===seq.current)setLoading(false)}
   }
   useEffect(()=>{
@@ -460,10 +469,10 @@ export function Community({feedOnly=false,newsOnly=false}:{feedOnly?:boolean;new
       <button className="text-button" onClick={()=>newsOnly?switchTo('feed'):own()}>← Назад</button><Composer news={newsOnly} done={()=>newsOnly?switchTo('feed'):own()}/>
     </>:<>
       {mode==='profile'&&profile&&<ProfileCard profile={profile} mine={mine} write={write} edit={()=>show('edit')} customize={()=>show('custom')} message={()=>{talk(profile);show('chat');window.scrollTo(0,0)}}/>}
-      {mode==='feed'&&<><div className="az-feed-head"><div><h3>{newsOnly?'От создателя':'Публикации водителей'}</h3><small>{newsOnly?'Обновления, объявления и жизнь проекта':'Ваши публикации находятся в личном профиле.'}</small></div>{(!newsOnly||user?.owner)&&<button className="btn primary" onClick={write}><Plus size={17}/>{newsOnly?'Новость':'Пост'}</button>}</div>
+      {mode==='feed'&&<><div className="az-feed-head"><div><h3>{newsOnly?'От создателя':'Публикации водителей'}</h3><small>{newsOnly?'Обновления, объявления и жизнь проекта':'Все опубликованные записи, включая ваши. Старые материалы доступны ниже.'}</small></div>{(!newsOnly||user?.owner)&&<button className="btn primary" onClick={write}><Plus size={17}/>{newsOnly?'Новость':'Пост'}</button>}</div>
       {!newsOnly&&<form className="line-form" onSubmit={e=>{e.preventDefault();setSearch(query);void load(undefined,undefined,query)}}><input placeholder="Поиск постов, текста или номера" aria-label="Поиск постов" value={query} onChange={e=>setQuery(e.target.value)}/><button className="btn secondary" aria-label="Найти пост"><Search size={18}/></button></form>}</>}
-      {mode==='profile'&&<h3>{target===mine?'Мои публикации':'Публикации водителя'}</h3>}
-      {!loading&&(!target||profile)&&feed?.posts.map(p=><PostCard key={p.id} post={p} mine={mine} visit={visit} setup={setup} reload={()=>void load(target)}/>)}
+      {mode==='profile'&&<><h3>{target===mine?'Мои публикации':'Публикации водителя'}</h3><form className="line-form" onSubmit={e=>{e.preventDefault();setSearch(query);void load(target,undefined,query)}}><input placeholder="Поиск в публикациях профиля" aria-label="Поиск в публикациях профиля" value={query} onChange={e=>setQuery(e.target.value)}/><button className="btn secondary" aria-label="Найти пост"><Search size={18}/></button></form></>}
+      {!loading&&(!target||profile)&&feed?.posts.map(p=><PostCard key={p.id} post={p} mine={mine} visit={visit} setup={setup} reload={()=>void load(target,undefined,search,true)}/>)}
       {(loading||!feed)&&!failure&&<p role="status">Загружаем…</p>}
       {!loading&&feed&&!feed.posts.length&&<div className="blank"><MessageCircle/><h3>{search?'Ничего не найдено':newsOnly?'Новостей пока нет':'Публикаций пока нет'}</h3><p>{target===mine?'Создайте свой первый пост.':newsOnly?'Здесь будут официальные новости AutoZar1x.':'Новые публикации появятся здесь.'}</p></div>}
       {more&&!loading&&<button className="btn secondary" onClick={()=>load(target,feed?.posts.at(-1)?.id)}>Показать ещё</button>}

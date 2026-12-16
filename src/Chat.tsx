@@ -1,18 +1,18 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, Send, ShieldOff, MessageCircle } from 'lucide-react'
 import { useSignal } from './signals.ts'
-import { Avatar } from './Driver.tsx'
+import { Avatar, Verified } from './Driver.tsx'
 import { useApp } from './context.ts'
 import { ping } from './connection.ts'
 export type Person = { nickname: string; slug: string; avatar?: string; owner?: boolean }
 export function Identity({ person: p, compact = false }: { person: Person; compact?: boolean }) {
   return (
     <span className="identity">
-      <Avatar name={p.nickname} photo={p.avatar} />
+      <span className="az-avatar-verified"><Avatar name={p.nickname} photo={p.avatar} />{p.owner&&<Verified size={16}/>}</span>
       <span>
         <b translate="no">
           {compact ? '@' + (p.owner ? 'Zar1x' : p.slug) : p.nickname}{' '}
-          {p.owner && <span className="owner-mark">OWNER</span>}
+          {p.owner && <Verified size={17}/>}
         </b>
         {!compact && <small translate="no">@{p.owner ? 'Zar1x' : p.slug}</small>}
       </span>

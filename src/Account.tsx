@@ -368,7 +368,7 @@ export function Profile() {
           )}
           <b className="row-main tier-label">
             {user?.owner ? (
-              <span className="owner-mark">OWNER</span>
+              <span className="az-verified-sender">Официальный аккаунт · бессрочный доступ</span>
             ) : plan === 'Free' ? (
               'Тарифы и промокоды'
             ) : (
