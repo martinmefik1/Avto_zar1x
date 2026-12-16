@@ -1414,3 +1414,25 @@ html[data-installed='true'] dialog:not(.intro-overlay):not(.signal) {
 .az-service-tabs button{border:1px solid var(--line);border-radius:10px;padding:8px;color:var(--muted);display:flex;justify-content:space-between;gap:4px}
 .az-service-tabs button[aria-pressed=true]{color:var(--lime);border-color:var(--lime);background:var(--soft)}
 .az-mileage-chart h3,.az-estimate-intro h3{margin:0 0 8px}.az-mileage-chart svg{width:100%;display:block;margin:10px 0}.az-estimate-intro p{line-height:1.65}
+
+/* Subscription-specific local UI preferences. */
+html[data-background='graphite']{--bg:#181a1d;--panel:#22252a;--soft:#292c32;--line:#3a3e45}
+html[data-background='midnight']{--bg:#080c17;--panel:#12192b;--soft:#1a2539;--line:#27354d}
+html[data-background='graphite'] body,html[data-background='midnight'] body{background:var(--bg)}
+html[data-background='graphite'] .card,html[data-background='midnight'] .card{background:var(--panel)}
+html[data-corners='square']{--radius:10px}
+html[data-corners='round']{--radius:30px}
+html[data-corners='square'] .card,html[data-corners='square'] .btn,html[data-corners='square'] dialog{border-radius:10px}
+html[data-corners='round'] .card,html[data-corners='round'] .btn,html[data-corners='round'] dialog{border-radius:30px}
+html[data-density='compact']{--gap:12px}
+html[data-density='compact'] .panel{padding:12px}
+html[data-density='compact'] .row{padding-block:8px;min-height:44px}
+html[data-density='compact'] .settings-sections button{padding-block:9px}
+html[style*='--az-accent'] .btn.primary{background:var(--az-accent);color:#10141a;border-color:var(--az-accent)}
+html[style*='--az-accent'] .hub a[aria-current],html[style*='--az-accent'] .text-button.lime{color:var(--az-accent)}
+.az-appearance-preview{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px;display:grid;gap:8px}
+.az-appearance-preview>span:first-child,.az-appearance-preview small{color:var(--muted);font-size:12px}
+.az-appearance-preview strong{font-size:21px;color:var(--lime)}
+.options .az-appearance-colors{display:flex;flex-wrap:wrap;gap:10px;background:transparent;padding:4px}
+.options .az-appearance-colors button{width:38px;height:38px;min-height:38px;border-radius:50%;border:2px solid transparent;display:grid;place-items:center;padding:0;color:#10141a;flex:none}
+.options .az-appearance-colors button[aria-pressed=true]{border-color:white;outline:2px solid var(--lime)}

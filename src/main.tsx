@@ -43,7 +43,7 @@ import './premium.css'
 import { Contacts } from './Support.tsx'
 import { NotificationPrompt, SupportAlert, useUnread } from './Inbox.tsx'
 import { allowed, ping } from './connection.ts'
-import { Cookies, SupportPage } from './Preferences.tsx'
+import { Cookies, SupportPage, setAppearanceTier } from './Preferences.tsx'
 
 import './polish.css'
 import { labelPlan, paidTier, TierIcon } from './Tier.tsx'
@@ -233,6 +233,7 @@ function App() {
   const [revision, refreshPlan] = useState(0)
   const plan = planFor(user)
   const pro = plan === 'Pro'
+  useEffect(()=>{setAppearanceTier(plan,!!user?.owner)},[plan,user?.owner])
   useEffect(() => {
     if (!user || plan === 'Free') return
     const expires = plan === 'Pro' ? user.proUntil : plan === 'Lite' ? user.liteUntil || 0 : user.goUntil

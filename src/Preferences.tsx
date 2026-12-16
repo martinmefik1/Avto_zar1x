@@ -21,6 +21,7 @@ import {
   ShieldOff,
 } from 'lucide-react'
 import { useApp, type Popup } from './context.ts'
+import type { Plan } from '../shared/model.ts'
 import { mediaRoot, pagesBuild } from './runtime.ts'
 import { Contacts } from './Support.tsx'
 import { Field } from './EntryForm.tsx'
@@ -58,11 +59,28 @@ function pref(name: string, v: string) {
   if (localStorage.getItem(consent) === 'yes') setCookie(name, v)
   initPrefs()
 }
+let appearanceTier: Plan|'OWNER'='Free'
+const appearanceKeys=['accent','density','corners','background','customAccent'] as const
+const accentColors:Record<string,string>={lime:'#bdff4c',blue:'#69acff',violet:'#b194ff',red:'#ff777c',orange:'#ffb257',teal:'#53d4d1',gold:'#ffd36b'}
+export function setAppearanceTier(plan:Plan, owner=false){
+  appearanceTier=owner?'OWNER':plan
+  initPrefs()
+}
 export function initPrefs() {
   const el = document.documentElement
   el.dataset.motion = readPref('motion') === 'off' ? 'off' : 'on'
   el.dataset.size = readPref('size') === 'big' ? 'big' : 'normal'
   el.lang = readPref('lang') === 'be' ? 'be' : 'ru'
+  const full=appearanceTier==='Pro'||appearanceTier==='OWNER'
+  const go=full||appearanceTier==='Go'
+  const key=readPref('accent')||'lime'
+  const custom=readPref('customAccent')||''
+  const color=appearanceTier==='OWNER'&&key==='custom'&&/^#[0-9a-f]{6}$/i.test(custom)?custom:go&&(full||['lime','blue','violet'].includes(key))?(accentColors[key]||accentColors.lime):accentColors.lime
+  el.style.setProperty('--lime',color)
+  el.style.setProperty('--az-accent',color)
+  el.dataset.density=full&&readPref('density')==='compact'?'compact':'normal'
+  el.dataset.corners=full&&readPref('corners')==='square'?'square':full&&readPref('corners')==='round'?'round':'normal'
+  el.dataset.background=appearanceTier==='OWNER'&&readPref('background')==='midnight'?'midnight':full&&readPref('background')==='graphite'?'graphite':'default'
 }
 initPrefs()
 export const legal = (name: string) => mediaRoot + 'legal/' + name + '.html'
@@ -72,12 +90,12 @@ export function Cookies({ settings = false }: { settings?: boolean }) {
   function choose(value: string) {
     set(value)
     localStorage.setItem(consent, value)
-    for (const name of ['lang', 'motion', 'size']) {
+    for (const name of ['lang', 'motion', 'size',...appearanceKeys]) {
       const now = readPref(name)
       if (now) sessionStorage.setItem('az_' + name, now)
       setCookie(
         name,
-        value === 'yes' ? now || (name === 'lang' ? 'ru' : name === 'motion' ? 'on' : 'normal') : '',
+        value === 'yes' ? now || '' : '',
       )
     }
   }
@@ -140,6 +158,9 @@ export function SettingsRows() {
 }
 export function Choices({ language = false }: { language?: boolean }) {
   const [, redraw] = useState(0)
+  const {plan,user,open}=useApp()
+  const full=plan==='Pro'||!!user?.owner
+  const go=full||plan==='Go'
   function change(k: string, v: string) {
     pref(k, v)
     redraw((n) => n + 1)
@@ -176,6 +197,13 @@ export function Choices({ language = false }: { language?: boolean }) {
             {option('size', 'normal', 'Обычный', 'normal')}
             {option('size', 'big', 'Увеличенный', 'normal')}
           </div>
+          <div className="az-appearance-preview"><span>Предпросмотр</span><strong>AutoZar1x</strong><small>Ваш стиль, ваш автомобиль</small><span className="btn primary">Основная кнопка</span></div>
+          <b>Акцентный цвет · Go</b>
+          {go?<div className="az-appearance-colors">{Object.entries(accentColors).filter(([k])=>full||['lime','blue','violet'].includes(k)).map(([k,color])=><button key={k} aria-label={k} title={k} aria-pressed={(readPref('accent')||'lime')===k} style={{background:color}} onClick={()=>change('accent',k)}>{(readPref('accent')||'lime')===k&&<Check size={18}/>}</button>)}</div>:<button className="btn secondary" onClick={()=>open({type:'pro',tier:'Go'})}>Открыть настройки Go</button>}
+          <b>Расширенное оформление · Pro</b>
+          {full?<><small>Плотность интерфейса</small><div>{option('density','normal','Стандартная','normal')}{option('density','compact','Компактная','normal')}</div><small>Форма карточек</small><div>{option('corners','normal','Стандартная','normal')}{option('corners','square','Строгая','normal')}{option('corners','round','Мягкая','normal')}</div><small>Фон</small><div>{option('background','default','Классический','default')}{option('background','graphite','Графитовый','default')}</div></>:<button className="btn secondary" onClick={()=>open({type:'pro',tier:'Pro'})}>Открыть настройки Pro</button>}
+          {user?.owner&&<><b>Эксклюзивно для OWNER</b><div>{option('background','midnight','Ночной фон','default')}</div><Field title="Свой акцентный цвет"><input type="color" value={/^#[0-9a-f]{6}$/i.test(readPref('customAccent')||'')?readPref('customAccent')!:'#bdff4c'} onChange={e=>{pref('customAccent',e.target.value);change('accent','custom')}}/></Field><small>Произвольный цвет для интерфейса владельца.</small></>}
+          <button className="text-button" onClick={()=>{for(const k of appearanceKeys)pref(k,'');redraw(n=>n+1)}}>Сбросить оформление</button><small>Оформление сохраняется на этом устройстве. После окончания тарифа недоступные параметры отключаются.</small>
         </>
       )}
     </div>
