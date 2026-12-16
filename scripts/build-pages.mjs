@@ -23,13 +23,15 @@ const published = html
     '<head>',
     `<head>
     <meta name="referrer" content="no-referrer" />
+    <link rel="canonical" href="https://autozar1x.ru/" />
+    <meta property="og:url" content="https://autozar1x.ru/" />
     <meta http-equiv="Content-Security-Policy" content="${policy}" />`,
   )
   .replaceAll('./assets/', './site/assets/')
   .replace('./icon.svg', './public/icon.svg')
   .replace('./icon-180.png', './public/icon-180.png?v=2')
   .replace('./startup.js', './public/startup.js')
-  .replace('./app.webmanifest', './public/app.webmanifest?v=2')
+  .replace('./app.webmanifest', './public/app.webmanifest?v=3')
 if (!published.includes('src="./site/assets/') || !published.includes('href="./public/icon.svg"')) {
   throw new Error('Unexpected Vite output. Check the asset paths before publishing.')
 }

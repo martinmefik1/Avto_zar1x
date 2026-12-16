@@ -875,7 +875,7 @@ export function SupportReset(){
   }
   const telegram='https://t.me/AutoZar1xAdminBot'
   return <div className="stack support-reset">
-    <div className="support-feature"><h2>Восстановление доступа</h2><p>Выберите удобный способ восстановления. Кодовое слово и код из Telegram — независимые варианты.</p></div>
+    <div className="support-feature"><h2>Восстановление доступа</h2><p>Выберите удобный способ восстановления. Кодовое слово и код из Telegram — независимые варианты.</p><small>Если запрос был создан на старом адресе GitHub, создайте новый запрос здесь. Код привязан к браузеру и адресу сайта.</small></div>
     <div className="auth-tabs az-reset-method"><button type="button" aria-pressed={method==='telegram'} disabled={busy} onClick={()=>{setMethod('telegram');setCheckedCode('')}}>Код из Telegram</button><button type="button" aria-pressed={method==='word'} disabled={busy} onClick={()=>{setMethod('word');setCheckedCode('')}}>Кодовое слово</button></div>
     {method==='word'?<form key="word" className="stack" onSubmit={e=>{e.preventDefault();const fd=new FormData(e.currentTarget),password=String(fd.get('password')),word=String(fd.get('word')||'').trim();if(password!==fd.get('repeat'))return toast('Пароли не совпадают.');void run(async()=>{
       const result=await (await import('./cloud.ts')).signIn(false,email.trim().toLowerCase(),password,garage,undefined,word)

@@ -257,7 +257,7 @@ export function NotificationPrompt() {
   },[id])
   if(!id||!show)return null
   const dismiss=()=>{localStorage.setItem('az-notify-prompt-'+id,'later');setShow(false)}
-  return <aside className="az-notify-prompt" role="region" aria-label="Включить уведомления"><BellRing size={24}/><div><b>Не пропускайте важное</b><p>Сообщения, новости аккаунта и напоминания о ТО.</p></div><div className="actions"><button className="btn secondary" onClick={dismiss}>Позже</button><button className="btn primary" disabled={busy} onClick={async()=>{
+  return <aside className="az-notify-prompt" role="region" aria-label="Включить уведомления"><BellRing size={24}/><div><b>Не пропускайте важное</b><p>Сообщения, новости аккаунта и напоминания о ТО. На новом домене разрешите уведомления заново.</p></div><div className="actions"><button className="btn secondary" onClick={dismiss}>Позже</button><button className="btn primary" disabled={busy} onClick={async()=>{
     setBusy(true)
     try{
       if(await Notification.requestPermission()!=='granted'){dismiss();return}

@@ -2,13 +2,13 @@
 
 Бортжурнал для водителей в России и Беларуси. История работ, расходы, напоминания о ТО, публичные профили и общение.
 
-[Открыть AutoZar1x](https://martinmefik1.github.io/Avto_zar1x/?v=13) · [Посмотреть 3D-заставку](https://martinmefik1.github.io/Avto_zar1x/?v=13#intro) · [Полезное](https://martinmefik1.github.io/Avto_zar1x/?v=13#useful) · [Поддержка](https://martinmefik1.github.io/Avto_zar1x/?v=13#support)
+[Открыть AutoZar1x](https://autozar1x.ru/) · [Посмотреть 3D-заставку](https://autozar1x.ru/#intro) · [Полезное](https://autozar1x.ru/#useful) · [Поддержка](https://autozar1x.ru/#support)
 
 При первом посещении без прямой ссылки на раздел открывается заставка с объёмным логотипом AutoZar1x и оригинальным стереозвуком. Заставка длится 10 секунд, в ней три анимированных преимущества и звук без диктора, разрешение 1920 × 1080 при 60 кадрах/с. Первое воспроизведение начинается без звука с учётом правил браузеров. Можно сразу перейти на сайт, включить звук или повторить просмотр в **Профиль → О проекте**. Режим уменьшенного движения отключает автоматический старт. Если MP4 не открылся, остаётся статичная обложка с кнопкой перехода.
 
 Создатель AutoZar1x — [@zarix_pro на YouTube](https://youtube.com/@zarix_pro?si=jyfzdo8BPskD7wIH).
 
-[Личный гараж](https://martinmefik1.github.io/Avto_zar1x/?v=13) работает с Supabase. На стартовом экране нажмите **Добавить свой автомобиль** и выберите регистрацию или вход. По кнопке **Демо-режим** без регистрации откроется вымышленная BMW 320i. После выхода из демо или перезагрузки пример скрыт.
+[Личный гараж](https://autozar1x.ru/) работает с Supabase. На стартовом экране нажмите **Добавить свой автомобиль** и выберите регистрацию или вход. По кнопке **Демо-режим** без регистрации откроется вымышленная BMW 320i. После выхода из демо или перезагрузки пример скрыт.
 
 ![Стартовый экран AutoZar1x](docs/welcome.jpg)
 
@@ -151,9 +151,9 @@ npm start
 
 ### СБП через ЮKassa в облачной версии
 
-Облачная функция `sbp` создаёт платёж за 30 или 365 дней и проверяет его через API ЮKassa при возврате из банка и получении уведомления. Суммы задаёт сервер. Повторный вызов для оплаченного заказа не выдаёт дни снова. Боевой режим заблокирован на github.io. Для переноса используйте сборку `build:pages` на коммерческом HTTPS-хостинге и ту же базу. На новом домене потребуется один раз войти. Хранилище браузера привязано к домену.
+Облачная функция `sbp` создаёт платёж за 30 или 365 дней и проверяет его через API ЮKassa при возврате из банка и получении уведомления. Суммы задаёт сервер. Повторный вызов для оплаченного заказа не выдаёт дни снова. Боевой режим заблокирован на GitHub Pages, включая собственный домен autozar1x.ru. Для переноса используйте сборку `build:pages` на коммерческом HTTPS-хостинге и ту же базу. На новом домене потребуется один раз войти. Хранилище браузера привязано к домену.
 
-В Secrets Supabase указываются `APP_URL` с путём сайта, `APP_ORIGIN` без пути, `YOOKASSA_SHOP_ID` и `YOOKASSA_SECRET_KEY`. Для теста задайте `YOOKASSA_MODE=test` и ID отдельного тестового аккаунта в `YOOKASSA_TEST_USER_ID`. Зарегистрируйте в ЮKassa события `payment.succeeded` и `payment.canceled` по адресу `https://dprtswpgpiooxwqolqvn.supabase.co/functions/v1/sbp/webhook`. Перед включением `live` проверьте тестовую оплату, отмену и повтор уведомления, выдачу чеков, оферту и обработку персональных данных. Здесь нет автоматических возвратов, фискализации и регулярного списания средств.
+Для текущего размещения основной адрес закреплён в функции `sbp` как `https://autozar1x.ru/`, а функция `account` разрешает новый origin. При переезде на коммерческий хостинг пересмотрите эту конфигурацию. В Secrets Supabase указываются `YOOKASSA_SHOP_ID` и `YOOKASSA_SECRET_KEY`. Для теста задайте `YOOKASSA_MODE=test` и ID отдельного тестового аккаунта в `YOOKASSA_TEST_USER_ID`. Зарегистрируйте в ЮKassa события `payment.succeeded` и `payment.canceled` по адресу `https://dprtswpgpiooxwqolqvn.supabase.co/functions/v1/sbp/webhook`. Перед включением `live` проверьте тестовую оплату, отмену и повтор уведомления, выдачу чеков, оферту и обработку персональных данных. Здесь нет автоматических возвратов, фискализации и регулярного списания средств.
 
 ### Оплата через ЮKassa в отдельной версии Node.js
 
@@ -179,7 +179,7 @@ npm run test:e2e
 
 ## Архивный ролик «До моря»
 
-[Сценарий и раскадровка по кадрам (PDF)](docs/AutoZar1x-storyboard.pdf) · [Архив в 4K](https://martinmefik1.github.io/Avto_zar1x/public/intro/road-4k.mp4)
+[Сценарий и раскадровка по кадрам (PDF)](docs/AutoZar1x-storyboard.pdf) · [Архив в 4K](https://autozar1x.ru/public/intro/road-4k.mp4)
 
 3D-модель [Car Concept](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept), Eric Chadwick © 2024 Darmstadt Graphics Group GmbH, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Геометрия адаптирована. Материалы, сцена, ткань, камера и свет созданы для ролика. Локальный синтез речи Supertonic. Две компоновки по 60 секунд с собственным музыкальным сопровождением и русскими титрами.
 
@@ -195,3 +195,8 @@ npm run test:e2e
 - [Aerial View of Coastal Road and Crashing Waves](https://www.pexels.com/video/aerial-view-of-coastal-road-and-crashing-waves-30203473/) — Toàn BDS
 - [Oil Filter Replacement in Car Engine](https://www.pexels.com/video/oil-filter-replacement-in-car-engine-41531980/) — iddea photo
 - [Point of View of a Car Driving along the Road at Sunset ](https://www.pexels.com/video/point-of-view-of-a-car-driving-along-the-road-at-sunset-15341118/) — Dimitri Baret
+
+
+### Переход на autozar1x.ru
+
+Основной адрес: https://autozar1x.ru/. База и существующие аккаунты не меняются. В новом домене войдите заново; локальные черновики, разрешения браузера и старые заявки восстановления не переносятся между origin. Для восстановления создайте новый запрос на новом домене. На iPhone установите веб-приложение с нового адреса и заново разрешите уведомления. В панели Supabase Authentication → URL Configuration установите Site URL `https://autozar1x.ru/` и разрешите этот точный адрес для redirect. Старый адрес оставьте только на переходный период. Боевые платежи остаются отключёнными до переезда с GitHub Pages.

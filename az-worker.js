@@ -32,6 +32,10 @@ self.addEventListener('notificationclick', (event) => {
   event.waitUntil(
     (async () => {
       const scope = new URL(self.registration.scope)
+      if (scope.origin === 'https://martinmefik1.github.io' || scope.origin === 'https://www.autozar1x.ru') {
+        await self.clients.openWindow('https://autozar1x.ru/?inbox=1')
+        return
+      }
       const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
       const active = windows.find((c) => new URL(c.url).pathname === scope.pathname)
       if (active) {
