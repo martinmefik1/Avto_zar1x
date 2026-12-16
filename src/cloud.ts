@@ -235,11 +235,48 @@ async function load(id: string) {
     : snapshot(id, { selected: '', cars: [] }, 0)
 }
 
+async function needsMfa(){
+  const {data,error}=await client.auth.mfa.getAuthenticatorAssuranceLevel()
+  if(error)throw Error('Не удалось проверить второй фактор. Повторите вход.')
+  return data.nextLevel==='aal2'&&data.currentLevel!=='aal2'
+}
+export async function completeMfa(code:string){
+  const {data,error}=await client.auth.mfa.listFactors()
+  const factor=data?.totp.find(f=>f.status==='verified')
+  if(error||!factor||!/^\d{6}$/.test(code))throw Error('Введите шестизначный код из приложения.')
+  const result=await client.auth.mfa.challengeAndVerify({factorId:factor.id,code})
+  if(result.error)throw Error('Код неверный или устарел. Попробуйте новый.')
+  const resultSnapshot=await resume()
+  if(!resultSnapshot)throw Error('Не удалось завершить вход.')
+  return resultSnapshot
+}
+export async function ownerMfaStatus(){
+  await sessionForOwner()
+  if(!current?.owner)throw Error('Недоступно')
+  const {data,error}=await client.auth.mfa.listFactors()
+  if(error)throw Error('Не удалось проверить настройки защиты.')
+  return data.totp.some(f=>f.status==='verified')
+}
+export async function ownerMfaEnroll(){
+  await sessionForOwner()
+  if(!current?.owner||await ownerMfaStatus())throw Error('Доступно только владельцу без второго фактора.')
+  const {data,error}=await client.auth.mfa.enroll({factorType:'totp',friendlyName:'AutoZar1x '+Date.now(),issuer:'AutoZar1x'})
+  if(error)throw Error('Не удалось создать второй фактор. Проверьте настройки Supabase.')
+  return {id:data.id,secret:data.totp.secret}
+}
+export async function ownerMfaConfirm(id:string,code:string){
+  await sessionForOwner()
+  if(!current?.owner||!/^\d{6}$/.test(code))throw Error('Введите шестизначный код.')
+  const {error}=await client.auth.mfa.challengeAndVerify({factorId:id,code})
+  if(error)throw Error('Код неверный или устарел.')
+  await client.auth.signOut({scope:'others'})
+}
 export async function resume() {
   const {
     data: { session },
   } = await client.auth.getSession()
   if (!session) return null
+  if(await needsMfa())return null
   const id = session.user.id
   try {
     await openKey(session.access_token, id)
@@ -280,6 +317,7 @@ export async function signIn(
   if (error || !data.user) throw Error('Не удалось открыть сессию. Попробуйте войти ещё раз.')
   const id = data.user.id
   rememberAddress(id, email)
+  if(await needsMfa())throw Error('AZ_MFA_REQUIRED')
   try {
     await openKey(tokens.access_token, id, invite)
     const snapshot =
@@ -318,6 +356,13 @@ export async function changePassword(email: string, password: string, next: stri
   const prior = await sessionForOwner()
   const old = await derive(email, password)
   const updated = await derive(email, next)
+  if(current?.owner&&(await client.auth.mfa.getAuthenticatorAssuranceLevel()).data?.currentLevel==='aal2'){
+    const {error}=await client.auth.updateUser({password:updated.credential,current_password:old.credential})
+    if(error)throw Error('Не удалось изменить пароль. Проверьте текущий пароль и почту.')
+    await client.auth.signOut({scope:'others'})
+    rememberAddress(prior.user.id,email)
+    return localStorage.getItem('az-mask-'+prior.user.id)!
+  }
   const tokens = await callAccount(
     { action: 'password', ...old, next: updated.credential },
     prior.access_token,

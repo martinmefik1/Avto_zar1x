@@ -36,6 +36,8 @@ export function Auth({
   const [byWord, useWord] = useState(false)
   const [reset, setReset] = useState(false)
   const [email, setEmail] = useState('')
+  const [mfa,setMfa]=useState(false)
+  const [otp,setOtp]=useState('')
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const fd = new FormData(event.currentTarget)
@@ -74,13 +76,14 @@ export function Auth({
         selected: cars.find((c) => c.id === garage.selected)?.id ?? cars[0]?.id ?? '',
       }
       const result = pagesBuild
-        ? await (await import('./cloud.ts')).signIn(register, address, password, initial, code, word, invite, slug, nickname)
+        ? await (await import('./cloud.ts')).signIn(register, address, password, initial, code, word, invite, slug, nickname).catch(e=>{if(e instanceof Error&&e.message==='AZ_MFA_REQUIRED'){setMfa(true);return null}throw e})
         : await api<Snapshot>(register ? 'register' : 'login', {
             email: address,
             password,
             name: garage.profile?.name || 'Водитель',
             garage: register ? initial : undefined,
           })
+      if(!result)return
       if (register) localStorage.removeItem('autozar1x-guest-v1')
       const add = thenCar && !result.garage.cars.some((c) => c.id !== demoId)
       const needsCode = pagesBuild && (register || reset)
@@ -108,6 +111,7 @@ export function Auth({
       if (needsCode) toast('Не удалось получить резервный код. Выпустите новый в профиле.')
     })
   }
+  if(mfa)return <form className="stack az-mfa" onSubmit={e=>{e.preventDefault();void run(async()=>{const result=await (await import('./cloud.ts')).completeMfa(otp);account(result,true);toast('Вход подтверждён')})}}><h3>Подтверждение входа</h3><p>Введите одноразовый код из приложения-аутентификатора.</p><Field title="Код из 6 цифр"><input inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} value={otp} onChange={e=>setOtp(e.target.value.replace(/\D/g,''))} required/></Field><button className="btn primary" disabled={busy||otp.length!==6}>Подтвердить</button><button type="button" className="text-button" onClick={()=>{setMfa(false);setOtp('')}}>Назад</button></form>
   return (
     <>
       {thenCar && (

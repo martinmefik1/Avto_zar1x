@@ -319,6 +319,14 @@ function when(v: string) {
     timeStyle: 'short',
   })
 }
+function OwnerMfa(){
+  const {run,busy,toast}=useApp()
+  const [enabled,setEnabled]=useState<boolean>()
+  const [setup,setSetup]=useState<{id:string;secret:string}>()
+  const [otp,setOtp]=useState('')
+  useEffect(()=>{void import('./cloud.ts').then(c=>c.ownerMfaStatus()).then(setEnabled).catch(()=>{})},[])
+  return <section className="secure-box stack az-mfa"><h3>Двухфакторная защита владельца</h3><p>{enabled?'Включена. При новом входе нужен одноразовый код.':'Подключите приложение-аутентификатор. Второй фактор станет обязательным только после проверки кода.'}</p>{enabled===false&&!setup&&<button className="btn secondary" disabled={busy} onClick={()=>void run(async()=>{setSetup(await (await import('./cloud.ts')).ownerMfaEnroll())})}>Настроить 2FA</button>}{setup&&<form className="stack" onSubmit={e=>{e.preventDefault();void run(async()=>{await (await import('./cloud.ts')).ownerMfaConfirm(setup.id,otp);setSetup(undefined);setOtp('');setEnabled(true);toast('Двухфакторная защита активирована')})}}><p>В приложении «Пароли» на iPhone или другом аутентификаторе добавьте ключ настройки для AutoZar1x. Сохраните резервную копию ключа в защищённом месте.</p><code className="az-mfa-secret">{setup.secret}</code><button type="button" className="btn secondary" onClick={()=>void navigator.clipboard.writeText(setup.secret).then(()=>toast('Ключ скопирован'))}>Скопировать ключ настройки</button><Field title="Код из приложения"><input value={otp} onChange={e=>setOtp(e.target.value.replace(/\D/g,''))} inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required/></Field><button className="btn primary" disabled={busy||otp.length!==6}>Включить защиту</button></form>}</section>
+}
 export function Security({ devices = false }: { devices?: boolean }) {
   const { user, run, busy, open, toast } = useApp()
   const [data, set] = useState<SecurityData>()
@@ -400,6 +408,7 @@ export function Security({ devices = false }: { devices?: boolean }) {
         <ChevronRight size={18} />
       </button>
       {error && <p>{error}</p>}
+      {user.owner&&<OwnerMfa/>}
       <details className="secure-box password-change">
         <summary>
           <LockKeyhole /> Изменить пароль
@@ -447,6 +456,7 @@ export function Security({ devices = false }: { devices?: boolean }) {
               required
             />
           </Field>
+          {user.owner&&<button type="button" className="btn secondary" onClick={e=>{const form=e.currentTarget.form;if(!form)return;const value=Array.from(crypto.getRandomValues(new Uint8Array(24)),x=>x.toString(16).padStart(2,'0')).join('')+'!Az9';const a=form.elements.namedItem('new') as HTMLInputElement,b=form.elements.namedItem('repeat') as HTMLInputElement;a.value=value;b.value=value;a.type='text';void navigator.clipboard.writeText(value).then(()=>toast('Новый пароль скопирован. Сохраните его перед сменой.')).catch(()=>toast('Сохраните новый пароль из поля перед сменой.'))}}>Создать сложный пароль</button>}
           <Field title="Новый пароль">
             <input
               type="password"

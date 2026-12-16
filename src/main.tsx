@@ -549,6 +549,7 @@ function App() {
   }, [denied])
   function go(p: Page, f?: Kind | 'important') {
     if (lock.current) return
+    if (!user && socialPages.includes(p)) { open({type:'auth'}); return }
     setFilter(f)
     setPopup(null)
     setPage(p)
@@ -630,8 +631,8 @@ function App() {
     if (id === garage.selected || (await save({ ...garage, selected: id }, 'Автомобиль выбран')))
       go('overview')
   }
-  const current = car || hub.includes(page) ? page : 'welcome'
-  const social=socialPages.includes(page)
+  const current = !user && socialPages.includes(page) ? 'welcome' : car || hub.includes(page) ? page : 'welcome'
+  const social=socialPages.includes(current as Page)
   if (denied)
     return (
       <div className="splash denied">
@@ -745,10 +746,10 @@ function App() {
       ) : <>
       <Header page={current} exitDemo={exitDemo} />
       <main
-        className={social?'frame hub-page az-social-space':hub.includes(page) ? 'frame hub-page' : car ? 'frame' : 'frame start-page'}
+        className={social?'frame hub-page az-social-space':hub.includes(current as Page) ? 'frame hub-page' : car ? 'frame' : 'frame start-page'}
         key={current + car?.id + filter}
       >
-        {hub.includes(page) ? (
+        {hub.includes(current as Page) ? (
           <>
             <div className="hub-heading">
               <h1>{page === 'feed' ? 'Лента публикаций' : pages[page]}</h1>
