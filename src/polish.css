@@ -1274,3 +1274,7 @@ dialog:focus {
     animation: none;
   }
 }
+
+/* Match the left-aligned subscription label; keep the chevron on the right. */
+.tier-row .tier-label { align-items: flex-start; text-align: left; }
+.tier-row .tier-label > .owner-mark { align-self: flex-start; margin-inline: 0; }

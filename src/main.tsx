@@ -28,7 +28,7 @@ import {
   schedule,
 } from '../shared/model.ts'
 import { api, Store, pages, type Page, type Popup, useApp } from './context.ts'
-import { pagesBuild, mediaRoot } from './runtime.ts'
+import { pagesBuild, mediaRoot, closedBeta } from './runtime.ts'
 import { example } from './demo.ts'
 import { Intro, firstWatch } from './Intro.tsx'
 import { AboutVideo, Welcome, logoPath } from './Welcome.tsx'
@@ -584,7 +584,7 @@ function App() {
         )}
       </div>
     )
-  if (intro === 'first' && (!pagesBuild || !!user) && (!user || location.hash === '#intro')) {
+  if (intro === 'first' && (!closedBeta || !pagesBuild || !!user) && (!user || location.hash === '#intro')) {
     return (
       <Intro
         replay={false}
@@ -644,7 +644,7 @@ function App() {
           </filter>
         </defs>
       </svg>
-      {pagesBuild && !user ? (
+      {closedBeta && pagesBuild && !user ? (
         <main className="splash">
           <img alt="AutoZar1x" src={mediaRoot + 'icon.svg'} width="64" />
           <h1>AutoZar1x в разработке</h1>

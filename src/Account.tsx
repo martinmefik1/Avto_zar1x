@@ -1,7 +1,7 @@
 import { Contacts } from './Support.tsx'
 import { ScanLine } from 'lucide-react'
 import { SettingsRows, legal } from './Preferences.tsx'
-import { mediaRoot, pagesBuild } from './runtime.ts'
+import { mediaRoot, pagesBuild, closedBeta } from './runtime.ts'
 import { useEffect, useState, type FormEvent } from 'react'
 import {
   Play,
@@ -46,7 +46,7 @@ export function Auth({
     const nickname = String(fd.get('nickname') || '').trim()
     if (pagesBuild && register && (!/^[a-z0-9_]{3,24}$/.test(slug) || !nickname || !fd.has('sharing')))
       return toast('Создайте ID, заполните имя профиля и подтвердите публикацию.')
-    if (pagesBuild && register && !/^[a-f0-9]{32}$/.test(invite))
+    if (closedBeta && pagesBuild && register && !/^[a-f0-9]{32}$/.test(invite))
       return toast('Для регистрации нужен действующий код приглашения.')
     const word =
       pagesBuild && (register || (reset && byWord)) ? String(fd.get('word') || '').trim() : undefined
@@ -136,7 +136,7 @@ export function Auth({
               maxLength={240}
             />
           </Field>
-          {pagesBuild && !reset && (
+          {closedBeta && pagesBuild && !reset && (
             <Field title={register ? 'Код приглашения' : 'Код приглашения (если доступ ещё не открыт)'}>
               <input name="invite" type="password" autoComplete="off" minLength={32} maxLength={32} pattern="[a-fA-F0-9]{32}" required={register} />
             </Field>
@@ -353,7 +353,7 @@ export function Profile() {
           ) : (
             <TierIcon level={user?.owner ? 'OWNER' : plan} size={20} />
           )}
-          <b className="row-main">
+          <b className="row-main tier-label">
             {user?.owner ? (
               <span className="owner-mark">OWNER</span>
             ) : plan === 'Free' ? (
