@@ -13,3 +13,18 @@ test-results/
 
 # Kept in the separate backend checkout
 supabase/
+
+# Private keys, local auth state and deployment credentials
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+.npmrc
+.netrc
+**/.auth/
+**/storage-state.json
+**/storageState.json
+credentials.json
+service-account*.json
