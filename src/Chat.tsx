@@ -3,6 +3,7 @@ import { ArrowLeft, Send, ShieldOff, MessageCircle } from 'lucide-react'
 import { useSignal } from './signals.ts'
 import { Avatar } from './Driver.tsx'
 import { useApp } from './context.ts'
+import { ping } from './connection.ts'
 export type Person = { nickname: string; slug: string; avatar?: string; owner?: boolean }
 export function Identity({ person: p, compact = false }: { person: Person; compact?: boolean }) {
   return (
@@ -56,6 +57,7 @@ export function Chat({ to, choose }: { to?: Person; choose: (p?: Person) => void
   }
   useEffect(() => {
     update(undefined)
+    warn('')
     void load()
     return () => {
       n.current++
@@ -67,6 +69,7 @@ export function Chat({ to, choose }: { to?: Person; choose: (p?: Person) => void
   if (!to)
     return (
       <div className="stack threads">
+        {error && <button className="text-button" onClick={() => load()}>Повторить загрузку</button>}
         {error ||
           (!rows.length && (
             <div className="blank">
@@ -139,6 +142,7 @@ export function Chat({ to, choose }: { to?: Person; choose: (p?: Person) => void
               void run(async () => {
                 await api('message', { slug: to.slug, text })
                 el.reset()
+                ping('mail')
                 await load()
               })
             }}

@@ -261,10 +261,10 @@ function Notifications({ health = false }: { health?: boolean }) {
       ) : (
         <Empty icon={Bell}>Срочных напоминаний нет</Empty>
       )}
-      <button className="btn secondary full" onClick={() => go('service')}>
+      {health && <button className="btn secondary full" onClick={() => go('service')}>
         План обслуживания
         <ArrowRight size={17} />
-      </button>
+      </button>}
     </>
   )
 }

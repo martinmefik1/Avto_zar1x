@@ -431,14 +431,13 @@ export function Community({ feedOnly = false }: { feedOnly?: boolean } = {}) {
             Поиск
           </button>
           <button
-            disabled={!feed && !failure}
             aria-pressed={mode === 'chat'}
             onClick={() => {
-              if (setup()) {
-                seq.current++
-                talk(undefined)
-                show('chat')
-              }
+              seq.current++
+              setError('')
+              talk(undefined)
+              show('chat')
+              top()
             }}
           >
             Сообщения
@@ -467,7 +466,7 @@ export function Community({ feedOnly = false }: { feedOnly?: boolean } = {}) {
           </button>
         </p>
       )}
-      {!feed && !failure && <small role="status">Загружаем профиль…</small>}
+      {!feed && !failure && mode !== 'chat' && <small role="status">Загружаем профиль…</small>}
       {mode === 'chat' ? (
         <Chat to={chat} choose={talk} />
       ) : mode === 'edit' ? (
@@ -565,7 +564,7 @@ export function Community({ feedOnly = false }: { feedOnly?: boolean } = {}) {
             <article className="driver-card">
               <Identity person={profile} />
               <p translate="no">{profile.bio}</p>
-              {profile.slug !== mine && (
+              {profile.slug !== mine && !profile.owner && (
                 <button
                   className="text-button"
                   onClick={() => {

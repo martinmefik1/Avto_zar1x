@@ -88,9 +88,9 @@ async function unlock(box: Box, id: string) {
   }
 }
 
-async function openKey(token: string, id: string) {
+async function openKey(token: string, id: string, invite?: string) {
   const [{ key, proUntil, blocked }, access] = await Promise.all([
-    callAccount({ action: 'unlock' }, token),
+    callAccount({ action: 'unlock', ...(invite ? { invite } : {}) }, token),
     membership('status').catch(() => null),
   ])
   if (blocked?.until)
@@ -197,6 +197,9 @@ async function callAccount(body: Record<string, string>, token?: string) {
       limit: 'Слишком много попыток. Повторите через 15 минут.',
       invalid: 'Проверьте почту и пароль.',
       unauthorized: 'Сессия закончилась. Войдите снова.',
+      development: 'AutoZar1x в разработке. Доступ только по приглашению.',
+      profile: 'Заполните профиль и выберите допустимый ID.',
+      taken: 'Этот ID уже занят. Выберите другой.',
     }
     throw Error(msgs[data.result] || 'Сервис входа временно недоступен.')
   }
@@ -244,6 +247,7 @@ export async function resume() {
     return await load(id)
   } catch (e) {
     current = undefined
+    if (e instanceof Error && e.message.startsWith('AutoZar1x в разработке')) { await client.auth.signOut({ scope: 'local' }); return null }
     throw e
   }
 }
@@ -255,12 +259,15 @@ export async function signIn(
   initial: Garage,
   code?: string,
   word?: string,
+  invite?: string,
+  slug?: string,
+  nickname?: string,
 ) {
   const { digest, credential } = await derive(email, password)
   const tokens = await callAccount({
     ...(word ? { word: await wordProof(word) } : {}),
     action: code || (!register && word) ? 'reset' : register ? 'register' : 'login',
-    ...(register ? { consent: '2026-12-16' } : {}),
+    ...(register ? { consent: '2026-12-16', invite: invite || '', slug: slug || '', nickname: nickname || '' } : {}),
     digest,
     credential,
     ...(code ? { code: code.toLowerCase().replace(/[-\s]/g, '') } : {}),
@@ -273,7 +280,7 @@ export async function signIn(
   const id = data.user.id
   rememberAddress(id, email)
   try {
-    await openKey(tokens.access_token, id)
+    await openKey(tokens.access_token, id, invite)
     const snapshot =
       register && (initial.profile || initial.cars.length)
         ? await storeGarage(initial, 0).catch(async (e) => {

@@ -147,14 +147,14 @@ function Header({ page, exitDemo }: { page: Page | 'welcome'; exitDemo: () => vo
               <ChevronDown size={16} />
             </button>
             {user && (user.owner || plan !== 'Free') && (
-              <button
+              <span
                 className={'rank-pin rank-' + (user.owner ? 'owner' : plan)}
                 title={user.owner ? 'OWNER' : labelPlan(plan)}
                 aria-label={user.owner ? 'OWNER' : labelPlan(plan)}
-                onClick={() => open({ type: 'pro' })}
+                style={{ pointerEvents: 'none' }}
               >
                 <TierIcon level={user.owner ? 'OWNER' : plan} size={14} />
-              </button>
+              </span>
             )}
           </div>
         </div>
@@ -264,7 +264,7 @@ function App() {
     setStack((old) => old.slice(0, -1))
   }
   function account(data: Snapshot | null, entering = false) {
-    if (data && entering) {
+    if (entering) {
       history.replaceState(null, '', location.pathname + '#overview')
       setPage('overview')
       setFilter(undefined)
@@ -584,7 +584,7 @@ function App() {
         )}
       </div>
     )
-  if (intro === 'first' && (!user || location.hash === '#intro')) {
+  if (intro === 'first' && (!pagesBuild || !!user) && (!user || location.hash === '#intro')) {
     return (
       <Intro
         replay={false}
@@ -644,6 +644,16 @@ function App() {
           </filter>
         </defs>
       </svg>
+      {pagesBuild && !user ? (
+        <main className="splash">
+          <img alt="AutoZar1x" src={mediaRoot + 'icon.svg'} width="64" />
+          <h1>AutoZar1x в разработке</h1>
+          <p>Проводим закрытое тестирование. Доступ пока только по приглашению.</p>
+          <button className="btn primary" onClick={() => open({ type: 'auth' })}>Войти</button>
+          <button className="btn secondary" onClick={() => open({ type: 'auth', register: true })}>Есть код приглашения</button>
+          <Contacts />
+        </main>
+      ) : <>
       <Header page={current} exitDemo={exitDemo} />
       <main
         className={hub.includes(page) ? 'frame hub-page' : car ? 'frame' : 'frame start-page'}
@@ -702,6 +712,7 @@ function App() {
         </footer>
       </main>
       {current !== 'welcome' && !popup && !intro && <Cookies />}
+      </>}
       {popup ? (
         <Modal key={popup.type} popup={popup} message={msg} />
       ) : (
