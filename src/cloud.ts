@@ -191,7 +191,8 @@ async function callAccount(body: Record<string, string>, token?: string) {
   if (!res.ok) {
     const msgs: Record<string, string> = {
       vpn: 'Отключите VPN и повторите вход.',
-      recovery: 'Проверьте почту и код или кодовое слово. Если данные утеряны, обратитесь в поддержку.',
+      recovery: 'Проверьте почту и код. Возможно, код истёк или принадлежит другому запросу.',
+      mail_unavailable: 'Отправка писем для восстановления пока недоступна. Используйте резервный код или кодовое слово.',
       credentials: 'Неверная почта или пароль.',
       unavailable: 'Не удалось создать аккаунт. Если вы уже регистрировались, войдите.',
       limit: 'Слишком много попыток. Повторите через 15 минут.',
@@ -262,6 +263,7 @@ export async function signIn(
   invite?: string,
   slug?: string,
   nickname?: string,
+  support?: {ticket:string;browser:string},
 ) {
   const { digest, credential } = await derive(email, password)
   const tokens = await callAccount({
@@ -271,6 +273,7 @@ export async function signIn(
     digest,
     credential,
     ...(code ? { code: code.toLowerCase().replace(/[-\s]/g, '') } : {}),
+    ...(support ? {supportTicket:support.ticket,supportBrowser:support.browser} : {}),
   })
   const { data, error } = await client.auth.setSession({
     access_token: tokens.access_token,
@@ -511,4 +514,11 @@ export async function publicNews<T>(before?: number): Promise<T> {
   const {data,error}=await client.rpc('autozar1x_news_public',{before_id:before??null})
   if(error) throw Error('Не удалось загрузить новости.')
   return data as T
+}
+
+export async function supportResetRequest(email:string,ticket:string,browser:string) {
+  await callAccount({action:'supportResetRequest',email,ticket,browser})
+}
+export async function supportResetVerify(email:string,ticket:string,browser:string,code:string) {
+  await callAccount({action:'supportResetVerify',email,ticket,browser,code})
 }

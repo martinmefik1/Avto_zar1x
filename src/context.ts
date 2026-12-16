@@ -31,6 +31,7 @@ export type Popup =
         | 'security'
         | 'privacy'
         | 'support'
+        | 'supportReset'
         | 'legal'
         | 'devices'
         | 'backup'

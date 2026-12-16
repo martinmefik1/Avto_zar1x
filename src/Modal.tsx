@@ -8,7 +8,7 @@ import { TaskDetails, TaskForm } from './Tasks.tsx'
 import { Empty, Row, TaskRow } from './components.tsx'
 import { DriverForm } from './Driver.tsx'
 import { Security, Privacy, Docs, SupportPage, Choices } from './Preferences.tsx'
-import { Auth, Pro, Profile, Report, Recovery, Backups } from './Account.tsx'
+import { Auth, Pro, Profile, Report, Recovery, Backups, SupportReset } from './Account.tsx'
 import { Estimate } from './Estimate.tsx'
 import { Help } from './Support.tsx'
 import { Inbox } from './Inbox.tsx'
@@ -24,6 +24,8 @@ function content(m: Popup): [string, ReactNode] {
       return ['Конфиденциальность', <Privacy />]
     case 'support':
       return ['Поддержка', <SupportPage />]
+    case 'supportReset':
+      return ['Сброс пароля', <SupportReset />]
     case 'language':
       return ['Язык', <Choices language />]
     case 'appearance':

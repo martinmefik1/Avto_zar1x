@@ -279,6 +279,7 @@ export function Auth({
         <button disabled={busy} className="text-button center" onClick={() => setReset(!reset)}>
           {reset ? 'Вспомнил пароль' : 'Забыли пароль?'}
         </button>
+      {pagesBuild&&!register&&<button className="text-button center" onClick={()=>open({type:'supportReset'})}>Сбросить пароль через поддержку</button>}
       )}
     </>
   )
@@ -841,4 +842,72 @@ export function Report() {
       )}
     </>
   )
+}
+
+type SupportResetState = {email:string;ticket:string;browser:string;expires:number;step:'verify'|'code'}
+const supportResetStorage='az-support-reset-v1'
+function restoreSupportReset():SupportResetState|null {
+  try {
+    const saved=JSON.parse(sessionStorage.getItem(supportResetStorage)||'null') as SupportResetState|null
+    if(saved&&saved.expires>Date.now()&&/^[a-f0-9]{32}$/.test(saved.ticket)&&/^[a-f0-9]{64}$/.test(saved.browser))return saved
+    sessionStorage.removeItem(supportResetStorage)
+  }catch{}
+  return null
+}
+function randomHex(bytes:number) {
+  return Array.from(crypto.getRandomValues(new Uint8Array(bytes)),n=>n.toString(16).padStart(2,'0')).join('')
+}
+export function SupportReset(){
+  const {run,busy,toast,garage,account,open}=useApp()
+  const [request,setRequest]=useState<SupportResetState|null>(restoreSupportReset)
+  const [email,setEmail]=useState(request?.email||'')
+  const [sent,setSent]=useState(false)
+  const remember=(next:SupportResetState|null)=>{
+    setRequest(next)
+    if(next)sessionStorage.setItem(supportResetStorage,JSON.stringify(next))
+    else sessionStorage.removeItem(supportResetStorage)
+  }
+  const template=request?'Здравствуйте! Прошу помочь восстановить доступ к аккаунту AutoZar1x. Моя почта для сброса: '+request.email+'. Почту подтвердил на сайте. Номер запроса: '+request.ticket+'. Прошу выдать одноразовый код сброса.':''
+  return <div className="stack support-reset">
+    <div className="support-feature"><h2>Восстановление доступа</h2><p>Подтвердите почту, получите одноразовый код от поддержки и создайте новый пароль.</p></div>
+    {!request ? <form className="stack" onSubmit={e=>{e.preventDefault();void run(async()=>{
+      const next:SupportResetState={email:email.trim().toLowerCase(),ticket:randomHex(16),browser:randomHex(32),expires:Date.now()+30*60*1000,step:'verify'}
+      await (await import('./cloud.ts')).supportResetRequest(next.email,next.ticket,next.browser)
+      remember(next);toast('Если аккаунт существует, письмо отправлено.')
+    })}}>
+      <Field title="Электронная почта"><input type="email" value={email} onChange={e=>setEmail(e.target.value)} required maxLength={240} autoComplete="email" placeholder="name@example.com"/></Field>
+      <button className="btn primary full" disabled={busy}>Получить письмо</button>
+    </form>:request.step==='verify'?<form className="stack" onSubmit={e=>{e.preventDefault();const code=String(new FormData(e.currentTarget).get('code')||'').trim();void run(async()=>{
+      await (await import('./cloud.ts')).supportResetVerify(request.email,request.ticket,request.browser,code)
+      remember({...request,step:'code'});toast('Почта подтверждена')
+    })}}>
+      <p>Если аккаунт найден, на {request.email} отправлен код. Проверьте папку «Спам».</p>
+      <Field title="Код из письма"><input name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{8}" required maxLength={8}/></Field>
+      <button className="btn primary full" disabled={busy}>Подтвердить почту</button>
+    </form>:<>
+      <div className="card stack"><b>Запрос для поддержки</b><small>Почта подтверждена. Передайте этот шаблон поддержке, не отправляя код из письма.</small><p style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{template}</p>
+      <button className="btn secondary full" onClick={()=>{void navigator.clipboard.writeText(template).then(()=>toast('Шаблон скопирован')).catch(()=>toast('Скопируйте текст вручную'))}}>Скопировать шаблон</button>
+      <a className="btn primary full" href={'https://t.me/AutoZar1xAdminBot?start=reset_'+request.ticket} target="_blank" rel="noopener noreferrer" onClick={()=>{setSent(true);void navigator.clipboard?.writeText(template).catch(()=>{})}}>Открыть поддержку в Telegram</a>
+      {sent&&<small>Вставьте шаблон в чат, если нужно. После получения кода вернитесь сюда.</small>}</div>
+      <form className="stack" onSubmit={e=>{e.preventDefault();const fd=new FormData(e.currentTarget),password=String(fd.get('password')),code=String(fd.get('code')).trim();if(password!==fd.get('repeat'))return toast('Пароли не совпадают.');void run(async()=>{
+        if(request.expires<=Date.now()){remember(null);toast('Запрос истёк. Создайте новый.');return}
+        const result=await (await import('./cloud.ts')).signIn(false,request.email,password,garage,code,undefined,undefined,undefined,undefined,{ticket:request.ticket,browser:request.browser})
+        remember(null)
+        const recovery=result.recovery
+        delete result.recovery
+        account(result,true)
+        if(recovery)open({type:'recovery',code:recovery})
+        else open(null)
+        toast('Пароль изменён')
+      })}}>
+        <Field title="Код от поддержки (5 минут)"><input name="code" autoComplete="off" required maxLength={60} placeholder="Одноразовый код"/></Field>
+        <Field title="Новый пароль"><input name="password" type="password" autoComplete="new-password" required minLength={8} maxLength={128}/></Field>
+        <Field title="Повторите пароль"><input name="repeat" type="password" autoComplete="new-password" required minLength={8} maxLength={128}/></Field>
+        <button className="btn primary full" disabled={busy}>Сбросить пароль</button>
+      </form>
+    </>}
+    {request&&<button className="text-button" onClick={()=>remember(null)}>Начать новый запрос</button>}
+    <small>Никогда не сообщайте пароль, резервный код или код из письма даже поддержке. Старый пароль восстановить невозможно.</small>
+    <button className="text-button" onClick={()=>open({type:'auth'})}>Вернуться ко входу</button>
+  </div>
 }

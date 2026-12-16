@@ -238,6 +238,7 @@ export function SupportPage({ full = false }: { full?: boolean }) {
         <h2>Чем помочь?</h2>
         <p>Напишите в Telegram или на почту. Для вопроса по оплате укажите дату, тариф и ID профиля.</p>
         <Contacts />
+        {pagesBuild&&<button className="btn secondary full" onClick={()=>open({type:'supportReset'})}><KeyRound size={18}/> Сбросить пароль через поддержку</button>}
       </div>
       <div className="faq">
         <h3>Частые вопросы</h3>
@@ -491,6 +492,7 @@ export function Security({ devices = false }: { devices?: boolean }) {
         Для восстановления забытого пароля выйдите из аккаунта и выберите «Забыли пароль?». Если потеряли
         оба способа восстановления, напишите в поддержку.
       </p>
+      {pagesBuild&&<button className="btn secondary full" onClick={()=>open({type:'supportReset'})}><KeyRound size={18}/> Сбросить пароль через поддержку</button>}
       <button className="text-button" onClick={() => open({ type: 'support' })}>
         Связаться с поддержкой
       </button>

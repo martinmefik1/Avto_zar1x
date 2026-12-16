@@ -8,6 +8,7 @@ import {
   ArrowRight,
   Pencil,
   Trash2,
+  BadgeCheck,
 } from 'lucide-react'
 import { useApp } from './context.ts'
 import { demoId } from '../shared/model.ts'
@@ -18,6 +19,7 @@ import { quota } from './Tier.tsx'
 import { useSignal } from './signals.ts'
 import { resizePhoto } from './photo.ts'
 import { Avatar } from './Driver.tsx'
+import { mediaRoot } from './runtime.ts'
 type Custom = { theme?: string; status?: string; subtitle?: string; cover?: string | null }
 type Profile = Person & { bio: string; cars: { name: string; past: boolean }[]; customization?: Custom }
 type Reaction = 'like' | 'heart' | 'fire'
@@ -306,8 +308,8 @@ function PostCard({ post, mine, visit, setup, reload }: { post: Post; mine?: str
   const [confirm, setConfirm] = useState(false)
   useEffect(() => setReactions(post.reactions), [post.reactions])
   return <article className="story az-post">
-    <div className="az-post-head"><button className="slug" onClick={() => visit(post.slug)}><Identity person={post} /></button><small>№{post.id}<br />{stamp(post.created_at)}</small></div>
-    {post.kind === 'news' && <span className="az-official">Официальная новость</span>}
+    <div className="az-post-head"><button className="slug" onClick={() => visit(post.slug)}><Identity person={post.kind==='news'?{...post,avatar:post.avatar||mediaRoot+'icon-192.png'}:post} /></button><small>№{post.id}<br />{stamp(post.created_at)}</small></div>
+    {post.owner && <span className="az-official"><BadgeCheck size={18} aria-hidden="true"/> {post.kind==='news'?'Официальная новость':'Официальная публикация'}</span>}
     <h3 translate="no">{post.title}</h3>
     {(!post.kind || post.kind === 'repair') && <b>Проблема</b>}
     <p className="az-post-text" translate="no">{post.problem}</p>
@@ -398,15 +400,20 @@ export function Community({feedOnly=false,newsOnly=false}:{feedOnly?:boolean;new
   const seq=useRef(0)
   const mine=feed?.mine
   const profile=feed?.profile?.slug===target?feed?.profile:null
-  async function load(slug?:string,before?:number,term=search) {
+  async function load(slug?:string,before?:number,term=search,quiet=false) {
     const n=++seq.current
-    setLoading(true)
+    if(!quiet)setLoading(true)
     try {
       const next=newsOnly ? {mine:user?.owner?'zar1x':null,profile:null,posts:(await (await import('./cloud.ts')).publicNews<{posts:Post[]}>(before)).posts} : await call<Feed>('feed',{slug,before,query:term})
       if(n!==seq.current)return
       setError('')
-      setMore(next.posts.length===(newsOnly?5:10))
-      setFeed(old=>before&&old?{...next,posts:[...old.posts,...next.posts]}:next)
+      const size=newsOnly?5:10
+      setMore(old=>quiet&&feed&&feed.posts.length>size?old:next.posts.length===size)
+      setFeed(old=>{
+        if(before&&old)return {...next,posts:[...old.posts,...next.posts.filter(p=>!old.posts.some(o=>o.id===p.id))]}
+        if(quiet&&old&&next.posts.length===size&&old.posts.length>size&&old.profile?.slug===next.profile?.slug){const last=next.posts.at(-1)!.id;return {...next,posts:[...next.posts,...old.posts.filter(p=>p.id<last)]}}
+        return next
+      })
     } catch(e){if(n===seq.current)setError(e instanceof Error?e.message:'Не удалось загрузить')} finally {if(n===seq.current)setLoading(false)}
   }
   useEffect(()=>{
@@ -417,7 +424,7 @@ export function Community({feedOnly=false,newsOnly=false}:{feedOnly?:boolean;new
     }
     return()=>{seq.current++}
   },[user?.id,newsOnly])
-  useSignal('feed',()=>{if((newsOnly||user)&&(mode==='feed'||mode==='profile'))void load(target)})
+  useSignal('feed',()=>{if((newsOnly||user)&&(mode==='feed'||mode==='profile'))void load(target,undefined,search,true)})
   function setup(){
     if(!user){open({type:'auth'});return false}
     if(newsOnly||mine)return true
