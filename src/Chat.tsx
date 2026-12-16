@@ -25,6 +25,8 @@ const api = async <T,>(op: string, args: Record<string, unknown> = {}) =>
   (await import('./cloud.ts')).social<T>(op, args)
 export function Chat({ to, choose }: { to?: Person; choose: (p?: Person) => void }) {
   const [rows, set] = useState<(Person & DM)[]>([])
+  const [query,setQuery]=useState('')
+  const [people,setPeople]=useState<Person[]>([])
   const [dialog, update] = useState<Data>()
   const [error, warn] = useState('')
   const [more, setMore] = useState(false)
@@ -69,6 +71,8 @@ export function Chat({ to, choose }: { to?: Person; choose: (p?: Person) => void
   if (!to)
     return (
       <div className="stack threads">
+        <form className="line-form" onSubmit={e=>{e.preventDefault();void run(async()=>{setPeople((await api<{users:Person[]}>('search',{slug:query.trim().replace(/^@/,'')})).users.filter(p=>!p.owner))})}}><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Начать диалог по ID" required maxLength={25}/><button className="btn primary">Найти</button></form>
+        {people.map(p=><button key={p.slug} className="thread-item" onClick={()=>choose(p)}><Identity person={p}/></button>)}
         {error && <button className="text-button" onClick={() => load()}>Повторить загрузку</button>}
         {error ||
           (!rows.length && (
@@ -110,7 +114,8 @@ export function Chat({ to, choose }: { to?: Person; choose: (p?: Person) => void
           {dialog?.blocked ? 'Разблокировать' : 'Заблокировать'}
         </button>
       </div>
-      {error && <p>{error}</p>}
+      {error && <p role="alert">{error} <button className="text-button" onClick={()=>load()}>Повторить</button></p>}
+      {!dialog && !error && <small>Загружаем переписку…</small>}
       <div className="chat-log" ref={end} aria-live="polite">
         {more && (
           <button className="text-button" onClick={() => load(dialog?.items[0]?.id)}>

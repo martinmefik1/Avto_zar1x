@@ -506,3 +506,9 @@ export async function garageVersion(id: string) {
   const { data } = await client.from(table).select('version').eq('user_id', id).maybeSingle()
   return data?.version || 0
 }
+
+export async function publicNews<T>(before?: number): Promise<T> {
+  const {data,error}=await client.rpc('autozar1x_news_public',{before_id:before??null})
+  if(error) throw Error('Не удалось загрузить новости.')
+  return data as T
+}

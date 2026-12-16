@@ -16,6 +16,7 @@ export const pages = {
   costs: 'Расходы',
   service: 'Обслуживание',
   garage: 'Гараж',
+  news: 'Новости',
   feed: 'Лента',
   community: 'Сообщество',
   places: 'Места',

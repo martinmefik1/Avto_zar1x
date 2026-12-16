@@ -16,7 +16,12 @@ import { Chat, Identity, type Person } from './Chat.tsx'
 import { legal } from './Preferences.tsx'
 import { quota } from './Tier.tsx'
 import { useSignal } from './signals.ts'
-type Profile = Person & { bio: string; cars: { name: string; past: boolean }[] }
+import { resizePhoto } from './photo.ts'
+import { Avatar } from './Driver.tsx'
+type Custom = { theme?: string; status?: string; subtitle?: string; cover?: string | null }
+type Profile = Person & { bio: string; cars: { name: string; past: boolean }[]; customization?: Custom }
+type Reaction = 'like' | 'heart' | 'fire'
+type Reactions = Record<Reaction, number> & { mine?: Reaction }
 type Post = Person & {
   id: number
   title: string
@@ -25,6 +30,9 @@ type Post = Person & {
   state: string
   reason: string | null
   comments: number
+  kind?: 'repair' | 'post' | 'news'
+  photos?: string[]
+  reactions?: Reactions
   created_at: string
 }
 type Feed = { mine: string | null; profile: Profile | null; posts: Post[] }
@@ -290,363 +298,165 @@ function Editor({ initial, done }: { initial?: Profile | null; done: (s: string)
     </form>
   )
 }
-export function Community({ feedOnly = false }: { feedOnly?: boolean } = {}) {
-  const { user, plan, open, run, busy, toast, go } = useApp()
-  const [feed, set] = useState<Feed>()
-  const [mode, show] = useState<'feed' | 'edit' | 'post' | 'search' | 'chat'>(
-    feedOnly ? 'feed' : 'search',
-  )
-  const [chat, talk] = useState<Person>()
-  const [people, found] = useState<Person[]>()
-  const [more, setMore] = useState(false)
-  const [qty, used] = useState(0)
-  const [failure, setError] = useState('')
-  const seq = useRef(0)
-  const root = useRef<HTMLDivElement>(null)
-  function top() {
-    if (root.current?.closest('dialog')) root.current.closest('dialog')?.scrollTo(0, 0)
-    else window.scrollTo(0, 0)
-  }
-  async function visit(slug?: string, before?: number, refresh = false) {
-    const n = ++seq.current
-    setError('')
-    try {
-      const next = await call<Feed>('feed', { slug, before })
-      if (n !== seq.current) return
-      const same = feed?.profile?.slug === next.profile?.slug
-      const keep =
-        refresh &&
-        same &&
-        feed &&
-        feed.posts.length > 10 &&
-        feed.posts.some((p) => next.posts.at(-1)?.id === p.id)
-      if (!keep) setMore(next.posts.length === 10)
-      set((old) => {
-        if (before && old) return { ...next, posts: [...old.posts, ...next.posts] }
-        if (keep && old)
-          return {
-            ...next,
-            posts: [...next.posts, ...old.posts.filter((p) => p.id < next.posts.at(-1)!.id)],
-          }
-        return next
-      })
-      if (!refresh) {
-        show('feed')
-        if (!before) top()
-      }
-    } catch (e) {
-      if (n === seq.current) setError(e instanceof Error ? e.message : 'Лента недоступна')
-    }
-  }
-  useEffect(() => {
-    const driver = location.hash.match(/^#community\/([a-z0-9_]{3,24})$/i)?.[1]
-    if (user && location.hash === '#community/!create') {
-      void visit(undefined, undefined, true)
-      show('edit')
-    } else if (user) void visit(driver, undefined, !driver)
-    return () => {
-      seq.current++
-    }
-  }, [user?.id])
-  useSignal('feed', () => {
-    if (!user) return
-    if (mode === 'feed') void visit(feed?.profile?.slug, undefined, true)
-    if (mode === 'search' && people?.length) {
-      const q = root.current?.querySelector<HTMLInputElement>('[name=q]')?.value.replace(/^@/, '')
-      if (q)
-        void call<{ users: Person[] }>('search', { slug: q })
-          .then((r) => found(r.users))
-          .catch(() => {})
-    }
-  })
-  if (!user)
-    return (
-      <div className="stack blank join-hub">
-        <UsersRound size={32} className="lime" />
-        <h3>
-          {location.hash === '#community/zar1x' ? 'Zar1x · Диагностика VAG' : 'Опыт других водителей'}
-        </h3>
-        <p>
-          Находите владельцев по ID, читайте, как они решали проблемы с машиной, и задавайте вопросы в
-          комментариях.
-        </p>
-        <button className="btn primary" onClick={() => open({ type: 'auth' })}>
-          Войти в сообщество
-        </button>
-        <button className="btn secondary" onClick={() => open({ type: 'auth', register: true })}>
-          Создать аккаунт
-        </button>
-      </div>
-    )
-  const mine = feed?.mine,
-    profile = feed?.profile
-  function setup() {
-    if (!feed) {
-      void visit(undefined, undefined, true)
-      return false
-    }
-    if (mine) return true
-    show('edit')
-    top()
-    return false
-  }
-  function write() {
-    if (!setup()) return
-    void run(async () => {
-      const q = await call<{ count: number; tier: string }>('quota')
-      used(q.count)
-      if (q.count >= quota[q.tier as keyof typeof quota]) {
-        toast('Лимит публикаций исчерпан. Дождитесь начала месяца по Москве или смените тариф.')
-        return
-      }
-      show('post')
-      top()
-    })
-  }
-  function post(e: FormEvent<HTMLFormElement>) {
+
+const reactionOptions = [{key:'like',label:'👍',name:'Нравится'},{key:'heart',label:'❤️',name:'Сердце'},{key:'fire',label:'🔥',name:'Огонь'}] as const
+function PostCard({ post, mine, visit, setup, reload }: { post: Post; mine?: string | null; visit: (slug: string) => void; setup: () => boolean; reload: () => void }) {
+  const { user, run, busy, toast } = useApp()
+  const [reactions, setReactions] = useState<Reactions | undefined>(post.reactions)
+  const [confirm, setConfirm] = useState(false)
+  useEffect(() => setReactions(post.reactions), [post.reactions])
+  return <article className="story az-post">
+    <div className="az-post-head"><button className="slug" onClick={() => visit(post.slug)}><Identity person={post} /></button><small>№{post.id}<br />{stamp(post.created_at)}</small></div>
+    {post.kind === 'news' && <span className="az-official">Официальная новость</span>}
+    <h3 translate="no">{post.title}</h3>
+    {(!post.kind || post.kind === 'repair') && <b>Проблема</b>}
+    <p className="az-post-text" translate="no">{post.problem}</p>
+    {(!post.kind || post.kind === 'repair') && <><b>Решение</b><p className="az-post-text" translate="no">{post.solution}</p></>}
+    {!!post.photos?.length && <div className="az-post-photos">{post.photos.map((src,i) => <img src={src} key={i} alt={'Фото ' + (i+1)} loading="lazy" />)}</div>}
+    {post.state === 'approved' ? <>
+      <div className="az-reactions">{reactionOptions.map(r => <button key={r.key} aria-label={r.name} aria-pressed={reactions?.mine===r.key} disabled={busy} onClick={() => {
+        if (!setup()) return
+        void run(async () => setReactions(await call<Reactions>('react',{id:post.id,reaction:r.key})))
+      }}>{r.label} {reactions?.[r.key] || 0}</button>)}</div>
+      {user ? <Thread post={post} visit={visit} setup={setup} /> : <button className="text-button" onClick={setup}><MessageCircle size={16}/> Комментарии · {post.comments}</button>}
+    </> : <strong className={post.reason?'red':'lime'}>{post.reason ? 'Отклонено · '+post.reason : 'На модерации'}</strong>}
+    {(post.slug===mine || (post.kind==='news' && user?.owner)) && <div className="az-post-delete">
+      {confirm ? <><small>Удалить публикацию №{post.id}? Использованный лимит не восстановится.</small><div className="actions"><button className="btn secondary" onClick={() => setConfirm(false)}>Отмена</button><button className="btn secondary az-danger" disabled={busy} onClick={() => run(async () => {await call('removePost',{id:post.id});setConfirm(false);toast('Публикация удалена. Лимит не восстанавливается.');reload()})}>Удалить</button></div></> : <button className="text-button az-danger" onClick={() => setConfirm(true)}><Trash2 size={15}/> Удалить публикацию</button>}
+    </div>}
+  </article>
+}
+function Composer({ news, done }: { news: boolean; done: (id: number) => void }) {
+  const { run, busy, toast } = useApp()
+  const [kind, setKind] = useState<'post'|'repair'>('post')
+  const [photos, setPhotos] = useState<string[]>([])
+  const [uploading, setUploading] = useState(false)
+  return <form className="stack community-form az-composer" onSubmit={e => {
     e.preventDefault()
     const fd = new FormData(e.currentTarget)
     void run(async () => {
-      await call('post', {
-        title: read(fd, 'title'),
-        problem: read(fd, 'problem'),
-        solution: read(fd, 'solution'),
-      })
-      await visit(mine!)
-      toast('Пост отправлен на модерацию. Решение придёт в уведомления.')
+      const result = await call<{id:number}>(news?'newsPost':'post',{kind, title:read(fd,'title'),text:read(fd,'text'),problem:read(fd,'problem'),solution:read(fd,'solution'),photos})
+      toast(news?'Новость опубликована':'Пост отправлен на модерацию. Удаление не возвращает лимит.')
+      done(result.id)
     })
+  }}>
+    <h3>{news?'Новая официальная новость':'Новая публикация'}</h3>
+    {!news && <div className="auth-tabs"><button type="button" aria-pressed={kind==='post'} onClick={()=>setKind('post')}>Обычный пост</button><button type="button" aria-pressed={kind==='repair'} onClick={()=>setKind('repair')}>История ремонта</button></div>}
+    <Field title="Заголовок"><input name="title" required minLength={3} maxLength={95} placeholder={news?'О чём новость?':'О чём хотите рассказать?'}/></Field>
+    {news || kind==='post' ? <Field title="Текст"><textarea name="text" required maxLength={2600} rows={6} placeholder="Расскажите подробнее…"/></Field> : <><Field title="Проблема"><textarea name="problem" required minLength={5} maxLength={1300} rows={4}/></Field><Field title="Решение"><textarea name="solution" required minLength={5} maxLength={1300} rows={4}/></Field></>}
+    {news && <><Field title="Фотографии (до 3)"><input type="file" accept="image/jpeg,image/png,image/webp" multiple disabled={uploading || photos.length>=3} onChange={async e=>{
+      const files=Array.from(e.target.files||[]).slice(0,3-photos.length)
+      e.target.value=''
+      setUploading(true)
+      try {const resized=await Promise.all(files.map(f=>resizePhoto(f,'car')));setPhotos(old=>[...old,...resized].slice(0,3))}catch{toast('Не удалось обработать фото. Выберите JPEG, PNG или WebP.')}finally{setUploading(false)}
+    }}/></Field><div className="az-post-photos">{photos.map((src,i)=><button type="button" key={i} onClick={()=>setPhotos(old=>old.filter((_,j)=>i!==j))}><img src={src} alt="Убрать фотографию"/><small>Убрать</small></button>)}</div></>}
+    <p className="hint">{news?'Новость сразу появится у всех посетителей.':'Публикация появится в ленте после модерации. Даже при удалении использованный лимит не восстанавливается.'}</p>
+    <button className="btn primary full" disabled={busy||uploading}>{news?'Опубликовать новость':'Отправить на модерацию'}</button>
+  </form>
+}
+const themes: Record<string,string> = {default:'#333b43',lime:'#607b21',blue:'#28598e',violet:'#67459e',red:'#87313b',gold:'#98702a',ocean:'#176d77'}
+function Customize({ profile, done }: { profile: Profile; done: () => void }) {
+  const { user, run, busy, toast } = useApp()
+  const [theme,setTheme]=useState(profile.customization?.theme||'default')
+  const [cover,setCover]=useState<string|null>(profile.customization?.cover||null)
+  const [loading,setLoading]=useState(false)
+  return <form className="stack community-form" onSubmit={e=>{e.preventDefault();const fd=new FormData(e.currentTarget);void run(async()=>{await call('customize',{theme,cover,status:read(fd,'status'),subtitle:user?.owner?read(fd,'subtitle'):''});toast('Оформление сохранено');done()})}}>
+    <h3>Оформление профиля</h3>
+    <div className="az-cover" style={{backgroundColor:themes[theme]||themes.default}}>{cover&&<img src={cover} alt="Обложка"/>}</div>
+    <Field title="Цвет профиля"><div className="az-theme-palette">{Object.entries(themes).filter(([key])=>user?.owner||!['gold','ocean'].includes(key)).map(([key,color])=><button type="button" key={key} aria-label={key} aria-pressed={theme===key} style={{backgroundColor:color}} onClick={()=>setTheme(key)}/>)}</div></Field>
+    <Field title="Статус"><input name="status" defaultValue={profile.customization?.status} maxLength={80} placeholder="Например, в дороге"/></Field>
+    {user?.owner&&<Field title="Подпись создателя"><input name="subtitle" defaultValue={profile.customization?.subtitle} maxLength={100} placeholder="Создатель AutoZar1x"/></Field>}
+    <Field title="Обложка"><input type="file" accept="image/jpeg,image/png,image/webp" disabled={loading} onChange={async e=>{const f=e.target.files?.[0];if(!f)return;setLoading(true);try{setCover(await resizePhoto(f,'car'))}catch{toast('Не удалось загрузить обложку')}finally{setLoading(false)}}}/></Field>
+    {cover&&<button type="button" className="text-button" onClick={()=>setCover(null)}>Убрать обложку</button>}
+    <button className="btn primary full" disabled={busy||loading}>Сохранить оформление</button>
+  </form>
+}
+function ProfileCard({profile,mine,write,edit,customize,message}: {profile:Profile;mine?:string|null;write:()=>void;edit:()=>void;customize:()=>void;message:()=>void}) {
+  const {user,plan}=useApp()
+  const own=profile.slug===mine
+  const custom=profile.customization||{}
+  return <article className="driver-card az-profile">
+    <div className="az-cover" style={{backgroundColor:themes[custom.theme||'default']||themes.default}}>{custom.cover&&<img src={custom.cover} alt="Обложка профиля"/>}</div>
+    <div className="az-profile-inner"><div className="az-profile-avatar"><Avatar name={profile.nickname} photo={profile.avatar}/></div>
+    <h2 translate="no">{profile.nickname} {profile.owner&&<span className="owner-mark">OWNER</span>}</h2><small translate="no">@{profile.owner?'Zar1x':profile.slug}</small>
+    {custom.subtitle&&<b>{custom.subtitle}</b>}{custom.status&&<p className="az-status">{custom.status}</p>}{profile.bio&&<p translate="no">{profile.bio}</p>}
+    {own?<div className="az-profile-actions"><button className="btn primary" onClick={write}><Plus size={16}/> Новый пост</button><button className="btn secondary" onClick={edit}><Pencil size={16}/> Профиль</button>{(plan==='Pro'||user?.owner)&&<button className="btn secondary" onClick={customize}>Оформление</button>}</div>:(!profile.owner&&<button className="btn primary full" onClick={message}><MessageCircle size={17}/> Написать сообщение</button>)}
+    {profile.cars.length>0&&<div className="az-profile-cars"><h3>Автомобили</h3>{profile.cars.map((car,i)=><div className="owned" key={i}><CarFront size={17}/>{car.name}<small>{car.past?'Раньше':'Сейчас'}</small></div>)}</div>}</div>
+  </article>
+}
+export function Community({feedOnly=false,newsOnly=false}:{feedOnly?:boolean;newsOnly?:boolean}={}) {
+  const {user,plan,open,run,busy,toast,go}=useApp()
+  const [mode,show]=useState<'feed'|'search'|'chat'|'profile'|'edit'|'post'|'custom'>(feedOnly||newsOnly?'feed':'search')
+  const [feed,setFeed]=useState<Feed>()
+  const [target,setTarget]=useState<string>()
+  const [chat,talk]=useState<Person>()
+  const [people,setPeople]=useState<Person[]>()
+  const [query,setQuery]=useState('')
+  const [search,setSearch]=useState('')
+  const [failure,setError]=useState('')
+  const [more,setMore]=useState(false)
+  const seq=useRef(0)
+  const mine=feed?.mine
+  const profile=feed?.profile
+  async function load(slug?:string,before?:number,term=search) {
+    const n=++seq.current
+    try {
+      const next=newsOnly ? {mine:user?.owner?'zar1x':null,profile:null,posts:(await (await import('./cloud.ts')).publicNews<{posts:Post[]}>(before)).posts} : await call<Feed>('feed',{slug,before,query:term})
+      if(n!==seq.current)return
+      setError('')
+      setMore(next.posts.length===(newsOnly?5:10))
+      setFeed(old=>before&&old?{...next,posts:[...old.posts,...next.posts]}:next)
+    } catch(e){if(n===seq.current)setError(e instanceof Error?e.message:'Не удалось загрузить')}
   }
-  return (
-    <div className="community stack" ref={root}>
-      {!feedOnly && (
-        <div className="auth-tabs social-tabs">
-          <button
-            aria-pressed={mode === 'search' || (mode === 'feed' && profile?.slug !== mine)}
-            onClick={() => {
-              if (feed) seq.current++
-              show('search')
-              setError('')
-            }}
-          >
-            Поиск
-          </button>
-          <button
-            aria-pressed={mode === 'chat'}
-            onClick={() => {
-              seq.current++
-              setError('')
-              talk(undefined)
-              show('chat')
-              top()
-            }}
-          >
-            Сообщения
-          </button>
-          <button
-            disabled={!feed && !failure}
-            aria-pressed={mode === 'edit' || (mode === 'feed' && !!mine && mine === profile?.slug)}
-            onClick={() => {
-              if (setup()) void visit(mine!)
-            }}
-          >
-            Мой профиль
-          </button>
-        </div>
-      )}
-      {feedOnly && (mode !== 'feed' || profile) && (
-        <button className="text-button" onClick={() => visit()}>
-          ← Вернуться в ленту
-        </button>
-      )}
-      {failure && (
-        <p role="alert">
-          {failure}{' '}
-          <button className="text-button" onClick={() => visit(feed?.profile?.slug, undefined, true)}>
-            Повторить
-          </button>
-        </p>
-      )}
-      {!feed && !failure && mode !== 'chat' && <small role="status">Загружаем профиль…</small>}
-      {mode === 'chat' ? (
-        <Chat to={chat} choose={talk} />
-      ) : mode === 'edit' ? (
-        <Editor initial={profile?.slug === mine ? profile : null} done={(s) => visit(s)} />
-      ) : mode === 'search' ? (
-        <>
-          <form
-            className="line-form"
-            onSubmit={(e) => {
-              e.preventDefault()
-              const slug = read(new FormData(e.currentTarget), 'q').replace(/^@/, '')
-              void run(async () => found((await call<{ users: Person[] }>('search', { slug })).users))
-            }}
-          >
-            <input
-              placeholder="ID водителя"
-              aria-label="ID водителя"
-              autoCapitalize="none"
-              name="q"
-              maxLength={25}
-              required
-            />
-            <button className="btn primary" disabled={busy} aria-label="Найти">
-              <Search size={18} />
-            </button>
-          </form>
-          {!people && (
-            <div className="blank">
-              <UsersRound />
-              <h3>Найдите водителя</h3>
-              <p>
-                Введите ID целиком или его начало. Можно посмотреть автомобили, историю работ из постов и
-                написать автору.
-              </p>
-              <button className="text-button" onClick={() => visit('zar1x')}>
-                Открыть профиль @Zar1x <ArrowRight size={16} />
-              </button>
-            </div>
-          )}
-          {people?.map((p) => (
-            <button className="tool-row" key={p.slug} onClick={() => visit(p.slug)}>
-              <Identity person={p} />
-              <ArrowRight size={16} />
-            </button>
-          ))}
-          {people?.length === 0 && <p>Водителей с таким ID нет.</p>}
-        </>
-      ) : mode === 'post' ? (
-        <form className="stack" onSubmit={post}>
-          <h3>История ремонта</h3>
-          <p className="hint">
-            {plan !== 'Pro'
-              ? 'Отправлено за месяц по Москве — ' +
-                qty +
-                ' из ' +
-                quota[plan] +
-                '. Каждая отправка учитывается.'
-              : 'Pro · Без месячного лимита.'}{' '}
-            Текст и ID будут переданы модератору в Telegram. Не добавляйте персональные данные.
-          </p>
-          <Field title="Заголовок">
-            <input
-              name="title"
-              placeholder="Как я устранил стук в подвеске"
-              required
-              minLength={3}
-              maxLength={95}
-            />
-          </Field>
-          <Field title="Проблема">
-            <textarea
-              name="problem"
-              placeholder="Когда возникла и как проявлялась"
-              rows={4}
-              required
-              minLength={5}
-              maxLength={1300}
-            />
-          </Field>
-          <Field title="Решение">
-            <textarea
-              name="solution"
-              rows={5}
-              placeholder="Что помогло, сколько стоило"
-              required
-              minLength={5}
-              maxLength={1300}
-            />
-          </Field>
-          <Actions label="На модерацию" />
-        </form>
-      ) : feed ? (
-        <>
-          {profile && (
-            <article className="driver-card">
-              <Identity person={profile} />
-              <p translate="no">{profile.bio}</p>
-              {profile.slug !== mine && !profile.owner && (
-                <button
-                  className="text-button"
-                  onClick={() => {
-                    if (setup()) {
-                      talk(profile)
-                      show('chat')
-                    }
-                  }}
-                >
-                  <MessageCircle size={16} /> Написать
-                </button>
-              )}
-              {profile.cars.map((c, i) => (
-                <div className="owned" key={i}>
-                  <CarFront size={18} />
-                  {c.name}
-                  <small>{c.past ? 'Раньше' : 'Сейчас'}</small>
-                </div>
-              ))}
-              {profile.slug === mine && (
-                <button className="text-button" onClick={() => show('edit')}>
-                  <Pencil size={15} />
-                  Изменить профиль водителя
-                </button>
-              )}
-            </article>
-          )}
-          {(!profile || profile.slug === mine) && (
-            <button disabled={busy} className="btn primary" onClick={write}>
-              <Plus size={18} />
-              Написать пост
-            </button>
-          )}
-          {feed.posts.map((p) => (
-            <article className="story" key={p.id}>
-              <button className="slug" onClick={() => visit(p.slug)}>
-                <Identity person={p} />
-              </button>{' '}
-              <small>{stamp(p.created_at)}</small>
-              <h3 translate="no">{p.title}</h3>
-              <b>Проблема</b>
-              <p translate="no">{p.problem}</p>
-              <b>Решение</b>
-              <p translate="no">{p.solution}</p>
-              {p.state === 'approved' ? (
-                <Thread post={p} visit={visit} setup={setup} />
-              ) : (
-                <strong className={p.reason ? 'red' : 'lime'}>
-                  {p.slug === mine && p.reason ? 'Отклонено · ' + p.reason : 'На модерации'}
-                </strong>
-              )}
-            </article>
-          ))}
-          {!feed.posts.length && (
-            <div className="blank">
-              <MessageCircle />
-              <h3>{profile ? 'Здесь пока нет публикаций.' : 'Первый пост может быть вашим'}</h3>
-              {!profile && (
-                <>
-                  <p>
-                    Расскажите о ремонте, который выручит другого водителя. После модерации история
-                    появится в ленте.
-                  </p>
-                  <button className="text-button" onClick={() => go('community')}>
-                    Найти водителей <ArrowRight size={16} />
-                  </button>
-                </>
-              )}
-            </div>
-          )}
-          {more && (
-            <button
-              className="btn secondary"
-              onClick={() => visit(profile?.slug, feed.posts.at(-1)?.id)}
-            >
-              Ещё истории
-            </button>
-          )}
-        </>
-      ) : (
-        !failure && <p>Загружаем ленту…</p>
-      )}
-    </div>
-  )
+  useEffect(()=>{
+    const slug=location.hash.match(/^#community\/([a-z0-9_]{3,24})$/i)?.[1]
+    if(newsOnly||user){
+      if(slug&&!newsOnly){setTarget(slug);show('profile');void load(slug,undefined,'')}
+      else {void load(undefined,undefined,'');if(location.hash==='#community/!create')show('edit')}
+    }
+    return()=>{seq.current++}
+  },[user?.id,newsOnly])
+  useSignal('feed',()=>{if((newsOnly||user)&&(mode==='feed'||mode==='profile'))void load(target)})
+  function setup(){
+    if(!user){open({type:'auth'});return false}
+    if(newsOnly||mine)return true
+    show('edit');return false
+  }
+  function visit(slug:string){
+    if(newsOnly){go('community');location.hash='#community/'+slug;return}
+    setTarget(slug);setSearch('');setQuery('');show('profile');void load(slug,undefined,'');window.scrollTo(0,0)
+  }
+  function own(){
+    if(mine)visit(mine);else if(user)show('edit');else open({type:'auth'})
+  }
+  function switchTo(next:'feed'|'search'|'chat'){
+    seq.current++;show(next);setTarget(undefined);setError('');setQuery('');setSearch('');if(next==='chat')talk(undefined);if(next==='feed')void load(undefined,undefined,'');window.scrollTo(0,0)
+  }
+  function write(){
+    if(!setup())return
+    if(newsOnly){show('post');return}
+    void run(async()=>{const q=await call<{count:number;tier:string}>('quota');if(q.count>=quota[q.tier as keyof typeof quota]){toast('Лимит публикаций исчерпан. Удаление постов не возвращает лимит.');return}show('post');window.scrollTo(0,0)})
+  }
+  if(!user&&!newsOnly)return <div className="stack blank join-hub"><UsersRound size={32} className="lime"/><h3>Сообщество AutoZar1x</h3><p>Общайтесь с водителями, ищите публикации и делитесь опытом.</p><button className="btn primary" onClick={()=>open({type:'auth'})}>Войти</button><button className="btn secondary" onClick={()=>open({type:'auth',register:true})}>Создать аккаунт</button></div>
+  return <div className="community stack az-community">
+    {!newsOnly&&<div className="az-social-nav">
+      <button aria-pressed={mode==='feed'} onClick={()=>switchTo('feed')}>Публикации</button><button aria-pressed={mode==='search'} onClick={()=>switchTo('search')}>Водители</button><button aria-pressed={mode==='chat'} onClick={()=>switchTo('chat')}>Сообщения</button><button aria-pressed={mode==='profile'&&target===mine||mode==='edit'||mode==='custom'} onClick={own}>Мой профиль</button>
+    </div>}
+    {failure&&<p role="alert">{failure} <button className="text-button" onClick={()=>load(target)}>Повторить</button></p>}
+    {mode==='chat'?<Chat to={chat} choose={talk}/>:mode==='search'?<>
+      <form className="line-form" onSubmit={e=>{e.preventDefault();void run(async()=>setPeople((await call<{users:Person[]}>('search',{slug:query.trim().replace(/^@/,'')})).users))}}><input aria-label="Поиск водителей" placeholder="Поиск водителей по ID" value={query} onChange={e=>setQuery(e.target.value)} required maxLength={25}/><button className="btn primary" aria-label="Найти"><Search size={18}/></button></form>
+      <button className="tool-row az-creator" onClick={()=>visit('zar1x')}><span><b>Открыть профиль создателя</b><small>AutoZar1x</small></span><ArrowRight size={18}/></button>
+      {people?.map(p=><button key={p.slug} className="tool-row" onClick={()=>visit(p.slug)}><Identity person={p}/><ArrowRight size={17}/></button>)}{people?.length===0&&<p>Ничего не найдено.</p>}
+    </>:mode==='edit'?<Editor initial={profile?.slug===mine?profile:null} done={visit}/>:mode==='custom'&&profile?<Customize profile={profile} done={()=>visit(profile.slug)}/>:mode==='post'?<>
+      <button className="text-button" onClick={()=>newsOnly?switchTo('feed'):own()}>← Назад</button><Composer news={newsOnly} done={()=>newsOnly?switchTo('feed'):own()}/>
+    </>:<>
+      {mode==='profile'&&profile&&<ProfileCard profile={profile} mine={mine} write={write} edit={()=>show('edit')} customize={()=>show('custom')} message={()=>{talk(profile);show('chat');window.scrollTo(0,0)}}/>}
+      {mode==='feed'&&<><div className="az-feed-head"><div><h3>{newsOnly?'От создателя':'Публикации водителей'}</h3><small>{newsOnly?'Обновления, объявления и жизнь проекта':'Ваши публикации находятся в личном профиле.'}</small></div>{(!newsOnly||user?.owner)&&<button className="btn primary" onClick={write}><Plus size={17}/>{newsOnly?'Новость':'Пост'}</button>}</div>
+      {!newsOnly&&<form className="line-form" onSubmit={e=>{e.preventDefault();setSearch(query);void load(undefined,undefined,query)}}><input placeholder="Поиск постов, текста или номера" aria-label="Поиск постов" value={query} onChange={e=>setQuery(e.target.value)}/><button className="btn secondary" aria-label="Найти пост"><Search size={18}/></button></form>}</>}
+      {mode==='profile'&&<h3>{target===mine?'Мои публикации':'Публикации водителя'}</h3>}
+      {feed?.posts.map(p=><PostCard key={p.id} post={p} mine={mine} visit={visit} setup={setup} reload={()=>void load(target)}/>)}
+      {!feed&&!failure&&<p role="status">Загружаем…</p>}
+      {feed&&!feed.posts.length&&<div className="blank"><MessageCircle/><h3>{search?'Ничего не найдено':newsOnly?'Новостей пока нет':'Публикаций пока нет'}</h3><p>{target===mine?'Создайте свой первый пост.':newsOnly?'Здесь будут официальные новости AutoZar1x.':'Новые публикации появятся здесь.'}</p></div>}
+      {more&&<button className="btn secondary" onClick={()=>load(target,feed?.posts.at(-1)?.id)}>Показать ещё</button>}
+    </>}
+  </div>
 }

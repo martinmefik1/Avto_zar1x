@@ -233,3 +233,28 @@ export function Inbox() {
     </div>
   )
 }
+
+export function NotificationPrompt() {
+  const {user,garage,toast}=useApp()
+  const id=pagesBuild?user?.id:null
+  const [show,setShow]=useState(false)
+  const [busy,setBusy]=useState(false)
+  useEffect(()=>{
+    if(!id||!('Notification' in window)||Notification.permission==='denied'||localStorage.getItem('az-notify-'+id)==='push'||localStorage.getItem('az-notify-prompt-'+id)) {setShow(false);return}
+    setShow(true)
+  },[id])
+  if(!id||!show)return null
+  const dismiss=()=>{localStorage.setItem('az-notify-prompt-'+id,'later');setShow(false)}
+  return <aside className="az-notify-prompt" role="region" aria-label="Включить уведомления"><BellRing size={24}/><div><b>Не пропускайте важное</b><p>Сообщения, новости аккаунта и напоминания о ТО.</p></div><div className="actions"><button className="btn secondary" onClick={dismiss}>Позже</button><button className="btn primary" disabled={busy} onClick={async()=>{
+    setBusy(true)
+    try{
+      if(await Notification.requestPermission()!=='granted'){dismiss();return}
+      const cloud=await import('./cloud.ts')
+      await cloud.pushSwitch(true)
+      localStorage.setItem('az-notify-'+id,'push')
+      await pushDates(garage).catch(()=>{})
+      toast('Уведомления включены')
+      dismiss()
+    }catch{toast('Не удалось включить фоновые уведомления. Повторите в настройках.')}finally{setBusy(false)}
+  }}>Разрешить</button></div></aside>
+}

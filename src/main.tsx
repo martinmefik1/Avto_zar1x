@@ -41,7 +41,7 @@ import './style.css'
 import './plans.css'
 import './premium.css'
 import { Contacts } from './Support.tsx'
-import { SupportAlert, useUnread } from './Inbox.tsx'
+import { NotificationPrompt, SupportAlert, useUnread } from './Inbox.tsx'
 import { allowed, ping } from './connection.ts'
 import { Cookies, SupportPage } from './Preferences.tsx'
 
@@ -55,9 +55,10 @@ const Useful = lazy(() => import('./Useful.tsx').then((m) => ({ default: m.Usefu
 const key = 'autozar1x-guest-v1'
 const routes = Object.keys(pages) as Page[]
 const hub: Page[] = pagesBuild
-  ? ['feed', 'community', 'places', 'useful', 'support']
+  ? ['news', 'feed', 'community', 'places', 'useful', 'support']
   : ['useful', 'support']
 const icons = {
+  news: Newspaper,
   feed: Newspaper,
   community: UsersRound,
   places: MapPinned,
@@ -103,7 +104,7 @@ function Header({ page, exitDemo }: { page: Page | 'welcome'; exitDemo: () => vo
         {car && (
           <nav aria-label="Основная навигация">
             {routes
-              .filter((id) => !['feed', 'community', 'places', 'useful', 'support'].includes(id))
+              .filter((id) => !hub.includes(id))
               .map((id) => {
                 const Icon = icons[id]
                 return (
@@ -663,7 +664,7 @@ function App() {
         {hub.includes(page) ? (
           <>
             <div className="hub-heading">
-              <h1>{page === 'feed' ? 'Лента новостей' : pages[page]}</h1>
+              <h1>{page === 'feed' ? 'Лента публикаций' : pages[page]}</h1>
             </div>
             <Suspense fallback={<p role="status">Открываем раздел…</p>}>
               {page === 'places' ? (
@@ -673,7 +674,7 @@ function App() {
               ) : page === 'support' ? (
                 <SupportPage full />
               ) : (
-                <Community feedOnly={page === 'feed'} />
+                <Community key={page} feedOnly={page === 'feed'} newsOnly={page === 'news'} />
               )}
             </Suspense>
           </>
@@ -714,6 +715,7 @@ function App() {
       </main>
       {current !== 'welcome' && !popup && !intro && <Cookies />}
       </>}
+      {!popup && !intro && <NotificationPrompt />}
       {popup ? (
         <Modal key={popup.type} popup={popup} message={msg} />
       ) : (
