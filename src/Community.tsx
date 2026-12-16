@@ -384,9 +384,10 @@ function ProfileCard({profile,mine,write,edit,customize,message}: {profile:Profi
   </article>
 }
 export function Community({feedOnly=false,newsOnly=false}:{feedOnly?:boolean;newsOnly?:boolean}={}) {
-  const {user,plan,open,run,busy,toast,go}=useApp()
+  const {user,open,run,toast,go}=useApp()
   const [mode,show]=useState<'feed'|'search'|'chat'|'profile'|'edit'|'post'|'custom'>(feedOnly||newsOnly?'feed':'search')
   const [feed,setFeed]=useState<Feed>()
+  const [loading,setLoading]=useState(false)
   const [target,setTarget]=useState<string>()
   const [chat,talk]=useState<Person>()
   const [people,setPeople]=useState<Person[]>()
@@ -396,16 +397,17 @@ export function Community({feedOnly=false,newsOnly=false}:{feedOnly?:boolean;new
   const [more,setMore]=useState(false)
   const seq=useRef(0)
   const mine=feed?.mine
-  const profile=feed?.profile
+  const profile=feed?.profile?.slug===target?feed?.profile:null
   async function load(slug?:string,before?:number,term=search) {
     const n=++seq.current
+    setLoading(true)
     try {
       const next=newsOnly ? {mine:user?.owner?'zar1x':null,profile:null,posts:(await (await import('./cloud.ts')).publicNews<{posts:Post[]}>(before)).posts} : await call<Feed>('feed',{slug,before,query:term})
       if(n!==seq.current)return
       setError('')
       setMore(next.posts.length===(newsOnly?5:10))
       setFeed(old=>before&&old?{...next,posts:[...old.posts,...next.posts]}:next)
-    } catch(e){if(n===seq.current)setError(e instanceof Error?e.message:'Не удалось загрузить')}
+    } catch(e){if(n===seq.current)setError(e instanceof Error?e.message:'Не удалось загрузить')} finally {if(n===seq.current)setLoading(false)}
   }
   useEffect(()=>{
     const slug=location.hash.match(/^#community\/([a-z0-9_]{3,24})$/i)?.[1]
@@ -419,6 +421,7 @@ export function Community({feedOnly=false,newsOnly=false}:{feedOnly?:boolean;new
   function setup(){
     if(!user){open({type:'auth'});return false}
     if(newsOnly||mine)return true
+    if(loading){toast('Загружаем профиль, попробуйте ещё раз.');return false}
     show('edit');return false
   }
   function visit(slug:string){
@@ -426,10 +429,10 @@ export function Community({feedOnly=false,newsOnly=false}:{feedOnly?:boolean;new
     setTarget(slug);setSearch('');setQuery('');show('profile');void load(slug,undefined,'');window.scrollTo(0,0)
   }
   function own(){
-    if(mine)visit(mine);else if(user)show('edit');else open({type:'auth'})
+    if(mine)visit(mine);else if(user){if(loading){toast('Загружаем профиль…');return}show('edit')}else open({type:'auth'})
   }
   function switchTo(next:'feed'|'search'|'chat'){
-    seq.current++;show(next);setTarget(undefined);setError('');setQuery('');setSearch('');if(next==='chat')talk(undefined);if(next==='feed')void load(undefined,undefined,'');window.scrollTo(0,0)
+    seq.current++;show(next);setTarget(undefined);setError('');setQuery('');setSearch('');if(next==='chat')talk(undefined);if(next==='feed'||!mine)void load(undefined,undefined,'');window.scrollTo(0,0)
   }
   function write(){
     if(!setup())return
@@ -453,10 +456,10 @@ export function Community({feedOnly=false,newsOnly=false}:{feedOnly?:boolean;new
       {mode==='feed'&&<><div className="az-feed-head"><div><h3>{newsOnly?'От создателя':'Публикации водителей'}</h3><small>{newsOnly?'Обновления, объявления и жизнь проекта':'Ваши публикации находятся в личном профиле.'}</small></div>{(!newsOnly||user?.owner)&&<button className="btn primary" onClick={write}><Plus size={17}/>{newsOnly?'Новость':'Пост'}</button>}</div>
       {!newsOnly&&<form className="line-form" onSubmit={e=>{e.preventDefault();setSearch(query);void load(undefined,undefined,query)}}><input placeholder="Поиск постов, текста или номера" aria-label="Поиск постов" value={query} onChange={e=>setQuery(e.target.value)}/><button className="btn secondary" aria-label="Найти пост"><Search size={18}/></button></form>}</>}
       {mode==='profile'&&<h3>{target===mine?'Мои публикации':'Публикации водителя'}</h3>}
-      {feed?.posts.map(p=><PostCard key={p.id} post={p} mine={mine} visit={visit} setup={setup} reload={()=>void load(target)}/>)}
-      {!feed&&!failure&&<p role="status">Загружаем…</p>}
-      {feed&&!feed.posts.length&&<div className="blank"><MessageCircle/><h3>{search?'Ничего не найдено':newsOnly?'Новостей пока нет':'Публикаций пока нет'}</h3><p>{target===mine?'Создайте свой первый пост.':newsOnly?'Здесь будут официальные новости AutoZar1x.':'Новые публикации появятся здесь.'}</p></div>}
-      {more&&<button className="btn secondary" onClick={()=>load(target,feed?.posts.at(-1)?.id)}>Показать ещё</button>}
+      {!loading&&(!target||profile)&&feed?.posts.map(p=><PostCard key={p.id} post={p} mine={mine} visit={visit} setup={setup} reload={()=>void load(target)}/>)}
+      {(loading||!feed)&&!failure&&<p role="status">Загружаем…</p>}
+      {!loading&&feed&&!feed.posts.length&&<div className="blank"><MessageCircle/><h3>{search?'Ничего не найдено':newsOnly?'Новостей пока нет':'Публикаций пока нет'}</h3><p>{target===mine?'Создайте свой первый пост.':newsOnly?'Здесь будут официальные новости AutoZar1x.':'Новые публикации появятся здесь.'}</p></div>}
+      {more&&!loading&&<button className="btn secondary" onClick={()=>load(target,feed?.posts.at(-1)?.id)}>Показать ещё</button>}
     </>}
   </div>
 }

@@ -71,7 +71,7 @@ export function Chat({ to, choose }: { to?: Person; choose: (p?: Person) => void
   if (!to)
     return (
       <div className="stack threads">
-        <form className="line-form" onSubmit={e=>{e.preventDefault();void run(async()=>{setPeople((await api<{users:Person[]}>('search',{slug:query.trim().replace(/^@/,'')})).users.filter(p=>!p.owner))})}}><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Начать диалог по ID" required maxLength={25}/><button className="btn primary">Найти</button></form>
+        <form className="line-form" onSubmit={e=>{e.preventDefault();void run(async()=>{{const [result,self]=await Promise.all([api<{users:Person[]}>('search',{slug:query.trim().replace(/^@/,'')}),api<{mine?:string}>('privacy')]);setPeople(result.users.filter(p=>!p.owner&&p.slug!==self.mine))}})}}><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Начать диалог по ID" required maxLength={25}/><button className="btn primary">Найти</button></form>
         {people.map(p=><button key={p.slug} className="thread-item" onClick={()=>choose(p)}><Identity person={p}/></button>)}
         {error && <button className="text-button" onClick={() => load()}>Повторить загрузку</button>}
         {error ||
