@@ -19,7 +19,7 @@ const client = createClient(cloudUrl, publishableKey, {
   },
 })
 const encoder = new TextEncoder()
-type Access = Pick<Account, 'goUntil' | 'proUntil' | 'trialUsed'>
+type Access = Pick<Account, 'goUntil' | 'proUntil' | 'trialUsed' | 'owner' | 'skew'>
 let current: ({ id: string; key: CryptoKey } & Access) | undefined
 
 // Only a derived credential and an opaque email digest go to the account service.
@@ -119,7 +119,13 @@ async function membership(operation: 'status' | 'redeem', promo?: string): Promi
     typeof data?.trialUsed !== 'boolean'
   )
     throw Error('Не удалось проверить тариф.')
-  return { proUntil: data.proUntil, goUntil: data.goUntil, trialUsed: data.trialUsed }
+  return {
+    proUntil: data.proUntil,
+    goUntil: data.goUntil,
+    trialUsed: data.trialUsed,
+    owner: data.owner === true,
+    skew: Number.isSafeInteger(data.serverTime) ? data.serverTime - Date.now() : 0,
+  }
 }
 async function checkMembership(operation: 'status' | 'redeem', promo?: string) {
   const {
@@ -137,17 +143,21 @@ export async function activate(operation: 'redeem' | 'status', promo?: string) {
   return load(id)
 }
 export async function requirePro() {
-  const { proUntil } = await checkMembership('status')
-  if (proUntil <= Date.now()) throw Error('Откройте тариф Pro для просмотра отчёта.')
+  const { proUntil, skew } = await checkMembership('status')
+  if (proUntil <= Date.now() + (skew || 0)) throw Error('Откройте тариф Pro для просмотра отчёта.')
 }
 
-export async function recoveryCode() {
-  const {
-    data: { session },
-  } = await client.auth.getSession()
-  if (!session) throw Error('Войдите снова.')
-  const { code } = await callAccount({ action: 'rotate' }, session.access_token)
-  return (code as string).match(/.{4}/g)!.join('-').toUpperCase()
+function formatted(code: string) {
+  if (!/^[a-f0-9]{32}$/i.test(code)) throw Error('Код недоступен. Обратитесь в поддержку.')
+  return code.match(/.{4}/g)!.join('-').toUpperCase()
+}
+export async function recoveryCode(phrase: string) {
+  const session = await sessionForOwner()
+  const { code } = await callAccount(
+    { action: 'rotate', word: await wordProof(phrase) },
+    session.access_token,
+  )
+  return formatted(code)
 }
 export async function backup(garage: Garage) {
   if (!current) throw Error('Войдите в аккаунт.')
@@ -174,6 +184,7 @@ async function callAccount(body: Record<string, string>, token?: string) {
   const data = await res.json()
   if (!res.ok) {
     const msgs: Record<string, string> = {
+      vpn: 'Отключите VPN и повторите вход.',
       recovery: 'Проверьте почту и код или кодовое слово. Если данные утеряны, обратитесь в поддержку.',
       credentials: 'Неверная почта или пароль.',
       unavailable: 'Не удалось создать аккаунт. Если вы уже регистрировались, войдите.',
@@ -190,7 +201,9 @@ function snapshot(id: string, garage: Garage, version: number): Snapshot {
     user: {
       id,
       name: garage.profile?.name || 'Водитель',
-      email: '',
+      email: localStorage.getItem('az-mask-' + id) || '',
+      owner: current?.owner,
+      skew: current?.skew,
       proUntil: current?.proUntil || 0,
       trialUsed: current?.trialUsed ?? false,
       goUntil: current?.goUntil || 0,
@@ -240,21 +253,56 @@ export async function signIn(
   const tokens = await callAccount({
     ...(word ? { word: await wordProof(word) } : {}),
     action: code || (!register && word) ? 'reset' : register ? 'register' : 'login',
+    ...(register ? { consent: '2026-12-16' } : {}),
     digest,
     credential,
     ...(code ? { code: code.toLowerCase().replace(/[-\s]/g, '') } : {}),
   })
-  const { data, error } = await client.auth.setSession(tokens)
+  const { data, error } = await client.auth.setSession({
+    access_token: tokens.access_token,
+    refresh_token: tokens.refresh_token,
+  })
   if (error || !data.user) throw Error('Не удалось открыть сессию. Попробуйте войти ещё раз.')
   const id = data.user.id
+  rememberAddress(id, email)
   try {
     await openKey(tokens.access_token, id)
-    if (register && (initial.profile || initial.cars.length)) return await storeGarage(initial, 0)
-    return await load(id)
+    const snapshot =
+      register && (initial.profile || initial.cars.length)
+        ? await storeGarage(initial, 0)
+        : await load(id)
+    return { ...snapshot, recovery: tokens.code ? formatted(tokens.code) : undefined }
   } catch (e) {
     await logout()
     throw e
   }
+}
+function rememberAddress(id: string, email: string) {
+  const [name, host] = email.trim().toLowerCase().split('@')
+  localStorage.setItem(
+    'az-mask-' + id,
+    name.slice(0, name.length > 4 ? 2 : 1) +
+      '•••' +
+      (name.length > 3 ? name.slice(-1) : '') +
+      '@' +
+      host,
+  )
+}
+export async function changePassword(email: string, password: string, next: string) {
+  const prior = await sessionForOwner()
+  const old = await derive(email, password)
+  const updated = await derive(email, next)
+  const tokens = await callAccount(
+    { action: 'password', ...old, next: updated.credential },
+    prior.access_token,
+  )
+  const { data, error } = await client.auth.setSession({
+    access_token: tokens.access_token,
+    refresh_token: tokens.refresh_token,
+  })
+  if (error || data.user?.id !== prior.user.id) throw Error('Пароль изменён. Войдите с новым паролем.')
+  rememberAddress(prior.user.id, email)
+  return localStorage.getItem('az-mask-' + prior.user.id)!
 }
 export async function storeGarage(garage: Garage, version: number) {
   if (!current) throw Error('Для сохранения войдите в аккаунт.')
@@ -283,6 +331,7 @@ export async function logout(remove = false) {
       await pushSwitch(false).catch(() => {})
     localStorage.removeItem('az-notify-' + session.user.id)
     localStorage.removeItem('az-order-' + session.user.id)
+    localStorage.removeItem('az-mask-' + session.user.id)
   }
   if (remove) {
     if (!session) throw Error('Войдите снова.')
@@ -296,7 +345,8 @@ export async function logout(remove = false) {
 
 async function wordProof(value: string) {
   const phrase = value.normalize('NFKC').trim().toLowerCase().replace(/\s+/g, ' ')
-  if (phrase.length < 10) throw Error('Кодовое слово или фраза должны содержать хотя бы 10 символов.')
+  if (Array.from(phrase).length < 5)
+    throw Error('Кодовое слово или фраза должны содержать хотя бы 5 символов.')
   return (await derive('', phrase, 'az1-word-v1:')).credential
 }
 async function sessionForOwner() {
@@ -306,14 +356,20 @@ async function sessionForOwner() {
   if (!current || !session || current.id !== session.user.id) throw Error('Войдите снова.')
   return session
 }
-export async function setWord(value: string) {
+export async function setWord(value: string, previous: string) {
   const session = await sessionForOwner()
-  await callAccount({ action: 'word', word: await wordProof(value) }, session.access_token)
+  const { code } = await callAccount(
+    { action: 'word', word: await wordProof(value), code: previous.replace(/[-\s]/g, '').toLowerCase() },
+    session.access_token,
+  )
+  return formatted(code)
 }
 export async function social<T>(op: string, args: Record<string, unknown> = {}): Promise<T> {
   await sessionForOwner()
   const { data, error } = await client.rpc('autozar1x_social', { op, args })
   const messages: Record<string, string> = {
+    restricted: 'Этот водитель ограничил приём сообщений.',
+    pro: 'Эта настройка доступна с Pro.',
     taken: 'Этот ID уже занят. Выберите другой.',
     slug: 'Выберите другой ID. От 3 до 24 латинских букв, цифр или знаков _.',
     limit: 'Слишком много запросов. Повторите через 15 минут.',
@@ -326,10 +382,15 @@ export async function social<T>(op: string, args: Record<string, unknown> = {}):
   if (['comment', 'post', 'seen'].includes(op)) window.dispatchEvent(new Event('az-inbox'))
   return data as T
 }
-export async function sbp(op: 'config' | 'create' | 'check', tier?: string, id?: string) {
+export async function sbp(
+  op: 'config' | 'create' | 'check',
+  tier?: string,
+  id?: string,
+  period: 'month' | 'year' = 'month',
+) {
   const session = await sessionForOwner()
   const { data, error } = await client.functions.invoke('sbp', {
-    body: { op, tier: tier?.toLowerCase(), id },
+    body: { op, period, tier: tier?.toLowerCase(), id },
     headers: { Authorization: 'Bearer ' + session.access_token },
   })
   if (error || data?.error || (!data?.ready && op === 'create' && !data?.url))
@@ -378,4 +439,35 @@ export async function pushSwitch(on: boolean) {
     sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key })
   }
   await device('enable', { endpoint: sub.endpoint })
+}
+
+export async function signOutOthers() {
+  await sessionForOwner()
+  const { error } = await client.auth.signOut({ scope: 'others' })
+  if (error) throw Error('Не удалось завершить другие сеансы.')
+}
+export async function syncAccess() {
+  const { goUntil, proUntil, owner, skew, trialUsed } = await checkMembership('status')
+  return { goUntil, proUntil, owner, skew, trialUsed }
+}
+export async function syncGarage(id: string) {
+  return load(id)
+}
+export function subscribe(id: string, signal: (name: string) => void) {
+  const channel = client
+    .channel('events:' + id)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'autozar1x_events' }, (v) => {
+      if ('topic' in v.new) signal(v.new.topic)
+    })
+    .subscribe((status) => {
+      if (status === 'SUBSCRIBED') signal('sync')
+    })
+  return () => {
+    void client.removeChannel(channel)
+  }
+}
+
+export async function garageVersion(id: string) {
+  const { data } = await client.from(table).select('version').eq('user_id', id).maybeSingle()
+  return data?.version || 0
 }

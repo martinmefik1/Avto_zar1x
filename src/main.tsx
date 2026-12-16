@@ -1,7 +1,11 @@
 import { createRoot } from 'react-dom/client'
-import { useEffect, useRef, useState } from 'react'
+import { Component, lazy, Suspense, useEffect, useRef, useState } from 'react'
 import {
   UsersRound,
+  Newspaper,
+  Headphones,
+  Compass,
+  ShieldAlert,
   Bell,
   BookOpen,
   CarFront,
@@ -36,13 +40,24 @@ import '@fontsource-variable/onest'
 import './style.css'
 import './plans.css'
 import './premium.css'
-import { Help, Contacts } from './Support.tsx'
+import { Contacts } from './Support.tsx'
 import { useUnread } from './Inbox.tsx'
+import { allowed, ping } from './connection.ts'
+import { Cookies, SupportPage } from './Preferences.tsx'
+
+import './polish.css'
 import { activated } from './Account.tsx'
 
+const Community = lazy(() => import('./Community.tsx').then((m) => ({ default: m.Community })))
+const Useful = lazy(() => import('./Useful.tsx').then((m) => ({ default: m.Useful })))
 const key = 'autozar1x-guest-v1'
 const routes = Object.keys(pages) as Page[]
+const hub: Page[] = pagesBuild ? ['feed', 'community', 'useful', 'support'] : ['useful', 'support']
 const icons = {
+  feed: Newspaper,
+  community: UsersRound,
+  useful: Compass,
+  support: Headphones,
   overview: LayoutGrid,
   journal: BookOpen,
   costs: Wallet,
@@ -82,30 +97,42 @@ function Header({ page, exitDemo }: { page: Page | 'welcome'; exitDemo: () => vo
         </button>
         {car && (
           <nav aria-label="Основная навигация">
-            {routes.map((id) => {
-              const Icon = icons[id]
-              return (
-                <a
-                  href={'#' + id}
-                  key={id}
-                  aria-current={page === id ? 'page' : undefined}
-                  onClick={(e) => {
-                    e.preventDefault()
-                    go(id)
-                  }}
-                >
-                  <Icon size={21} />
-                  {pages[id]}
-                </a>
-              )
-            })}
+            {routes
+              .filter((id) => !['feed', 'community', 'useful', 'support'].includes(id))
+              .map((id) => {
+                const Icon = icons[id]
+                return (
+                  <a
+                    href={'#' + id}
+                    key={id}
+                    aria-current={page === id ? 'page' : undefined}
+                    onClick={(e) => {
+                      e.preventDefault()
+                      go(id)
+                    }}
+                  >
+                    <Icon size={21} />
+                    {pages[id]}
+                  </a>
+                )
+              })}
           </nav>
         )}
         <div className="utilities">
+          {(car || user) && (
+            <button className="bell" aria-label="Уведомления" onClick={() => open({ type: 'bell' })}>
+              <Bell size={22} />
+              {(alert || unread) && <i />}
+            </button>
+          )}
           {car?.id === demoId ? (
             <button className="exit-demo" onClick={exitDemo}>
               <LogOut size={16} />
               Выйти из демо
+            </button>
+          ) : user?.owner ? (
+            <button className="owner-mark owner-top" onClick={() => open({ type: 'pro' })}>
+              OWNER
             </button>
           ) : (
             <button
@@ -116,29 +143,32 @@ function Header({ page, exitDemo }: { page: Page | 'welcome'; exitDemo: () => vo
               {plan === 'Free' ? 'Тарифы' : plan}
             </button>
           )}
-          <span className="separator" />
-          {pagesBuild && (
-            <button
-              className="utility"
-              aria-label="Сообщество"
-              title="Сообщество"
-              onClick={() => open({ type: 'community' })}
-            >
-              <UsersRound size={20} />
-            </button>
-          )}
-          <Help />
-          {(car || user) && (
-            <button className="bell" aria-label="Уведомления" onClick={() => open({ type: 'bell' })}>
-              <Bell size={22} />
-              {(alert || unread) && <i />}
-            </button>
-          )}
           <button className="account" aria-label="Профиль" onClick={() => open({ type: 'profile' })}>
             <Avatar name={name} photo={profile?.avatar} />
             <b>{name?.split(' ')[0] || 'Профиль'}</b>
             <ChevronDown size={16} />
           </button>
+        </div>
+      </div>
+      <div className="hub-wrap">
+        <div className="frame hub" role="navigation" aria-label="Разделы сайта">
+          {hub.map((id) => {
+            const Icon = icons[id]
+            return (
+              <a
+                key={id}
+                href={'#' + id}
+                aria-current={page === id ? 'page' : undefined}
+                onClick={(e) => {
+                  e.preventDefault()
+                  go(id)
+                }}
+              >
+                <Icon size={16} />
+                {pages[id]}
+              </a>
+            )
+          })}
         </div>
       </div>
     </header>
@@ -155,7 +185,10 @@ function App() {
   const [failure, setFailure] = useState('')
   const [page, setPage] = useState<Page>(route)
   const [filter, setFilter] = useState<Kind | 'important'>()
-  const [popup, setPopup] = useState<Popup | null>(null)
+  const [stack, setStack] = useState<Popup[]>([])
+  const popup = stack.at(-1)
+  const setPopup = (p: Popup | null) => setStack(p ? [p] : [])
+  const [denied, deny] = useState(false)
   const [busy, setBusy] = useState(false)
   const [msg, setMessage] = useState('')
   const timeout = useRef<number>(0)
@@ -178,7 +211,10 @@ function App() {
     if (!user || plan === 'Free') return
     const expires = plan === 'Pro' ? user.proUntil : user.goUntil
     const update = () => refreshPlan((v) => v + 1)
-    const timer = window.setTimeout(update, Math.max(0, Math.min(2147483647, expires - Date.now() + 50)))
+    const timer = window.setTimeout(
+      update,
+      Math.max(0, Math.min(2147483647, expires - Date.now() - (user.skew || 0) + 50)),
+    )
     document.addEventListener('visibilitychange', update)
     return () => {
       clearTimeout(timer)
@@ -196,7 +232,27 @@ function App() {
   function open(m: Popup | null) {
     if (lock.current && m == null) return
     setMessage('')
-    setPopup(m)
+    if (m?.type === 'community') {
+      go('community')
+      return
+    }
+    if (!m) {
+      setPopup(null)
+      return
+    }
+    setStack((old) => {
+      const prior = old.at(-1)
+      if (!prior) return [m]
+      if (prior.type === 'auth' || prior.type === 'recovery' || prior.type === m.type)
+        return [...old.slice(0, -1), m]
+      const index = old.findIndex((x) => x.type === m.type)
+      return index >= 0 ? old.slice(0, index + 1) : [...old, m]
+    })
+  }
+  function back() {
+    if (lock.current) return
+    setMessage('')
+    setStack((old) => old.slice(0, -1))
   }
   function account(data: Snapshot | null) {
     if ((data?.user.id ?? data?.user.email) !== (user?.id ?? user?.email)) setDemoOpen(false)
@@ -207,6 +263,7 @@ function App() {
   useEffect(() => {
     async function load() {
       try {
+        await allowed()
         const paying = new URLSearchParams(location.search).has('payment')
         const data = pagesBuild
           ? localStorage.getItem('az1-auth-v1') || sessionStorage.getItem('az1-auth-v1')
@@ -255,6 +312,10 @@ function App() {
           }
         }
       } catch (err) {
+        if (err instanceof Error && err.message === 'Отключите VPN') {
+          deny(true)
+          return
+        }
         setFailure(
           pagesBuild &&
             err instanceof Error &&
@@ -263,7 +324,7 @@ function App() {
             : 'Не удалось загрузить гараж. Проверьте подключение к серверу и доступ к хранилищу браузера.',
         )
       } finally {
-        setLoading(false)
+        if ((window as Window & { azBoot?: () => boolean }).azBoot?.() !== false) setLoading(false)
       }
     }
     void load()
@@ -297,6 +358,99 @@ function App() {
       clearInterval(timer)
     }
   }, [])
+  const latest = useRef({ session, popup })
+  latest.current = { session, popup }
+  useEffect(() => {
+    if (!pagesBuild || !user?.id || denied) return
+    const id = user.id
+    let cancelled = false,
+      off: (() => void) | undefined
+    const pending = new Set<string>()
+    let timer: number
+    async function flush() {
+      if (cancelled || document.hidden) return
+      if (lock.current) {
+        timer = window.setTimeout(flush, 450)
+        return
+      }
+      const signals = new Set(pending)
+      pending.clear()
+      const cloud = await import('./cloud.ts')
+      if (cancelled) return
+      if (signals.has('plan') || signals.has('sync')) {
+        try {
+          const next = await cloud.syncAccess()
+          if (!cancelled && !lock.current)
+            setSession((s) => (s && s.user.id === id ? { ...s, user: { ...s.user, ...next } } : s))
+        } catch {}
+      }
+      if (signals.has('garage') || signals.has('sync')) {
+        try {
+          const prev = latest.current.session
+          if (!prev || prev.user.id !== id) return
+          const version = await cloud.garageVersion(id)
+          if (cancelled || version <= prev.version) return
+          if (latest.current.popup || lock.current) {
+            pending.add('garage')
+            timer = window.setTimeout(flush, 2500)
+            return
+          }
+          const next = await cloud.syncGarage(id)
+          if (
+            !cancelled &&
+            !lock.current &&
+            !latest.current.popup &&
+            next.version > (latest.current.session?.version || 0)
+          ) {
+            setSession(next)
+            setGarage(next.garage)
+            toast('Гараж обновлён')
+          }
+        } catch {}
+      }
+    }
+    function signal(name: string) {
+      if (cancelled) return
+      if (name === 'sync' || name === 'inbox') ping('inbox')
+      if (['sync', 'feed', 'inbox'].includes(name)) ping('feed')
+      if (['sync', 'mail'].includes(name)) ping('mail')
+      if (['garage', 'sync', 'plan'].includes(name)) {
+        pending.add(name)
+        clearTimeout(timer)
+        timer = window.setTimeout(flush, 250)
+      }
+    }
+    void import('./cloud.ts').then((c) => {
+      if (!cancelled) off = c.subscribe(id, signal)
+    })
+    function check() {
+      if (!document.hidden) signal('sync')
+    }
+    const fallback = setInterval(check, 120000)
+    document.addEventListener('visibilitychange', check)
+    return () => {
+      cancelled = true
+      clearTimeout(timer)
+      clearInterval(fallback)
+      off?.()
+      document.removeEventListener('visibilitychange', check)
+    }
+  }, [user?.id, denied])
+  useEffect(() => {
+    if (!pagesBuild || denied) return
+    const check = () => {
+      if (!document.hidden)
+        void allowed().catch((e) => {
+          if (e.message === 'Отключите VPN') deny(true)
+        })
+    }
+    window.addEventListener('online', check)
+    document.addEventListener('visibilitychange', check)
+    return () => {
+      window.removeEventListener('online', check)
+      document.removeEventListener('visibilitychange', check)
+    }
+  }, [denied])
   function go(p: Page, f?: Kind | 'important') {
     if (lock.current) return
     setFilter(f)
@@ -369,7 +523,19 @@ function App() {
     if (id === garage.selected || (await save({ ...garage, selected: id }, 'Автомобиль выбран')))
       go('overview')
   }
-  const current = car ? page : 'welcome'
+  const current = car || hub.includes(page) ? page : 'welcome'
+  if (denied)
+    return (
+      <div className="splash denied">
+        <ShieldAlert size={49} />
+        <h1>Отключите VPN</h1>
+        <p>AutoZar1x работает для водителей в России и Беларуси. Отключите VPN и повторите проверку.</p>
+        <button className="btn primary" onClick={() => location.reload()}>
+          Проверить ещё раз
+        </button>
+        <Contacts />
+      </div>
+    )
   if (loading || failure)
     return (
       <div className="splash">
@@ -429,6 +595,7 @@ function App() {
           setIntro('replay')
         },
         open,
+        back,
         change: (c, m) => save({ ...garage, cars: garage.cars.map((i) => (i.id === c.id ? c : i)) }, m),
       }}
     >
@@ -455,9 +622,27 @@ function App() {
         </defs>
       </svg>
       <Header page={current} exitDemo={exitDemo} />
-      <main className={car ? 'frame' : 'frame start-page'} key={current + car?.id + filter}>
-        {current === 'welcome' ? (
-          <Welcome startDemo={startDemo} />
+      <main
+        className={hub.includes(page) ? 'frame hub-page' : car ? 'frame' : 'frame start-page'}
+        key={current + car?.id + filter}
+      >
+        {hub.includes(page) ? (
+          <>
+            <div className="hub-heading">
+              <h1>{page === 'feed' ? 'Лента новостей' : pages[page]}</h1>
+            </div>
+            <Suspense fallback={<p role="status">Открываем раздел…</p>}>
+              {page === 'useful' ? (
+                <Useful />
+              ) : page === 'support' ? (
+                <SupportPage full />
+              ) : (
+                <Community feedOnly={page === 'feed'} />
+              )}
+            </Suspense>
+          </>
+        ) : current === 'welcome' ? (
+          <Welcome startDemo={startDemo} cookie={!popup && !intro ? <Cookies /> : null} />
         ) : current === 'overview' ? (
           <Overview />
         ) : current === 'journal' ? (
@@ -471,6 +656,9 @@ function App() {
         )}
         <footer>
           <Creator />
+          <button className="docs-link" onClick={() => open({ type: 'legal' })}>
+            Документы и cookie
+          </button>
           <span className="tax">ИНН 500124268460</span>
           <Contacts />
           {car && <AboutVideo />}
@@ -480,7 +668,7 @@ function App() {
               {car?.id === demoId ? (
                 <button onClick={newCar}>Добавить свой автомобиль</button>
               ) : user ? (
-                <button onClick={() => open({ type: 'profile' })}>Резервные копии</button>
+                <button onClick={() => open({ type: 'backup' })}>Резервные копии</button>
               ) : (
                 <button onClick={() => open({ type: 'auth', register: true })}>Создать аккаунт</button>
               )}
@@ -488,6 +676,7 @@ function App() {
           )}
         </footer>
       </main>
+      {current !== 'welcome' && !popup && !intro && <Cookies />}
       {popup ? (
         <Modal key={popup.type} popup={popup} message={msg} />
       ) : (
@@ -502,4 +691,33 @@ function App() {
   )
 }
 
-createRoot(document.getElementById('root')!).render(<App />)
+// A tab can outlive a deployment and need a new copy of a lazy-loaded page.
+class SiteGuard extends Component<{ children: React.ReactNode }, { failed: boolean }> {
+  state = { failed: false }
+  static getDerivedStateFromError() {
+    return { failed: true }
+  }
+  componentDidCatch() {
+    ;(window as Window & { azBoot?: () => boolean }).azBoot?.()
+  }
+  render() {
+    return this.state.failed ? (
+      <div className="splash denied">
+        <ShieldAlert size={44} />
+        <h1>Не удалось открыть раздел</h1>
+        <p>Обновите страницу. При повторной ошибке обратитесь в поддержку.</p>
+        <button className="btn primary" onClick={() => location.reload()}>
+          Перезагрузить сайт
+        </button>
+        <Contacts />
+      </div>
+    ) : (
+      this.props.children
+    )
+  }
+}
+createRoot(document.getElementById('root')!).render(
+  <SiteGuard>
+    <App />
+  </SiteGuard>,
+)

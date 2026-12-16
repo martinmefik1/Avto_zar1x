@@ -16,10 +16,25 @@ export const pages = {
   costs: 'Расходы',
   service: 'Обслуживание',
   garage: 'Гараж',
+  feed: 'Лента',
+  community: 'Сообщество',
+  useful: 'Полезное',
+  support: 'Поддержка',
 }
 export type Page = keyof typeof pages
 export type Popup =
-  | { type: 'community' }
+  | {
+      type:
+        | 'community'
+        | 'security'
+        | 'privacy'
+        | 'support'
+        | 'legal'
+        | 'devices'
+        | 'backup'
+        | 'appearance'
+        | 'language'
+    }
   | { type: 'entry'; scan?: boolean; entry?: Entry; kind?: Kind; task?: Task }
   | { type: 'editTask'; task?: Task }
   | { type: 'task'; task: Task }
@@ -41,6 +56,7 @@ export interface AppContext {
   pro: boolean
   plan: Plan
   busy: boolean
+  back: () => void
   open: (m: Popup | null) => void
   go: (p: Page, filter?: Kind | 'important') => void
   save: (g: Garage, message?: string) => Promise<boolean>

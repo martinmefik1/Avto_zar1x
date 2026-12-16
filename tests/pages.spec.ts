@@ -19,6 +19,12 @@ test.afterAll(() => {
 })
 test.use({ viewport: { width: 393, height: 852 }, hasTouch: true, isMobile: true })
 
+const accountUrl = 'https://dprtswpgpiooxwqolqvn.supabase.co/functions/v1/account'
+test.beforeEach(async ({ page }, info) => {
+  await page.route(accountUrl, (r) => r.fulfill({ json: { result: 'ok' } }))
+  if (!info.title.startsWith('Согласие на cookie'))
+    await page.addInitScript(() => localStorage.setItem('az-cookies-v1', 'no'))
+})
 function siteUrl() {
   const address = server.address()
   if (!address || typeof address === 'string') throw Error('Локальный сервер недоступен.')
@@ -38,6 +44,7 @@ test('GitHub Pages открывает регистрацию до добавле
     // WebKit exposes its own local media buffers as same-origin blob requests.
     const target = new URL(req.url())
     if (target.protocol === 'blob:' && target.origin === new URL(url).origin) return
+    if (req.url() === accountUrl) return
     if (req.url().includes('/api/') || !req.url().startsWith(url)) errors.push(req.url())
   })
   await page.goto(url)
@@ -52,6 +59,8 @@ test('GitHub Pages открывает регистрацию до добавле
   await modal.locator('[name=email]').fill('mismatch@example.org')
   await modal.locator('[name=password]').fill('abc-12345')
   await modal.locator('[name=repeat]').fill('abc-12346')
+  await modal.locator('[name=offer]').check()
+  await modal.locator('[name=privacy]').check()
   await modal.locator('[name=word]').fill('фраза для теста входа')
   await modal.getByRole('button', { name: 'Создать аккаунт' }).click()
   await expect(modal).toContainText('Пароли не совпадают')
@@ -62,7 +71,7 @@ test('GitHub Pages открывает регистрацию до добавле
   await modal.getByLabel('Закрыть').click()
   await page.getByLabel('Профиль').click()
   await expect(modal.getByText('Создать аккаунт')).toBeVisible()
-  await expect(modal.getByText('Скачать резервную копию')).toBeVisible()
+  await expect(modal.getByText('Данные и резервные копии')).toBeVisible()
   await modal.getByText('Тарифы и промокоды').click()
   await expect(modal).toContainText('Бесплатный тариф рассчитан на один автомобиль')
   await modal.getByText('Создать аккаунт').click()
@@ -141,7 +150,6 @@ test('Демо открывается только по кнопке, в том 
   const start = page.getByRole('button', { name: 'Демо-режим' })
   const leave = page.getByRole('button', { name: 'Выйти из демо' })
   await page.goto(siteUrl() + '#journal')
-  await page.getByRole('button', { name: 'Пропустить' }).click()
   await expect(start).toBeVisible()
   await expect(page.locator('.entry, .task, .car-image')).toHaveCount(0)
   expect(photos).toHaveLength(0)
@@ -163,117 +171,118 @@ test('Демо открывается только по кнопке, в том 
   await expect(leave).toHaveCount(0)
 })
 
-test('Приветствие показывается один раз, звук, субтитры, перемотка и повторный просмотр работают', async ({
-  page,
-}) => {
-  const files: string[] = []
-  page.on('request', (req) => {
-    if (req.url().endsWith('.mp4')) files.push(req.url())
+test('Заставка открывается один раз, звук можно включить и выключить', async ({ page }) => {
+  await page.goto(siteUrl())
+  const player = page.locator('dialog.signal')
+  const film = player.locator('video')
+  await expect(player).toBeVisible()
+  await expect.poll(() => film.evaluate((v) => (v as HTMLVideoElement).duration)).toBeCloseTo(5.4, 1)
+  await expect(film).toHaveJSProperty('muted', true)
+  await player.getByText(/Включить звук|Смотреть со звуком/).click()
+  await expect(film).toHaveJSProperty('muted', false)
+  await player.getByText('Выключить звук').click()
+  await player.getByText('Пропустить').click()
+  await page.reload()
+  await expect(page.locator('.welcome')).toBeVisible()
+  await expect(player).toHaveCount(0)
+  await page.locator('.account').click()
+  await page.getByText('Смотреть ещё раз').click()
+  await expect(player).toBeVisible()
+  await player.getByText('Закрыть').click()
+  await expect(page.getByText('Смотреть ещё раз')).toBeVisible()
+})
+test('Если ролик недоступен, логотип и кнопка ведут на главную', async ({ page }) => {
+  await page.route('**/signal.mp4', (r) => r.abort())
+  await page.goto(siteUrl())
+  await expect(page.locator('dialog.signal img')).toBeVisible()
+  await page.getByText('Открыть AutoZar1x').click()
+  await expect(page.locator('.welcome')).toBeVisible()
+})
+test('Запрет автовоспроизведения оставляет ручной запуск', async ({ page }) => {
+  await page.addInitScript(() => {
+    HTMLMediaElement.prototype.play = () => Promise.reject(new Error('blocked'))
   })
   await page.goto(siteUrl())
-  const video = page.locator('video')
-  await expect(video).toHaveAttribute('src', './public/intro/road-v.mp4')
-  await expect(video).toHaveJSProperty('muted', true)
-  await expect
-    .poll(() => video.evaluate((v) => (v as HTMLVideoElement).currentTime), { timeout: 10000 })
-    .toBeGreaterThan(0.5)
-  await expect(page.locator('.intro-cue')).toContainText('тысяча километров')
-  await page.getByRole('button', { name: 'Включить звук' }).click()
-  await expect(video).toHaveJSProperty('muted', false)
-  await page.getByRole('button', { name: 'Субтитры' }).click()
-  await expect(page.locator('.intro-cue')).toHaveCount(0)
-  await page.getByRole('button', { name: 'Пауза' }).click()
-  await expect(video).toHaveJSProperty('paused', true)
-  await page.getByRole('slider').fill('59')
-  await page.getByRole('button', { name: 'Продолжить просмотр' }).click()
-  await expect(page.locator('.welcome')).toBeVisible({ timeout: 8000 })
-  expect(files.every((f) => f.endsWith('/road-v.mp4'))).toBe(true)
-  await page.reload()
-  await expect(page.locator('.welcome')).toBeVisible()
-  await expect(video).toHaveCount(0)
-  await page.setViewportSize({ width: 1280, height: 720 })
-  await page.getByText('О проекте · 1:00').click()
-  await expect(video).toHaveAttribute('src', './public/intro/road-h.mp4')
-  await page.getByRole('button', { name: 'Закрыть' }).click()
-  await expect(page.locator('.welcome')).toBeVisible()
-})
-test('О проекте возвращает в профиль после просмотра и запускает видео заново', async ({ page }) => {
-  await page.goto(siteUrl())
-  await page.getByRole('button', { name: 'Пропустить' }).click()
-  await page.getByLabel('Профиль').click()
-  const about = page.getByRole('region', { name: 'О проекте' })
-  const replay = about.getByRole('button', { name: /Смотреть ещё раз/ })
-  await expect(about.locator('img')).toHaveJSProperty('naturalWidth', 3840)
-  await replay.click()
-  const player = page.getByRole('dialog', { name: 'Видео о проекте' })
-  const video = player.locator('video')
-  await expect(video).toHaveJSProperty('muted', false)
-  await expect
-    .poll(() => video.evaluate((v) => (v as HTMLVideoElement).currentTime))
-    .toBeGreaterThan(0.5)
-  await player.getByRole('slider').fill('59')
-  await expect(player).toHaveCount(0, { timeout: 8000 })
-  await expect(replay).toBeVisible()
-  await replay.click()
-  await expect(video).toHaveJSProperty('paused', false)
-  expect(await video.evaluate((v) => (v as HTMLVideoElement).currentTime)).toBeLessThan(3)
-  await page.keyboard.press('Escape')
-  await expect(player).toHaveCount(0)
-  await expect(replay).toBeVisible()
-  await page.getByRole('button', { name: 'Закрыть' }).click()
-  await page.getByRole('button', { name: 'Демо-режим' }).click()
-  await page
-    .locator('footer')
-    .getByRole('button', { name: /О проекте/ })
-    .click()
-  await player.getByRole('button', { name: 'Закрыть' }).click()
-  await expect(page.locator('h1')).toHaveText('BMW 320i')
-})
-test('Если видео не загрузилось, можно продолжить работу, а заставка не повторяется', async ({
-  page,
-}) => {
-  await page.route('**/*.mp4', (r) => r.abort())
-  await page.goto(siteUrl())
-  await page.getByText('Перейти на сайт').click()
-  await page.reload()
-  await expect(page.getByRole('button', { name: 'Демо-режим' })).toBeVisible()
-  await page.goto(siteUrl() + '#intro')
-  await page.reload()
-  await expect(page.getByText('Видео не загрузилось.', { exact: false })).toBeVisible()
-  await page.getByText('Перейти на сайт').click()
-  await expect(page.locator('.welcome')).toBeVisible()
-})
-
-test('При сбое основного видео загружается лёгкий MP4, перемотка доступна', async ({ page }) => {
-  await page.route('**/road-v.mp4', (r) => r.abort())
-  await page.goto(siteUrl())
-  const playback = () =>
-    page.locator('video').evaluate((el) => {
-      const v = el as HTMLVideoElement
-      return v.currentSrc.endsWith('/road-v-lite.mp4') && v.videoWidth === 480 && !v.paused
-        ? v.currentTime
-        : 0
-    })
-  await expect.poll(playback, { timeout: 13000 }).toBeGreaterThan(0.5)
-  await page.getByRole('slider').fill('23')
-  await expect.poll(playback, { timeout: 6500 }).toBeGreaterThan(23)
+  await expect(page.getByText('Смотреть со звуком')).toBeVisible()
   await page.getByText('Пропустить').click()
   await expect(page.locator('.welcome')).toBeVisible()
 })
-test('После восстановления сети видео можно загрузить заново без перезагрузки', async ({ page }) => {
-  await page.route('**/*.mp4', (r) => r.abort())
+test('Минутный таймер защищает только при зависании, до перезагрузки', async ({ page }) => {
+  test.setTimeout(85000)
+  let release!: () => void
+  const bundle = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route('**/site/assets/index-*.js', async (r) => {
+    await bundle
+    await r.continue()
+  })
+  await page.goto(siteUrl() + '#useful', { waitUntil: 'commit' })
+  await expect(page.locator('#startup strong')).toHaveText('Подгоняем механиков…')
+  await expect(page.locator('#startup strong')).toContainText('давление')
+  await expect(page.locator('#startup strong')).toContainText('перезагрузите сайт', { timeout: 61500 })
+  await expect(page.locator('#startup strong')).toHaveCSS('color', 'rgb(255, 213, 90)')
+  release()
+  await page.waitForLoadState()
+  await expect(page.locator('#root')).toBeHidden()
+  await page.locator('#startup a').click()
+  await expect(page.locator('.hub-page')).toBeVisible()
+  await expect(page.locator('#startup')).toHaveCount(0)
+})
+test('При ответе VPN вход закрыт, видны инструкции и поддержка', async ({ page }) => {
+  await page.route(accountUrl, (r) => r.fulfill({ json: { result: 'vpn' }, status: 403 }))
   await page.goto(siteUrl())
-  await expect(page.getByRole('link', { name: 'Открыть MP4 отдельно' })).toHaveAttribute(
-    'href',
-    /v-lite\.mp4$/,
-  )
-  await page.unroute('**/*.mp4')
-  await page.getByText('Загрузить снова').click()
-  await expect
-    .poll(() => page.locator('video').evaluate((v) => (v as HTMLVideoElement).currentTime), {
-      timeout: 10000,
-    })
-    .toBeGreaterThan(0.5)
+  await expect(page.locator('body')).toContainText('Отключите VPN')
+  await expect(page.locator('.welcome')).toHaveCount(0)
+  await expect(page.locator('a[href^="mailto:"]').first()).toHaveAttribute('href', /autozar1x.support/)
+})
+test('Лента, сообщество, полезное и поддержка открываются независимо, крестик возвращает назад', async ({
+  page,
+}) => {
+  await page.goto(siteUrl() + '#feed')
+  for (const [path, name] of [
+    ['feed', 'Лента новостей'],
+    ['community', 'Сообщество'],
+    ['useful', 'Полезное'],
+    ['support', 'Поддержка'],
+  ]) {
+    await page.locator('.hub a[href="#' + path + '"]').click()
+    await expect(page.locator('h1')).toHaveText(name)
+  }
+  await expect(page.locator('main')).toContainText('autozar1x.support@gmail.com')
+  await page.locator('.account').click()
+  const modal = page.getByRole('dialog')
+  await modal.getByText('Создать профиль').click()
+  await modal.locator('.close').click()
+  await expect(modal.getByText('Данные и резервные копии')).toBeVisible()
+  await modal.getByText('Тарифы и промокоды').click()
+  await modal.getByText(/Год ·/).click()
+  await expect(modal.locator('.go-plan')).toContainText('1 990')
+  await expect(modal.locator('.pro-plan')).toContainText('4 990')
+  await modal.locator('.pro-plan').click()
+  await expect(modal.locator('.savings')).toContainText('998')
+  await modal.locator('.close').click()
+  await modal.locator('.close').click()
+  await expect(page.locator('h1')).toHaveText('Поддержка')
+})
+test('Согласие на cookie, переключение языка и отзыв', async ({ page }) => {
+  await page.goto(siteUrl() + '#useful')
+  await expect(page.locator('.cookie-float')).toBeVisible()
+  expect(await page.evaluate(() => document.cookie)).not.toContain('az_lang')
+  await page.locator('.cookie-float .primary').click()
+  await page.locator('.account').click()
+  await page.locator('.settings-sections').getByText('Язык').click()
+  await page.getByText('Беларуская').click()
+  await expect(page.locator('html')).toHaveAttribute('lang', 'be')
+  await expect(page.locator('h1')).toHaveText('Карыснае')
+  expect(await page.evaluate(() => document.cookie)).toContain('az_lang=be')
+  await page.locator('.account').click()
+  await page
+    .locator('.settings-sections')
+    .getByText(/cookie/)
+    .click()
+  await page.locator('.cookie-box .secondary').click()
+  expect(await page.evaluate(() => document.cookie)).not.toContain('az_lang')
 })
 test('Кольцо расходов круглое с записями и без них, поездка в демо, выбор Go и Pro', async ({
   page,
@@ -330,53 +339,4 @@ test('Кольцо расходов круглое с записями и без
   await page.getByRole('link', { name: 'Расходы' }).click()
   await expect(page.locator('.donut strong')).toHaveText('0 ₽')
   await checkCircle()
-})
-
-test('Плеер после запрета автозапуска ждёт явного нажатия', async ({ page }) => {
-  await page.addInitScript(() => {
-    const nativePlay = HTMLMediaElement.prototype.play
-    let blocked = true
-    HTMLMediaElement.prototype.play = function () {
-      if (blocked) {
-        blocked = false
-        return Promise.reject(new DOMException('Gesture required', 'NotAllowedError'))
-      }
-      return nativePlay.call(this)
-    }
-  })
-  await page.goto(siteUrl())
-  await page.getByLabel('Продолжить просмотр').click()
-  await expect
-    .poll(() => page.locator('video').evaluate((v) => (v as HTMLVideoElement).currentTime), {
-      timeout: 10000,
-    })
-    .toBeGreaterThan(0.5)
-})
-test('Если горизонтальное видео зависло без ошибки, плеер сам меняет источник', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 720 })
-  let release!: () => void
-  const stuck = new Promise<void>((r) => {
-    release = r
-  })
-  await page.route('**/road-h.mp4', async (route) => {
-    await stuck
-    await route.abort().catch(() => {})
-  })
-  try {
-    await page.goto(siteUrl(), { waitUntil: 'domcontentloaded' })
-    await expect
-      .poll(
-        () =>
-          page.locator('video').evaluate((v) => {
-            const video = v as HTMLVideoElement
-            return video.currentSrc.endsWith('/road-h-lite.mp4') && video.videoHeight === 480
-              ? video.currentTime
-              : 0
-          }),
-        { timeout: 16500 },
-      )
-      .toBeGreaterThan(0.5)
-  } finally {
-    release()
-  }
 })

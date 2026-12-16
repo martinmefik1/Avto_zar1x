@@ -234,8 +234,10 @@ export function Service() {
           Напоминание
         </button>
       </PageTitle>
-      <Tools focus="estimate" />
-      <PlanningTools />
+      <div className="service-tools">
+        <Tools focus="estimate" />
+        <PlanningTools />
+      </div>
       <div className="lists">
         <section className="panel card">
           <PanelTitle title="План обслуживания" />

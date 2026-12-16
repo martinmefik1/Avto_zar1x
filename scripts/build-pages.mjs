@@ -15,7 +15,7 @@ const policy = [
   "base-uri 'none'",
   "form-action 'none'",
   "style-src 'self' 'unsafe-inline'",
-  "connect-src 'self' https://dprtswpgpiooxwqolqvn.supabase.co",
+  "connect-src 'self' https://dprtswpgpiooxwqolqvn.supabase.co wss://dprtswpgpiooxwqolqvn.supabase.co",
   "img-src 'self' data: https://s.auto.drom.ru https://imgd.aeplcdn.com https://cdcssl.ibsrv.net",
 ].join('; ')
 const published = html
@@ -28,6 +28,7 @@ const published = html
   .replaceAll('./assets/', './site/assets/')
   .replace('./icon.svg', './public/icon.svg')
   .replace('./icon-180.png', './public/icon-180.png')
+  .replace('./startup.js', './public/startup.js')
   .replace('./app.webmanifest', './public/app.webmanifest')
 if (!published.includes('src="./site/assets/') || !published.includes('href="./public/icon.svg"')) {
   throw new Error('Unexpected Vite output. Check the asset paths before publishing.')

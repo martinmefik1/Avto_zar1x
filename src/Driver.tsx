@@ -1,7 +1,9 @@
-import { type FormEvent, useState } from 'react'
+import { useEffect, type FormEvent, useState } from 'react'
 import { ArrowUpRight, Camera, Pencil, UserRound, UserRoundPlus, X } from 'lucide-react'
 import { useApp } from './context.ts'
 import { Actions, Field, number, read } from './EntryForm.tsx'
+import { pagesBuild } from './runtime.ts'
+import { legal } from './Preferences.tsx'
 import { resizePhoto } from './photo.ts'
 
 export function Creator() {
@@ -56,9 +58,18 @@ export function ProfileSummary() {
     <div className="driver-summary">
       <Avatar name={name} photo={profile?.avatar} />
       <div>
-        <h3>{name || (user ? 'Водитель' : 'Гость')}</h3>
+        <h3>
+          {name || (user ? 'Водитель' : 'Гость')}{' '}
+          {user?.owner && <span className="owner-mark">OWNER</span>}
+        </h3>
         {details && <small>{details}</small>}
-        {user && <small>{user.email || 'Личный гараж в облаке'}</small>}
+        {user && (
+          <small>
+            {(user.id && localStorage.getItem('az-mask-' + user.id)) ||
+              user.email ||
+              'Личный гараж в облаке'}
+          </small>
+        )}
         <button className="text-button" onClick={() => open({ type: 'editProfile', editing: !!name })}>
           {name ? <Pencil size={15} /> : <UserRoundPlus size={17} />}
           {name ? 'Изменить профиль' : 'Создать профиль'}
@@ -73,6 +84,20 @@ export function DriverForm() {
   const { profile } = garage
   const [name, setName] = useState(profile?.name ?? (user?.id ? undefined : user?.name) ?? '')
   const [avatar, setAvatar] = useState(profile?.avatar)
+  const [shared, share] = useState(false)
+  const [published, setPublished] = useState<boolean>()
+  useEffect(() => {
+    if (user && pagesBuild)
+      void import('./cloud.ts')
+        .then((c) => c.social<{ mine?: string; photo: boolean }>('privacy'))
+        .then((d) => {
+          if (d.mine) {
+            setPublished(d.photo)
+            share(d.photo)
+          }
+        })
+        .catch(() => {})
+  }, [user?.id])
   const [uploading, setUploading] = useState(false)
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -85,7 +110,19 @@ export function DriverForm() {
       avatar,
     }
     if (!next.name) return toast('Укажите имя или ник.')
-    if (await save({ ...garage, profile: next }, 'Профиль сохранён')) open({ type: 'profile' })
+    if (await save({ ...garage, profile: next }, 'Профиль сохранён')) {
+      if (published !== undefined && (published !== shared || avatar !== profile?.avatar)) {
+        try {
+          await (
+            await import('./cloud.ts')
+          ).social('picture', { photo: shared && avatar ? avatar : null, share: 'yes' })
+        } catch {
+          toast('Профиль сохранён. Проверьте фото в настройках конфиденциальности.')
+          return
+        }
+      }
+      open({ type: 'profile' })
+    }
   }
   function clear() {
     open({
@@ -94,7 +131,17 @@ export function DriverForm() {
       description:
         'Имя профиля, фото, город и год начала вождения будут удалены. Автомобили, журнал и напоминания сохранятся.' +
         (user && !user.id ? ' В профиле останется имя из аккаунта.' : ''),
-      action: () => save({ ...garage, profile: undefined }, 'Данные профиля удалены'),
+      action: async () => {
+        if (pagesBuild && user)
+          try {
+            const cloud = await import('./cloud.ts')
+            if ((await cloud.social<{ photo: boolean }>('privacy')).photo)
+              await cloud.social('picture', { photo: null })
+          } catch {
+            return toast('Не удалось убрать публичное фото. Повторите позже.')
+          }
+        await save({ ...garage, profile: undefined }, 'Данные профиля удалены')
+      },
     })
   }
   return (
@@ -139,6 +186,17 @@ export function DriverForm() {
             )}
           </div>
         </div>
+        {avatar && published !== undefined && (
+          <label className="share-check">
+            <input type="checkbox" checked={shared} onChange={(e) => share(e.target.checked)} />
+            <span>
+              Показывать фото всем участникам.{' '}
+              <a target="_blank" rel="noreferrer" href={legal('sharing')}>
+                Согласие на публикацию
+              </a>
+            </span>
+          </label>
+        )}
         <Field title="Имя или ник">
           <input
             name="name"

@@ -7,19 +7,35 @@ import { CarForm } from './CarForm.tsx'
 import { TaskDetails, TaskForm } from './Tasks.tsx'
 import { Empty, Row, TaskRow } from './components.tsx'
 import { DriverForm } from './Driver.tsx'
-import { Auth, Pro, Profile, Report, Recovery } from './Account.tsx'
+import { Security, Privacy, Docs, SupportPage, Choices } from './Preferences.tsx'
+import { Auth, Pro, Profile, Report, Recovery, Backups } from './Account.tsx'
 import { Estimate } from './Estimate.tsx'
 import { Help } from './Support.tsx'
-import { Community } from './Community.tsx'
 import { Inbox } from './Inbox.tsx'
 import { Budget, Book, Trip } from './Planning.tsx'
 
 function content(m: Popup): [string, ReactNode] {
   switch (m.type) {
+    case 'security':
+      return ['Безопасность', <Security />]
+    case 'devices':
+      return ['Устройства и входы', <Security devices />]
+    case 'privacy':
+      return ['Конфиденциальность', <Privacy />]
+    case 'support':
+      return ['Поддержка', <SupportPage />]
+    case 'language':
+      return ['Язык', <Choices language />]
+    case 'appearance':
+      return ['Оформление', <Choices />]
+    case 'backup':
+      return ['Данные и резервные копии', <Backups />]
+    case 'legal':
+      return ['Документы и cookie', <Docs />]
     case 'estimate':
       return ['Проверка сметы', <Estimate />]
     case 'community':
-      return ['Сообщество', <Community />]
+      return ['Сообщество', null]
     case 'car':
       return [m.vehicle ? 'Изменить автомобиль' : 'Новый автомобиль', <CarForm vehicle={m.vehicle} />]
     case 'entry':
@@ -77,12 +93,12 @@ function content(m: Popup): [string, ReactNode] {
   }
 }
 function Confirmation({ data }: { data: Extract<Popup, { type: 'confirm' }> }) {
-  const { open, busy } = useApp()
+  const { back, busy } = useApp()
   return (
     <>
       <p>{data.description}</p>
       <div className="form-actions">
-        <button onClick={() => open(null)} className="btn secondary">
+        <button onClick={back} className="btn secondary">
           Отмена
         </button>
         <button
@@ -97,7 +113,7 @@ function Confirmation({ data }: { data: Extract<Popup, { type: 'confirm' }> }) {
   )
 }
 export function Modal({ popup, message }: { popup: Popup; message: string }) {
-  const { open, busy, pro, plan, car } = useApp()
+  const { back, busy, pro, plan, car } = useApp()
   const ref = useRef<HTMLDialogElement>(null)
   const guard =
     popup.type === 'budget' && plan === 'Free'
@@ -113,6 +129,7 @@ export function Modal({ popup, message }: { popup: Popup; message: string }) {
   useEffect(() => {
     const el = ref.current!
     el.showModal()
+    el.focus({ preventScroll: true })
     document.body.style.overflow = 'hidden'
     return () => {
       el.close()
@@ -125,17 +142,17 @@ export function Modal({ popup, message }: { popup: Popup; message: string }) {
       aria-labelledby="modal-title"
       onCancel={(e) => {
         e.preventDefault()
-        open(null)
+        back()
       }}
       onClick={(e) => {
-        if (e.target === ref.current) open(null)
+        if (e.target === ref.current) back()
       }}
     >
       <div className="dialog-inner">
         <div className="panel-title dialog-title">
           <h2 id="modal-title">{title}</h2>
           <Help />
-          <button className="close" onClick={() => open(null)} aria-label="Закрыть" disabled={busy}>
+          <button className="close" onClick={back} aria-label="Закрыть" disabled={busy}>
             <X size={21} />
           </button>
         </div>

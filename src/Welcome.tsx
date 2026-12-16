@@ -17,23 +17,24 @@ export function AboutVideo() {
   const { busy, watchIntro } = useApp()
   return (
     <button className="replay-intro" disabled={busy} onClick={watchIntro} aria-haspopup="dialog">
-      <CirclePlay size={16} />О проекте · 1:00
+      <CirclePlay size={16} />
+      Заставка AutoZar1x
     </button>
   )
 }
 
-export function Welcome({ startDemo }: { startDemo: () => void }) {
-  const { newCar, busy, open } = useApp()
+export function Welcome({ startDemo, cookie }: { startDemo: () => void; cookie: React.ReactNode }) {
+  const { newCar, busy, open, go } = useApp()
   return (
     <section className="welcome" aria-labelledby="welcome-title">
       <div className="stage">
         <div className="veil" aria-hidden="true">
-          <img src={mediaRoot + 'intro/veil.webp'} fetchPriority="high" alt="" />
+          <img src={mediaRoot + 'cover.webp'} fetchPriority="high" alt="" />
         </div>
         <div className="welcome-copy">
           <div className="eyebrow">
             <i />
-            Личный автоассистент
+            AutoZar1x
           </div>
           <h1 id="welcome-title">
             Меньше забот.
@@ -54,6 +55,7 @@ export function Welcome({ startDemo }: { startDemo: () => void }) {
           <AboutVideo />
         </div>
       </div>
+      {cookie}
       <div className="features">
         <button onClick={() => open({ type: 'pro', tier: 'Pro' })}>
           <ScanLine />
@@ -76,7 +78,7 @@ export function Welcome({ startDemo }: { startDemo: () => void }) {
           <ArrowUpRight />
         </button>
         {pagesBuild ? (
-          <button onClick={() => open({ type: 'community' })}>
+          <button onClick={() => go('community')}>
             <UsersRound />
             <span>
               <b>Сообщество водителей</b>

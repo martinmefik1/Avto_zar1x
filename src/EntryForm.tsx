@@ -46,9 +46,11 @@ export function Notes({
 export function Actions({
   remove,
   label = 'Сохранить',
+  progress = 'Сохраняем…',
   disabled = false,
 }: {
   remove?: () => void
+  progress?: string
   label?: string
   disabled?: boolean
 }) {
@@ -68,7 +70,7 @@ export function Actions({
         </button>
       )}
       <button className="btn primary" type="submit" disabled={busy || disabled}>
-        {busy ? 'Сохраняем…' : label}
+        {busy ? progress : label}
       </button>
     </div>
   )

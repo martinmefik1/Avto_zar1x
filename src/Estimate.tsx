@@ -17,10 +17,8 @@ export function Tools({ focus }: { focus?: 'scan' | 'estimate' }) {
         >
           <ScanLine />
           <span>
-            <b>
-              Сканер чеков <em>PRO</em>
-            </b>
-            <small>Дата и сумма по QR-коду</small>
+            <b>Сканер чеков {!pro && <em>PRO</em>}</b>
+            <small>Сканируйте QR-код чека или загрузите снимок. Сумма и дата заполнятся сами.</small>
           </span>
           <ArrowUpRight />
         </button>
@@ -29,10 +27,8 @@ export function Tools({ focus }: { focus?: 'scan' | 'estimate' }) {
         <button onClick={() => open(pro ? { type: 'estimate' } : { type: 'pro', tier: 'Pro' })}>
           <ClipboardCheck />
           <span>
-            <b>
-              Проверка сметы <em>PRO</em>
-            </b>
-            <small>Сравнить цены и найти повторы</small>
+            <b>Проверка сметы СТО {!pro && <em>PRO</em>}</b>
+            <small>Сравнить цены и работы с журналом</small>
           </span>
           <ArrowUpRight />
         </button>
@@ -62,8 +58,29 @@ export function Estimate() {
     <div className="stack estimate">
       <p>
         Введите работы из сметы или выберите их из журнала. Сравним с последним обслуживанием и
-        подготовим вопросы мастеру.
+        подготовим вопросы мастеру. Например, если масло уже меняли, увидите прошлую цену и пробег с
+        замены.
       </p>
+      {suggestions.length > 0 && (
+        <div className="suggestions">
+          {suggestions.slice(0, 4).map((s) => (
+            <button
+              type="button"
+              key={s}
+              onClick={() => {
+                const idx = lines.findIndex((l) => !l.title)
+                if (idx >= 0) update(idx, { title: s })
+                else if (lines.length < 30) {
+                  set([...lines, { title: s, price: '' }])
+                  show(undefined)
+                }
+              }}
+            >
+              {s} ＋
+            </button>
+          ))}
+        </div>
+      )}
       <form
         className="stack"
         onSubmit={(e) => {

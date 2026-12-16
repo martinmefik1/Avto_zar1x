@@ -131,6 +131,8 @@ export type Task = z.infer<typeof task>
 export type Car = z.infer<typeof vehicle>
 export type Garage = z.infer<typeof garageSchema>
 export interface Account {
+  owner?: boolean
+  skew?: number
   id?: string
   name: string
   email: string
@@ -142,7 +144,10 @@ export interface Account {
 export type Plan = 'Free' | 'Go' | 'Pro'
 export const planLimits: Record<Plan, number> = { Free: 1, Go: 2, Pro: 15 }
 export const planPrice = { Go: 199, Pro: 499 }
-export function planFor(user: Pick<Account, 'proUntil' | 'goUntil'> | null, now = Date.now()): Plan {
+export function planFor(
+  user: Pick<Account, 'proUntil' | 'goUntil' | 'skew'> | null,
+  now = Date.now() + (user?.skew || 0),
+): Plan {
   if (user && user.proUntil > now) return 'Pro'
   return user && user.goUntil > now ? 'Go' : 'Free'
 }

@@ -111,7 +111,10 @@ export function Inbox() {
     }
   }
   useEffect(() => {
-    void load()
+    const refresh = () => void load()
+    refresh()
+    window.addEventListener('az-inbox', refresh)
+    return () => window.removeEventListener('az-inbox', refresh)
   }, [id])
   if (!id) return null
   async function request() {

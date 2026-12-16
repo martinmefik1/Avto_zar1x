@@ -1,5 +1,6 @@
-import { Support, Contacts } from './Support.tsx'
-import { UsersRound, ScanLine, KeyRound } from 'lucide-react'
+import { Contacts } from './Support.tsx'
+import { ScanLine } from 'lucide-react'
+import { SettingsRows, legal } from './Preferences.tsx'
 import { mediaRoot, pagesBuild } from './runtime.ts'
 import { useEffect, useState, type FormEvent } from 'react'
 import {
@@ -44,15 +45,19 @@ export function Auth({
     const code = reset && !byWord ? String(fd.get('code')).trim() : undefined
     if (
       word !== undefined &&
-      (word.length < 10 ||
+      (Array.from(word).length < 5 ||
         word.toLowerCase() === password.toLowerCase() ||
         word.toLowerCase() === address)
     )
-      return toast('Придумайте отдельную кодовую фразу от 10 символов.')
+      return toast('Придумайте отдельную кодовую фразу от 5 символов.')
     if (reset && !byWord && !code) return toast('Укажите резервный код.')
     if ((register || reset) && password !== fd.get('repeat'))
       return toast('Пароли не совпадают. Повторите пароль.')
     if (!/^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/.test(address)) return toast('Введите электронную почту.')
+    if (register && (!fd.has('privacy') || !fd.has('offer')))
+      return toast(
+        'Для регистрации прочитайте оферту и отдельно подтвердите согласие на обработку данных.',
+      )
     void run(async () => {
       const cars = garage.cars.filter((c) => c.id !== demoId)
       const initial = {
@@ -71,9 +76,9 @@ export function Auth({
       if (register) localStorage.removeItem('autozar1x-guest-v1')
       const add = thenCar && !result.garage.cars.some((c) => c.id !== demoId)
       const needsCode = pagesBuild && (register || reset)
-      const recovery = needsCode
-        ? await (await import('./cloud.ts')).recoveryCode().catch(() => null)
-        : null
+      const recovery =
+        'recovery' in result && typeof result.recovery === 'string' ? result.recovery : null
+      if ('recovery' in result) delete result.recovery
       account(result)
       if (recovery) {
         open({ type: 'recovery', code: recovery, thenCar: add, thenPro })
@@ -172,9 +177,9 @@ export function Auth({
                 name="word"
                 type="password"
                 autoComplete="off"
-                minLength={10}
+                minLength={5}
                 maxLength={128}
-                placeholder="Секретная фраза от 10 символов"
+                placeholder="Секретная фраза от 5 символов"
                 required
               />
               {register && (
@@ -200,7 +205,34 @@ export function Auth({
               ? 'Пароль и резервный код изменятся. Данные гаража сохранятся.'
               : 'Используйте почту и пароль, указанные при регистрации.'}
         </p>
+        {register && (
+          <div className="consents">
+            <label>
+              <input type="checkbox" name="offer" />
+              <span>
+                Принимаю{' '}
+                <a href={legal('offer')} target="_blank" rel="noreferrer">
+                  публичную оферту
+                </a>
+              </span>
+            </label>
+            <label>
+              <input type="checkbox" name="privacy" />
+              <span>
+                Даю{' '}
+                <a href={legal('consent')} target="_blank" rel="noreferrer">
+                  согласие на обработку персональных данных
+                </a>
+                .{' '}
+                <a href={legal('privacy')} target="_blank" rel="noreferrer">
+                  Политика обработки
+                </a>
+              </span>
+            </label>
+          </div>
+        )}
         <Actions
+          progress={register ? 'Регистрируем…' : reset ? 'Восстанавливаем…' : 'Авторизируем…'}
           label={
             busy
               ? 'Подождите…'
@@ -266,7 +298,7 @@ export function Recovery({
   )
 }
 export function Profile() {
-  const { user, account, toast, open, garage, day, save, plan, run, watchIntro, busy } = useApp()
+  const { user, account, toast, open, plan, run, watchIntro, busy } = useApp()
   function logout(remove = false) {
     void run(async () => {
       if (pagesBuild) await (await import('./cloud.ts')).logout(remove)
@@ -278,16 +310,6 @@ export function Profile() {
   return (
     <>
       <ProfileSummary />
-      {pagesBuild && user && (
-        <button className="tool-row" onClick={() => open({ type: 'community' })}>
-          <UsersRound />
-          <span>
-            <b>Профиль водителя и лента</b>
-            <small>Публичный ID, автомобили и публикации</small>
-          </span>
-          <ChevronRight />
-        </button>
-      )}
       {!user && (
         <p className="hint">
           Войдите, чтобы пользоваться личным гаражом на разных устройствах. Демо доступно без входа.
@@ -303,6 +325,22 @@ export function Profile() {
           </button>
         </div>
       )}
+      <div className="section-list tier-row">
+        <button className="row" onClick={() => open({ type: 'pro' })}>
+          <Crown className="lime" size={20} />
+          <b className="row-main">
+            {user?.owner ? (
+              <span className="owner-mark">OWNER</span>
+            ) : plan === 'Free' ? (
+              'Тарифы и промокоды'
+            ) : (
+              'Моя подписка · ' + plan
+            )}
+          </b>
+          <ChevronRight size={17} />
+        </button>
+      </div>
+      <SettingsRows />
       <section className="about-project" aria-labelledby="about-title">
         <button onClick={watchIntro} disabled={busy} aria-haspopup="dialog">
           <span className="about-play">
@@ -312,109 +350,14 @@ export function Profile() {
             <b id="about-title">О проекте</b>
             <span>Смотреть ещё раз</span>
           </span>
-          <img src={mediaRoot + 'intro/studio.webp'} alt="" width="368" height="184" />
-          <small>1:00</small>
+          <img src={mediaRoot + 'intro/signal.webp'} alt="" width="368" height="184" />
+          <small>0:05</small>
         </button>
-        <a
-          className="hq"
-          href={mediaRoot + 'intro/road-4k.mp4'}
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Play size={14} />
-          Открыть ролик в 4K · 60 кадров/с
-        </a>
       </section>
-      <div className="section-list">
-        <button className="row" onClick={() => open({ type: 'pro' })}>
-          <Crown className="lime" size={20} />
-          <b className="row-main">{plan === 'Free' ? 'Тарифы и промокоды' : 'Моя подписка · ' + plan}</b>
-          <ChevronRight size={17} />
-        </button>
-        <button
-          className="row"
-          onClick={() =>
-            void run(async () => {
-              const data =
-                user && pagesBuild
-                  ? await (await import('./cloud.ts')).backup(garage)
-                  : JSON.stringify(garage)
-              download(data, 'application/json', 'AutoZar1x-' + day + '.json')
-              if (user && pagesBuild)
-                toast('Копия зашифрована. Открыть её можно только в этом аккаунте.')
-            })
-          }
-        >
-          <Download size={20} />
-          Скачать резервную копию
-        </button>
-        <label className="row file">
-          <Upload size={20} />
-          Восстановить из копии
-          <input
-            type="file"
-            accept=".json,application/json"
-            onChange={async (e) => {
-              const file = e.target.files?.[0]
-              if (!file) return
-              e.target.value = ''
-              try {
-                if (file.size > 11_300_000) throw Error()
-                const raw = JSON.parse(await file.text())
-                if (raw?.alg && (!user || !pagesBuild))
-                  return toast('Войдите в аккаунт, в котором создана зашифрованная копия.')
-                const data = raw?.alg
-                  ? await (await import('./cloud.ts')).restore(raw)
-                  : garageSchema.parse(raw)
-                if (!user && data.cars.some((c) => c.id !== demoId))
-                  return toast('Сначала войдите в аккаунт. Затем выберите файл ещё раз.')
-                if (data.cars.length > Math.max(planLimits[plan], garage.cars.length))
-                  return open({ type: 'pro', tier: data.cars.length === 2 ? 'Go' : 'Pro' })
-                open({
-                  type: 'confirm',
-                  title: 'Восстановить гараж?',
-                  description:
-                    'Гараж и журнал будут заменены данными из файла. ' +
-                    (data.profile ? 'Профиль также будет восстановлен. ' : '') +
-                    'Автомобилей в копии — ' +
-                    data.cars.length +
-                    '.',
-                  positive: 'Восстановить',
-                  action: () =>
-                    save({ ...data, profile: data.profile ?? garage.profile }, 'Гараж восстановлен'),
-                })
-              } catch {
-                toast('Проверьте файл и аккаунт, из которого была сохранена копия.')
-              }
-            }}
-          />
-        </label>
+      <Creator />
+      <div className="section-list signout">
         {user && (
           <>
-            {pagesBuild && (
-              <button
-                className="row"
-                onClick={() =>
-                  open({
-                    type: 'confirm',
-                    title: 'Выпустить новый код?',
-                    description:
-                      'Старый код восстановления перестанет действовать. Сохраните новый код в безопасном месте.',
-                    positive: 'Выпустить',
-                    action: () =>
-                      run(async () =>
-                        open({
-                          type: 'recovery',
-                          code: await (await import('./cloud.ts')).recoveryCode(),
-                        }),
-                      ),
-                  })
-                }
-              >
-                <RefreshCw size={20} />
-                Новый резервный код
-              </button>
-            )}
             <button className="row" onClick={() => logout()}>
               <LogOut size={20} />
               Выйти
@@ -437,60 +380,73 @@ export function Profile() {
           </>
         )}
       </div>
-      {pagesBuild && user && (
-        <details className="phrase">
-          <summary>
-            <KeyRound size={18} /> Изменить кодовое слово
-          </summary>
-          <form
-            className="stack"
-            onSubmit={(e) => {
-              e.preventDefault()
-              const form = e.currentTarget
-              const value = String(new FormData(form).get('phrase') || '')
-              void run(async () => {
-                await (await import('./cloud.ts')).setWord(value)
-                form.reset()
-                toast('Кодовое слово сохранено')
-              })
-            }}
-          >
-            <input
-              aria-label="Новое кодовое слово"
-              placeholder="Новая секретная фраза"
-              autoComplete="off"
-              name="phrase"
-              type="password"
-              minLength={10}
-              maxLength={128}
-              required
-            />
-            <button className="btn secondary" disabled={busy}>
-              Сохранить фразу
-            </button>
-          </form>
-        </details>
-      )}
-      <Support />
-      <Creator />
-      <small className="credits">
-        <a
-          href="https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept"
-          target="_blank"
-          rel="noreferrer"
-        >
-          Car Concept
-        </a>{' '}
-        · Eric Chadwick © 2024 Darmstadt Graphics Group GmbH ·{' '}
-        <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">
-          CC BY 4.0
-        </a>
-        . Адаптация модели, свет и материалы AutoZar1x.
-      </small>
     </>
   )
 }
-
+export function Backups() {
+  const { user, garage, open, day, plan, run, toast, save } = useApp()
+  return (
+    <div className="section-list">
+      <button
+        className="row"
+        onClick={() =>
+          void run(async () => {
+            const data =
+              user && pagesBuild
+                ? await (await import('./cloud.ts')).backup(garage)
+                : JSON.stringify(garage)
+            download(data, 'application/json', 'AutoZar1x-' + day + '.json')
+            if (user && pagesBuild) toast('Копия зашифрована. Открыть её можно только в этом аккаунте.')
+          })
+        }
+      >
+        <Download size={20} />
+        Скачать резервную копию
+      </button>
+      <label className="row file">
+        <Upload size={20} />
+        Восстановить из копии
+        <input
+          type="file"
+          accept=".json,application/json"
+          onChange={async (e) => {
+            const file = e.target.files?.[0]
+            if (!file) return
+            e.target.value = ''
+            try {
+              if (file.size > 11_300_000) throw Error()
+              const raw = JSON.parse(await file.text())
+              if (raw?.alg && (!user || !pagesBuild))
+                return toast('Войдите в аккаунт, в котором создана зашифрованная копия.')
+              const data = raw?.alg
+                ? await (await import('./cloud.ts')).restore(raw)
+                : garageSchema.parse(raw)
+              if (!user && data.cars.some((c) => c.id !== demoId))
+                return toast('Сначала войдите в аккаунт. Затем выберите файл ещё раз.')
+              if (data.cars.length > Math.max(planLimits[plan], garage.cars.length))
+                return open({ type: 'pro', tier: data.cars.length === 2 ? 'Go' : 'Pro' })
+              open({
+                type: 'confirm',
+                title: 'Восстановить гараж?',
+                description:
+                  'Гараж и журнал будут заменены данными из файла. ' +
+                  (data.profile ? 'Профиль также будет восстановлен. ' : '') +
+                  'Автомобилей в копии — ' +
+                  data.cars.length +
+                  '.',
+                positive: 'Восстановить',
+                action: () =>
+                  save({ ...data, profile: data.profile ?? garage.profile }, 'Гараж восстановлен'),
+              })
+            } catch {
+              toast('Проверьте файл и аккаунт, из которого была сохранена копия.')
+            }
+          }}
+        />
+      </label>
+    </div>
+  )
+}
 const benefits = {
   Go: [
     ...(pagesBuild ? ['До 5 постов в месяц в сообществе'] : []),
@@ -524,6 +480,9 @@ export function activated(tier: string, ms: number) {
 export function Pro({ tier }: { tier?: 'Go' | 'Pro' }) {
   const { user, plan, pro, car, run, account, open, toast, busy } = useApp()
   const [selected, select] = useState(tier ?? (plan === 'Go' ? 'Go' : 'Pro'))
+  const [period, chooseTerm] = useState<'month' | 'year'>('month')
+  const annual = period === 'year'
+  const [accept, agree] = useState(false)
   const [code, setCode] = useState('')
   const [sbp, configure] = useState<{ ready?: boolean; test?: boolean }>({})
   useEffect(() => {
@@ -536,7 +495,7 @@ export function Pro({ tier }: { tier?: 'Go' | 'Pro' }) {
   function update(op: 'redeem' | 'pay' | 'check') {
     void run(async () => {
       if (pagesBuild && op === 'pay') {
-        const r = await (await import('./cloud.ts')).sbp('create', selected)
+        const r = await (await import('./cloud.ts')).sbp('create', selected, undefined, period)
         if (!r.url) throw Error('Ссылка на оплату недоступна.')
         if (r.id) localStorage.setItem('az-order-' + user?.id, r.id)
         location.assign(r.url)
@@ -584,11 +543,29 @@ export function Pro({ tier }: { tier?: 'Go' | 'Pro' }) {
         <div className="active-plan" role="status">
           <strong>
             <Check size={18} />
-            {plan} {until(pro ? user.proUntil : user.goUntil)}
+            {user.owner ? (
+              <>
+                <span className="owner-mark">OWNER</span> Бессрочный доступ
+              </>
+            ) : (
+              <>
+                {plan} активна {until(pro ? user.proUntil : user.goUntil)}
+              </>
+            )}
           </strong>
           {pro && user.goUntil > user.proUntil && (
             <small>Затем Go {until(user.goUntil)} · Дни Go сохранены</small>
           )}
+        </div>
+      )}
+      {pagesBuild && (
+        <div className="auth-tabs frequency">
+          <button aria-pressed={!annual} onClick={() => chooseTerm('month')}>
+            Месяц
+          </button>
+          <button aria-pressed={annual} onClick={() => chooseTerm('year')}>
+            Год · −17%
+          </button>
         </div>
       )}
       <div className="plan-options" role="group" aria-label="Сравнить тарифы">
@@ -604,11 +581,25 @@ export function Pro({ tier }: { tier?: 'Go' | 'Pro' }) {
               {t === 'Pro' && <Crown size={16} />}
             </b>
             <span>
-              {money(t === 'Pro' && user?.price ? user.price : planPrice[t])} <small>/ мес.</small>
+              {money(
+                annual ? planPrice[t] * 10 : t === 'Pro' && user?.price ? user.price : planPrice[t],
+              )}{' '}
+              <small>{annual ? '/ год' : '/ мес.'}</small>
             </span>
           </button>
         ))}
       </div>
+      {pagesBuild && (
+        <div className="savings">
+          {annual
+            ? 'Экономия ' +
+              money(planPrice[selected] * 2) +
+              ' в сравнении с 12 платежами. Около ' +
+              money(Math.round((planPrice[selected] * 10) / 12)) +
+              ' в месяц.'
+            : 'Год за цену 10 месяцев. Выгода ' + money(planPrice[selected] * 2) + '.'}
+        </div>
+      )}
       {selected === 'Pro' && (
         <div className="scan-ad">
           <ScanLine />
@@ -703,9 +694,19 @@ export function Pro({ tier }: { tier?: 'Go' | 'Pro' }) {
               <small>Тариф и срок заданы в коде. Оставшиеся дни сохранятся.</small>
             </form>
             {pagesBuild && sbp.ready ? (
-              <button className="btn primary" disabled={busy} onClick={() => update('pay')}>
-                {sbp.test ? 'Тест · ' : ''}Оплатить по СБП · {money(planPrice[selected])}
-              </button>
+              <>
+                <label className="accept-offer">
+                  <input type="checkbox" checked={accept} onChange={(e) => agree(e.target.checked)} />
+                  Принимаю{' '}
+                  <a target="_blank" rel="noreferrer" href={legal('offer')}>
+                    условия оферты
+                  </a>
+                </label>
+                <button className="btn primary" disabled={busy || !accept} onClick={() => update('pay')}>
+                  {sbp.test ? 'Тест · ' : ''}Оплатить по СБП ·{' '}
+                  {money(planPrice[selected] * (annual ? 10 : 1))}
+                </button>
+              </>
             ) : user.price && selected === 'Pro' ? (
               <button className="btn primary" disabled={busy} onClick={() => update('pay')}>
                 Оплатить на 30 дней за {money(user.price)}
@@ -713,7 +714,7 @@ export function Pro({ tier }: { tier?: 'Go' | 'Pro' }) {
             ) : (
               <small>Оплата пока не подключена. Активировать подписку можно по промокоду.</small>
             )}
-            <small>Разовый платёж за 30 дней без автопродления. ИНН 500124268460</small>
+            <small>Разовый платёж за {annual ? 365 : 30} дней без автопродления. ИНН 500124268460</small>
             {(pagesBuild || user.price) && (
               <button className="text-button center" disabled={busy} onClick={() => update('check')}>
                 <RefreshCw size={15} />

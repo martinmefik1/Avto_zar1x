@@ -3,7 +3,7 @@
 <html lang="ru">
   <head>
     <meta name="referrer" content="no-referrer" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://dprtswpgpiooxwqolqvn.supabase.co; img-src 'self' data: https://s.auto.drom.ru https://imgd.aeplcdn.com https://cdcssl.ibsrv.net" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://dprtswpgpiooxwqolqvn.supabase.co wss://dprtswpgpiooxwqolqvn.supabase.co; img-src 'self' data: https://s.auto.drom.ru https://imgd.aeplcdn.com https://cdcssl.ibsrv.net" />
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#0c0d10" />
@@ -15,17 +15,23 @@
     <meta name="author" content="@zarix_pro" />
     <link rel="apple-touch-icon" href="./public/icon-180.png" />
     <link rel="manifest" href="./public/app.webmanifest" />
-    <title>AutoZar1x — личный автоассистент</title>
-    <script type="module" crossorigin src="./site/assets/index-DjKCXhMj.js"></script>
-    <link rel="stylesheet" crossorigin href="./site/assets/index-C4f4jusI.css">
+    <meta name="application-name" content="AutoZar1x" />
+    <meta name="apple-mobile-web-app-title" content="AutoZar1x" />
+    <meta property="og:title" content="AutoZar1x" />
+    <meta property="og:site_name" content="AutoZar1x" />
+    <title>AutoZar1x</title>
+    <script type="module" crossorigin src="./site/assets/index-Cu_HjflA.js"></script>
+    <link rel="stylesheet" crossorigin href="./site/assets/index-0y3b7N_6.css">
   </head>
   <body>
-    <div id="root">
+    <div id="startup">
       <div style="position:fixed;inset:0;display:grid;place-content:center;gap:12px;text-align:center;color:#f5f6f8;background:#0c0d0f;font:16px system-ui">
-        <strong>Загрузка AutoZar1x…</strong>
+        <strong>Подгоняем механиков…</strong>
         <noscript>Включите JavaScript для работы с AutoZar1x.</noscript>
         <a href="" style="color:#bdff4c">Перезагрузить страницу</a>
       </div>
     </div>
+    <div id="root"></div>
+    <script src="./public/startup.js"></script>
   </body>
 </html>

@@ -7,9 +7,9 @@ export function Contacts() {
         <Send size={17} />
         Написать в Telegram
       </a>
-      <a href="mailto:vag.feature.avito@gmail.com">
+      <a href="mailto:autozar1x.support@gmail.com">
         <Mail size={17} />
-        vag.feature.avito@gmail.com
+        autozar1x.support@gmail.com
       </a>
     </div>
   )

@@ -12,16 +12,22 @@
     <meta name="author" content="@zarix_pro" />
     <link rel="apple-touch-icon" href="/icon-180.png" />
     <link rel="manifest" href="/app.webmanifest" />
-    <title>AutoZar1x — личный автоассистент</title>
+    <meta name="application-name" content="AutoZar1x" />
+    <meta name="apple-mobile-web-app-title" content="AutoZar1x" />
+    <meta property="og:title" content="AutoZar1x" />
+    <meta property="og:site_name" content="AutoZar1x" />
+    <title>AutoZar1x</title>
   </head>
   <body>
-    <div id="root">
+    <div id="startup">
       <div style="position:fixed;inset:0;display:grid;place-content:center;gap:12px;text-align:center;color:#f5f6f8;background:#0c0d0f;font:16px system-ui">
-        <strong>Загрузка AutoZar1x…</strong>
+        <strong>Подгоняем механиков…</strong>
         <noscript>Включите JavaScript для работы с AutoZar1x.</noscript>
         <a href="" style="color:#bdff4c">Перезагрузить страницу</a>
       </div>
     </div>
+    <div id="root"></div>
+    <script src="/startup.js"></script>
     <script type="module" src="./main.tsx"></script>
   </body>
 </html>

@@ -1,3 +1,4 @@
+import { paintLabel } from './paints.ts'
 import { useEffect, useId, useState, useRef } from 'react'
 import { Check, ChevronDown, Search } from 'lucide-react'
 import { Field } from './EntryForm.tsx'
@@ -397,7 +398,7 @@ export function usePicker(car?: Car, personal?: string) {
                   <option value="">Выберите цвет</option>
                   {source.colors.map((p) => (
                     <option key={p.name} value={p.name}>
-                      {p.name}
+                      {paintLabel(p)}
                     </option>
                   ))}
                 </select>
@@ -406,11 +407,11 @@ export function usePicker(car?: Car, personal?: string) {
                 <div className="swatches" role="group" aria-label="Цвета кузова">
                   {source.colors.map((p) => (
                     <button
-                      title={p.name}
+                      title={paintLabel(p)}
                       type="button"
                       key={p.name}
                       aria-pressed={p.name === color}
-                      aria-label={p.name}
+                      aria-label={paintLabel(p)}
                       onClick={() => {
                         setColor(p.name)
                         setFallback(false)
@@ -445,7 +446,7 @@ export function usePicker(car?: Car, personal?: string) {
                     : color && (!paint?.image || fallback)
                       ? 'Фото модели. Снимка в этом цвете нет.'
                       : color
-                        ? 'На фото · ' + color
+                        ? 'На фото · ' + paintLabel(paint || { name: color })
                         : 'Каталожное фото модели'}
               {valid &&
                 !source.colors.length &&

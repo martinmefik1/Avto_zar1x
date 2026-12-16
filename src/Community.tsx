@@ -12,7 +12,9 @@ import {
 import { useApp } from './context.ts'
 import { demoId } from '../shared/model.ts'
 import { Actions, Field, read } from './EntryForm.tsx'
-type Person = { slug: string; nickname: string }
+import { Chat, Identity, type Person } from './Chat.tsx'
+import { legal } from './Preferences.tsx'
+import { useSignal } from './signals.ts'
 type Profile = Person & { bio: string; cars: { name: string; past: boolean }[] }
 type Post = Person & {
   id: number
@@ -25,7 +27,13 @@ type Post = Person & {
   created_at: string
 }
 type Feed = { mine: string | null; profile: Profile | null; posts: Post[] }
-type Comment = { id: number; content: string; created_at: string; slug: string; removable: boolean }
+type Comment = Person & {
+  id: number
+  content: string
+  created_at: string
+  slug: string
+  removable: boolean
+}
 async function call<T>(op: string, args: Record<string, unknown> = {}) {
   return (await import('./cloud.ts')).social<T>(op, args)
 }
@@ -49,6 +57,10 @@ function Thread({
     setMore(comments.length === 50)
     set((old) => (before ? [...(old || []), ...comments] : comments))
   }
+  useEffect(() => total(post.comments), [post.comments])
+  useSignal('feed', () => {
+    if (items) void load().catch(() => {})
+  })
   return (
     <div className="thread">
       <button className="text-button" onClick={() => (items ? set(undefined) : run(() => load()))}>
@@ -87,7 +99,7 @@ function Thread({
           {items.map((c) => (
             <div key={c.id} className="reply">
               <button className="slug" onClick={() => visit(c.slug)}>
-                @{c.slug}
+                <Identity person={c} compact />
               </button>{' '}
               <small>{stamp(c.created_at)}</small>
               {c.removable && (
@@ -107,7 +119,7 @@ function Thread({
                   <Trash2 size={15} />
                 </button>
               )}
-              <p>{c.content}</p>
+              <p translate="no">{c.content}</p>
             </div>
           ))}
           {more && (
@@ -122,13 +134,25 @@ function Thread({
 }
 function Editor({ initial, done }: { initial?: Profile | null; done: (s: string) => void }) {
   const { garage, run, open, toast } = useApp()
+  const [picture, share] = useState(!!initial?.avatar)
   const [cars, set] = useState(initial?.cars || [])
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const fd = new FormData(e.currentTarget),
       slug = read(fd, 'slug').toLowerCase()
     void run(async () => {
-      await call('save', { slug, nickname: read(fd, 'nickname'), bio: read(fd, 'bio'), cars })
+      await call('save', {
+        slug,
+        nickname: read(fd, 'nickname'),
+        bio: read(fd, 'bio'),
+        cars,
+        agree: 'yes',
+      })
+      if (garage.profile?.avatar || initial?.avatar)
+        await call('picture', {
+          photo: picture ? garage.profile?.avatar || initial?.avatar : null,
+          share: 'yes',
+        })
       done(slug)
       toast('Профиль водителя опубликован')
     })
@@ -154,7 +178,12 @@ function Editor({ initial, done }: { initial?: Profile | null; done: (s: string)
         <small>Латинские буквы, цифры и _. Регистр не учитывается.</small>
       </Field>
       <Field title="Имя или псевдоним">
-        <input name="nickname" required maxLength={42} defaultValue={initial?.nickname} />
+        <input
+          name="nickname"
+          required
+          maxLength={42}
+          defaultValue={initial?.nickname || garage.profile?.name}
+        />
       </Field>
       <Field title="О себе">
         <textarea name="bio" maxLength={300} defaultValue={initial?.bio} />
@@ -219,6 +248,21 @@ function Editor({ initial, done }: { initial?: Profile | null; done: (s: string)
             ))}
         </>
       )}
+      {(garage.profile?.avatar || initial?.avatar) && (
+        <label className="share-check">
+          <input type="checkbox" checked={picture} onChange={(e) => share(e.target.checked)} />
+          Показывать фото всем участникам
+        </label>
+      )}
+      <label className="share-check">
+        <input type="checkbox" required />
+        <span>
+          Разрешаю публиковать выбранные данные по{' '}
+          <a href={legal('sharing')} target="_blank" rel="noreferrer">
+            условиям сообщества
+          </a>
+        </span>
+      </label>
       <Actions label="Опубликовать профиль" />
       {initial && (
         <button
@@ -232,7 +276,8 @@ function Editor({ initial, done }: { initial?: Profile | null; done: (s: string)
               action: () =>
                 run(async () => {
                   await call('hide')
-                  open({ type: 'profile' })
+                  location.assign(location.pathname + '#community')
+                  location.reload()
                   toast('Публичный профиль удалён')
                 }),
             })
@@ -244,10 +289,13 @@ function Editor({ initial, done }: { initial?: Profile | null; done: (s: string)
     </form>
   )
 }
-export function Community() {
-  const { user, plan, open, run, busy, toast } = useApp()
+export function Community({ feedOnly = false }: { feedOnly?: boolean } = {}) {
+  const { user, plan, open, run, busy, toast, go } = useApp()
   const [feed, set] = useState<Feed>()
-  const [mode, show] = useState<'feed' | 'edit' | 'post' | 'search'>('feed')
+  const [mode, show] = useState<'feed' | 'edit' | 'post' | 'search' | 'chat'>(
+    feedOnly ? 'feed' : 'search',
+  )
+  const [chat, talk] = useState<Person>()
   const [people, found] = useState<Person[]>()
   const [more, setMore] = useState(false)
   const [qty, used] = useState(0)
@@ -255,31 +303,60 @@ export function Community() {
   const seq = useRef(0)
   const root = useRef<HTMLDivElement>(null)
   function top() {
-    root.current?.closest('dialog')?.scrollTo(0, 0)
+    if (root.current?.closest('dialog')) root.current.closest('dialog')?.scrollTo(0, 0)
+    else window.scrollTo(0, 0)
   }
-  async function visit(slug?: string, before?: number) {
+  async function visit(slug?: string, before?: number, refresh = false) {
     const n = ++seq.current
     setError('')
     try {
       const next = await call<Feed>('feed', { slug, before })
       if (n !== seq.current) return
-      setMore(next.posts.length === 10)
-      set((old) => (before && old ? { ...next, posts: [...old.posts, ...next.posts] } : next))
-      show('feed')
-      if (!before) top()
+      const same = feed?.profile?.slug === next.profile?.slug
+      const keep =
+        refresh &&
+        same &&
+        feed &&
+        feed.posts.length > 10 &&
+        feed.posts.some((p) => next.posts.at(-1)?.id === p.id)
+      if (!keep) setMore(next.posts.length === 10)
+      set((old) => {
+        if (before && old) return { ...next, posts: [...old.posts, ...next.posts] }
+        if (keep && old)
+          return {
+            ...next,
+            posts: [...next.posts, ...old.posts.filter((p) => p.id < next.posts.at(-1)!.id)],
+          }
+        return next
+      })
+      if (!refresh) {
+        show('feed')
+        if (!before) top()
+      }
     } catch (e) {
       if (n === seq.current) setError(e instanceof Error ? e.message : 'Лента недоступна')
     }
   }
   useEffect(() => {
-    if (user) void visit()
+    if (user) void visit(undefined, undefined, true)
     return () => {
       seq.current++
     }
   }, [user?.id])
+  useSignal('feed', () => {
+    if (!user) return
+    if (mode === 'feed') void visit(feed?.profile?.slug, undefined, true)
+    if (mode === 'search' && people?.length) {
+      const q = root.current?.querySelector<HTMLInputElement>('[name=q]')?.value.replace(/^@/, '')
+      if (q)
+        void call<{ users: Person[] }>('search', { slug: q })
+          .then((r) => found(r.users))
+          .catch(() => {})
+    }
+  })
   if (!user)
     return (
-      <div className="stack">
+      <div className="stack blank join-hub">
         <UsersRound size={32} className="lime" />
         <h3>Опыт других водителей</h3>
         <p>
@@ -297,6 +374,10 @@ export function Community() {
   const mine = feed?.mine,
     profile = feed?.profile
   function setup() {
+    if (!feed) {
+      void visit(undefined, undefined, true)
+      return false
+    }
     if (mine) return true
     show('edit')
     top()
@@ -333,30 +414,59 @@ export function Community() {
   }
   return (
     <div className="community stack" ref={root}>
-      <div className="auth-tabs">
-        <button onClick={() => visit()} aria-pressed={mode === 'feed' && !profile}>
-          Лента
+      {!feedOnly && (
+        <div className="auth-tabs social-tabs">
+          <button
+            aria-pressed={mode === 'search' || (mode === 'feed' && profile?.slug !== mine)}
+            onClick={() => {
+              if (feed) seq.current++
+              show('search')
+              setError('')
+            }}
+          >
+            Поиск
+          </button>
+          <button
+            disabled={!feed && !failure}
+            aria-pressed={mode === 'chat'}
+            onClick={() => {
+              if (setup()) {
+                seq.current++
+                talk(undefined)
+                show('chat')
+              }
+            }}
+          >
+            Сообщения
+          </button>
+          <button
+            disabled={!feed && !failure}
+            aria-pressed={mode === 'edit' || (mode === 'feed' && !!mine && mine === profile?.slug)}
+            onClick={() => {
+              if (setup()) void visit(mine!)
+            }}
+          >
+            Мой профиль
+          </button>
+        </div>
+      )}
+      {feedOnly && (mode !== 'feed' || profile) && (
+        <button className="text-button" onClick={() => visit()}>
+          ← Вернуться в ленту
         </button>
-        <button
-          aria-pressed={mode === 'search'}
-          onClick={() => {
-            show('search')
-            found(undefined)
-          }}
-        >
-          Поиск
-        </button>
-        <button
-          aria-pressed={mode === 'edit' || (mode === 'feed' && !!mine && mine === profile?.slug)}
-          onClick={() => {
-            if (setup()) void visit(mine!)
-          }}
-        >
-          Мой профиль
-        </button>
-      </div>
-      {failure && <p role="alert">{failure}</p>}
-      {mode === 'edit' ? (
+      )}
+      {failure && (
+        <p role="alert">
+          {failure}{' '}
+          <button className="text-button" onClick={() => visit(feed?.profile?.slug, undefined, true)}>
+            Повторить
+          </button>
+        </p>
+      )}
+      {!feed && !failure && <small role="status">Загружаем профиль…</small>}
+      {mode === 'chat' ? (
+        <Chat to={chat} choose={talk} />
+      ) : mode === 'edit' ? (
         <Editor initial={profile?.slug === mine ? profile : null} done={(s) => visit(s)} />
       ) : mode === 'search' ? (
         <>
@@ -380,12 +490,22 @@ export function Community() {
               <Search size={18} />
             </button>
           </form>
+          {!people && (
+            <div className="blank">
+              <UsersRound />
+              <h3>Найдите водителя</h3>
+              <p>
+                Введите ID целиком или его начало. Можно посмотреть автомобили, историю работ из постов и
+                написать автору.
+              </p>
+              <button className="text-button" onClick={() => visit('zar1x')}>
+                Открыть профиль @Zar1x <ArrowRight size={16} />
+              </button>
+            </div>
+          )}
           {people?.map((p) => (
             <button className="tool-row" key={p.slug} onClick={() => visit(p.slug)}>
-              <span>
-                <b>{p.nickname}</b>
-                <small>@{p.slug}</small>
-              </span>
+              <Identity person={p} />
               <ArrowRight size={16} />
             </button>
           ))}
@@ -435,9 +555,21 @@ export function Community() {
         <>
           {profile && (
             <article className="driver-card">
-              <span className="slug">@{profile.slug}</span>
-              <h3>{profile.nickname}</h3>
-              <p>{profile.bio}</p>
+              <Identity person={profile} />
+              <p translate="no">{profile.bio}</p>
+              {profile.slug !== mine && (
+                <button
+                  className="text-button"
+                  onClick={() => {
+                    if (setup()) {
+                      talk(profile)
+                      show('chat')
+                    }
+                  }}
+                >
+                  <MessageCircle size={16} /> Написать
+                </button>
+              )}
               {profile.cars.map((c, i) => (
                 <div className="owned" key={i}>
                   <CarFront size={18} />
@@ -462,14 +594,14 @@ export function Community() {
           {feed.posts.map((p) => (
             <article className="story" key={p.id}>
               <button className="slug" onClick={() => visit(p.slug)}>
-                @{p.slug}
+                <Identity person={p} />
               </button>{' '}
               <small>{stamp(p.created_at)}</small>
-              <h3>{p.title}</h3>
+              <h3 translate="no">{p.title}</h3>
               <b>Проблема</b>
-              <p>{p.problem}</p>
+              <p translate="no">{p.problem}</p>
               <b>Решение</b>
-              <p>{p.solution}</p>
+              <p translate="no">{p.solution}</p>
               {p.state === 'approved' ? (
                 <Thread post={p} visit={visit} setup={setup} />
               ) : (
@@ -480,11 +612,21 @@ export function Community() {
             </article>
           ))}
           {!feed.posts.length && (
-            <p className="hint">
-              {profile
-                ? 'Здесь пока нет публикаций.'
-                : 'Первый пост появится здесь после модерации. Пока можно найти знакомых по ID.'}
-            </p>
+            <div className="blank">
+              <MessageCircle />
+              <h3>{profile ? 'Здесь пока нет публикаций.' : 'Первый пост может быть вашим'}</h3>
+              {!profile && (
+                <>
+                  <p>
+                    Расскажите о ремонте, который выручит другого водителя. После модерации история
+                    появится в ленте.
+                  </p>
+                  <button className="text-button" onClick={() => go('community')}>
+                    Найти водителей <ArrowRight size={16} />
+                  </button>
+                </>
+              )}
+            </div>
           )}
           {more && (
             <button
