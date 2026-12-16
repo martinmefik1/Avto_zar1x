@@ -540,3 +540,6 @@ export async function supportResetCreate(email:string,browser:string):Promise<st
 export async function supportResetCheck(email:string,ticket:string,browser:string,code:string) {
   await callAccount({action:'supportResetCheck',email,ticket,browser,code})
 }
+
+export async function creatorHandle():Promise<string>{const {data,error}=await client.rpc('autozar1x_creator_link');if(error)throw Error('Не удалось загрузить ссылку');return typeof data==='string'?data:'zarix_pro'}
+export async function experience<T>(op:string,args:Record<string,unknown>={}):Promise<T>{await sessionForOwner();const {data,error}=await client.rpc('autozar1x_experience',{op,args});if(error||data?.error)throw Error(data?.error==='pro'?'Доступно в Pro':data?.error==='invalid'?'Проверьте формат данных':data?.error==='restricted'?'Действие недоступно':'Не удалось сохранить настройку');return data as T}

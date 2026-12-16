@@ -2,6 +2,13 @@ import { createRoot } from 'react-dom/client'
 import { Component, lazy, Suspense, useEffect, useRef, useState } from 'react'
 import {
   UsersRound,
+  Ellipsis,
+  MessageCircle,
+  Radio,
+  UserRound,
+  History,
+  BellOff,
+  BadgeCheck,
   Newspaper,
   Headphones,
   Compass,
@@ -55,9 +62,14 @@ const Useful = lazy(() => import('./Useful.tsx').then((m) => ({ default: m.Usefu
 const key = 'autozar1x-guest-v1'
 const routes = Object.keys(pages) as Page[]
 const hub: Page[] = pagesBuild
-  ? ['news', 'feed', 'community', 'places', 'useful', 'support']
+  ? ['news', 'feed', 'community', 'messages', 'socialProfile', 'channel', 'updates', 'places', 'useful', 'support']
   : ['useful', 'support']
+const socialPages:Page[]=['news','feed','community','messages','socialProfile','channel','updates']
 const icons = {
+  channel: Radio,
+  updates: History,
+  messages: MessageCircle,
+  socialProfile: UserRound,
   news: Newspaper,
   feed: Newspaper,
   community: UsersRound,
@@ -79,6 +91,18 @@ function guest(): Garage {
   return raw ? garageSchema.parse(JSON.parse(raw)) : { selected: '', cars: [] }
 }
 
+type ChannelState={muted:boolean;latest:number;unread:number}
+function useChannelStatus(read=false){
+ const {user,toast}=useApp();const [state,setState]=useState<ChannelState>();const last=useRef<number|null>(null)
+ useEffect(()=>{if(!user||!pagesBuild){setState(undefined);return}let live=true,busy=false;last.current=null
+ const load=async()=>{if(busy||document.hidden)return;busy=true;try{const c=await import('./cloud.ts');const s=await c.experience<ChannelState>(read?'channelRead':'channelStatus');if(!live)return;if(!read&&last.current!==null&&s.latest>last.current&&!s.muted)toast('Новая публикация в официальном канале AutoZar1x');last.current=s.latest;setState(s)}catch{}finally{busy=false}}
+ const refresh=()=>void load();refresh();const timer=window.setInterval(refresh,30000);window.addEventListener('az-channel-change',refresh);document.addEventListener('visibilitychange',refresh);return()=>{live=false;clearInterval(timer);window.removeEventListener('az-channel-change',refresh);document.removeEventListener('visibilitychange',refresh)}
+ },[user?.id,read]);return state
+}
+function SocialNav({page}:{page:Page}){const {go}=useApp();const items:Page[]=['news','feed','messages','channel','socialProfile'];return <nav className="az-social-bottom" aria-label="Навигация сообщества">{items.map(p=>{const Icon=icons[p];return <button key={p} aria-current={page===p||p==='feed'&&page==='community'||p==='channel'&&page==='updates'?'page':undefined} onClick={()=>go(p)}><Icon size={22}/><span>{p==='channel'?'Канал':p==='socialProfile'?'Профиль':pages[p]}</span></button>})}</nav>}
+function ChannelHead(){const {user,go,run,toast,busy}=useApp();const state=useChannelStatus(true);const [muted,setMuted]=useState(false);useEffect(()=>{if(state)setMuted(state.muted)},[state]);return <section className="az-channel-head"><div className="az-channel-identity"><img src={mediaRoot+'icon.svg'} alt="AutoZar1x"/><div><h2>AutoZar1x <BadgeCheck className="az-verified" size={20}/></h2><p>Официальный канал · новости проекта</p></div></div><p>Все участники AutoZar1x автоматически получают доступ к каналу. Его можно читать в любое время. Уведомления можно отключить.</p>{user&&<button className="btn secondary full" disabled={busy||!state} onClick={()=>void run(async()=>{const s=await (await import('./cloud.ts')).experience<ChannelState>('channelMute',{muted:!muted});setMuted(s.muted);window.dispatchEvent(new Event('az-channel-change'));toast(s.muted?'Уведомления канала выключены':'Уведомления канала включены')})}>{muted?<BellOff size={18}/>:<Bell size={18}/>} {muted?'Включить уведомления':'Выключить уведомления'}</button>}<button className="text-button" onClick={()=>go('updates')}><History size={17}/> Центр обновлений</button></section>}
+function UpdateCenter(){return <section className="az-release stack"><div className="az-channel-head"><History size={30}/><h2>История обновлений AutoZar1x</h2><p>Что нового в сервисе и что готовится дальше.</p></div><article className="story"><small>17 декабря 2026 · Интерфейс</small><h3>Авто и Сообщество</h3><p>Два пространства с отдельной навигацией, официальный канал, настройки уведомлений, улучшенная поддержка и оформление профиля.</p></article><article className="story"><small>17 декабря 2026 · Сообщество</small><h3>Публикации и профили</h3><p>Подписчики, достижения, поиск, история изменений и закреплённые официальные новости.</p></article><article className="story"><small>В планах</small><h3>Дальнейшее развитие</h3><p>Улучшение стабильности, проверка безопасности и новые автомобильные инструменты.</p></article></section>}
+
 function Header({ page, exitDemo }: { page: Page | 'welcome'; exitDemo: () => void }) {
   const {
     open,
@@ -90,18 +114,24 @@ function Header({ page, exitDemo }: { page: Page | 'welcome'; exitDemo: () => vo
     garage: { profile },
   } = useApp()
   const name = profile?.name ?? user?.name
+  const social=socialPages.includes(page as Page)
+  const [menu,setMenu]=useState(false)
+  const menuRef=useRef<HTMLDivElement>(null)
+  useEffect(()=>{setMenu(false)},[page])
+  useEffect(()=>{if(!menu)return;const close=(e:Event)=>{if(!menuRef.current?.contains(e.target as Node))setMenu(false)};document.addEventListener('pointerdown',close);return()=>document.removeEventListener('pointerdown',close)},[menu])
+  const channel=useChannelStatus(page==='channel')
   const { unread, supportUnread, support, dismissSupport } = useUnread()
   const alert = car && (schedule(car, day).some((s) => s.soon) || car.condition !== 'ok')
   return (
-    <header>
+    <header className={social?'az-social-header':'az-auto-header'}>
       <div className="frame top">
-        <button className="wordmark" aria-label="AutoZar1x" onClick={() => go('overview')}>
+        <button className="wordmark" aria-label="AutoZar1x" onClick={() => go(social?'feed':'overview')}>
           <svg viewBox="0 0 47 34" aria-hidden="true">
             <path fill="currentColor" d={logoPath} />
           </svg>
-          <span>AutoZar1x</span>
+          <span>AutoZar1x<small className="az-section-caption">{social?'Сообщество':'Авто'}</small></span>
         </button>
-        {car && (
+        {car && !social && (
           <nav aria-label="Основная навигация">
             {routes
               .filter((id) => !hub.includes(id))
@@ -131,12 +161,12 @@ function Header({ page, exitDemo }: { page: Page | 'welcome'; exitDemo: () => vo
               {(alert || unread) && <i className={supportUnread ? 'support-dot' : undefined} />}
             </button>
           )}
-          {car?.id === demoId ? (
+          {!social && car?.id === demoId ? (
             <button className="exit-demo" onClick={exitDemo}>
               <LogOut size={16} />
               Выйти из демо
             </button>
-          ) : !user || (plan === 'Free' && !user.owner) ? (
+          ) : !social && (!user || (plan === 'Free' && !user.owner)) ? (
             <button className="pro" onClick={() => open({ type: 'pro' })}>
               Тарифы
             </button>
@@ -158,11 +188,12 @@ function Header({ page, exitDemo }: { page: Page | 'welcome'; exitDemo: () => vo
               </span>
             )}
           </div>
+          {pagesBuild&&<div className="az-switch" ref={menuRef}><button className="az-switch-button" aria-label="Разделы AutoZar1x" aria-expanded={menu} onClick={()=>setMenu(v=>!v)}><Ellipsis size={25}/></button>{menu&&<div className="az-switch-menu"><small>Пространства AutoZar1x</small><button onClick={()=>{setMenu(false);go('overview')}}><CarFront/> Авто</button><button onClick={()=>{setMenu(false);go('feed')}}><UsersRound/> Сообщество</button><button onClick={()=>{setMenu(false);go('channel')}}><Radio/> Официальный канал <BadgeCheck className="az-verified" size={16}/>{!!channel?.unread&&!channel.muted&&<i>{channel.unread}</i>}</button><button onClick={()=>{setMenu(false);go('support')}}><Headphones/> Поддержка</button></div>}</div>}
         </div>
       </div>
-      <div className="hub-wrap">
+      {!social&&<div className="hub-wrap">
         <div className="frame hub" role="navigation" aria-label="Разделы сайта">
-          {hub.map((id) => {
+          {hub.filter(id=>!socialPages.includes(id)).map((id) => {
             const Icon = icons[id]
             return (
               <a
@@ -180,7 +211,7 @@ function Header({ page, exitDemo }: { page: Page | 'welcome'; exitDemo: () => vo
             )
           })}
         </div>
-      </div>
+      </div>}
       {support && <SupportAlert key={support.id} notice={support} close={dismissSupport} view={() => { dismissSupport(); open({ type: 'bell' }) }} />}
     </header>
   )
@@ -330,7 +361,7 @@ function App() {
           : await api<Snapshot | null>('session')
         if (data && location.hash !== '#intro') setIntro(null)
         account(data)
-        if(!data && ['feed','community'].includes(route())) {history.replaceState(null,'',location.pathname+location.search+'#overview');setPage('overview')}
+        if(!data && ['feed','community','messages','socialProfile'].includes(route())) {history.replaceState(null,'',location.pathname+location.search+'#overview');setPage('overview')}
         if (new URLSearchParams(location.search).has('recover')) {
           history.replaceState(null, '', location.pathname + location.hash)
           setIntro(null)
@@ -601,6 +632,7 @@ function App() {
       go('overview')
   }
   const current = car || hub.includes(page) ? page : 'welcome'
+  const social=socialPages.includes(page)
   if (denied)
     return (
       <div className="splash denied">
@@ -619,8 +651,9 @@ function App() {
   if (loading || failure)
     return (
       <div className="splash">
-        <img alt="" src={mediaRoot + 'icon.svg'} width="56" />
-        {failure || 'Загрузка гаража…'}
+        <div className="az-loader-logo"><img alt="AutoZar1x" src={mediaRoot + 'icon.svg'} width="68" /></div>
+        {!failure&&<div className="az-loader-line"><i/></div>}
+        {failure || 'Осталось совсем чуть-чуть…'}
         {failure && <Contacts />}
         {failure && pagesBuild && (
           <button
@@ -713,7 +746,7 @@ function App() {
       ) : <>
       <Header page={current} exitDemo={exitDemo} />
       <main
-        className={hub.includes(page) ? 'frame hub-page' : car ? 'frame' : 'frame start-page'}
+        className={social?'frame hub-page az-social-space':hub.includes(page) ? 'frame hub-page' : car ? 'frame' : 'frame start-page'}
         key={current + car?.id + filter}
       >
         {hub.includes(page) ? (
@@ -729,7 +762,7 @@ function App() {
               ) : page === 'support' ? (
                 <SupportPage full />
               ) : (
-                <Community key={page} feedOnly={page === 'feed'} newsOnly={page === 'news'} />
+                page==='updates'?<UpdateCenter/>:<>{page==='channel'&&<ChannelHead/>}<Community key={page} feedOnly={page === 'feed'} newsOnly={page === 'news'||page==='channel'} channelOnly={page==='channel'} startMode={page==='messages'?'chat':page==='socialProfile'?'profile':undefined}/>{page==='channel'&&<button className="tool-row az-update-link" onClick={()=>go('updates')}><History size={20}/><span><b>Центр обновлений</b><small>История версий и новые возможности</small></span><span>›</span></button>}</>
               )}
             </Suspense>
           </>
@@ -746,7 +779,7 @@ function App() {
         ) : (
           <GaragePage />
         )}
-        <footer>
+        {!social&&<footer>
           <Creator />
           <button className="docs-link" onClick={() => open({ type: 'legal' })}>
             Документы и cookie
@@ -766,8 +799,9 @@ function App() {
               )}
             </div>
           )}
-        </footer>
+        </footer>}
       </main>
+      {social&&<SocialNav page={page}/>}
       {current !== 'welcome' && !popup && !intro && <Cookies />}
       </>}
       {!popup && !intro && <NotificationPrompt />}

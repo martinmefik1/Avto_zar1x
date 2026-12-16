@@ -409,9 +409,9 @@ function ProfileCard({profile,mine,write,edit,customize,message,reload,visit}: {
     {profile.cars.length>0&&<div className="az-profile-cars"><h3>Автомобили</h3>{profile.cars.map((car,i)=><div className="owned" key={i}><CarFront size={17}/>{car.name}<small>{car.past?'Раньше':'Сейчас'}</small></div>)}</div>}</div>
   </article>
 }
-export function Community({feedOnly=false,newsOnly=false}:{feedOnly?:boolean;newsOnly?:boolean}={}) {
+export function Community({feedOnly=false,newsOnly=false,channelOnly=false,startMode}:{feedOnly?:boolean;newsOnly?:boolean;channelOnly?:boolean;startMode?:'chat'|'profile'}={}) {
   const {user,open,run,toast,go}=useApp()
-  const [mode,show]=useState<'feed'|'search'|'chat'|'profile'|'edit'|'post'|'custom'>(feedOnly||newsOnly?'feed':'search')
+  const [mode,show]=useState<'feed'|'search'|'chat'|'profile'|'edit'|'post'|'custom'>(startMode|| (feedOnly||newsOnly?'feed':'search'))
   const [feed,setFeed]=useState<Feed>()
   const [loading,setLoading]=useState(false)
   const [target,setTarget]=useState<string>()
@@ -453,6 +453,7 @@ export function Community({feedOnly=false,newsOnly=false}:{feedOnly?:boolean;new
     const slug=location.hash.match(/^#community\/([a-z0-9_]{3,24})$/i)?.[1]
     if(newsOnly||user){
       if(slug&&!newsOnly){setTarget(slug);show('profile');void load(slug,undefined,'')}
+      else if(startMode==='profile'&&!newsOnly){void call<{mine?:string}>('privacy').then(r=>{if(r.mine){setTarget(r.mine);show('profile');void load(r.mine,undefined,'')}else show('edit')}).catch(e=>setError(e.message))}
       else {void load(undefined,undefined,'');if(location.hash==='#community/!create')show('edit')}
     }
     return()=>{seq.current++}
@@ -480,7 +481,7 @@ export function Community({feedOnly=false,newsOnly=false}:{feedOnly?:boolean;new
     void run(async()=>{const q=await call<{count:number;tier:string}>('quota');if(q.count>=quota[q.tier as keyof typeof quota]){toast('Лимит публикаций исчерпан. Удаление постов не возвращает лимит.');return}show('post');window.scrollTo(0,0)})
   }
   if(!user&&!newsOnly)return <div className="stack blank join-hub"><UsersRound size={32} className="lime"/><h3>Сообщество AutoZar1x</h3><p>Общайтесь с водителями, ищите публикации и делитесь опытом.</p><button className="btn primary" onClick={()=>open({type:'auth'})}>Войти</button><button className="btn secondary" onClick={()=>open({type:'auth',register:true})}>Создать аккаунт</button></div>
-  return <div className="community stack az-community">
+  return <div className={"community stack az-community"+(channelOnly?" az-channel-feed":"")}>
     {!newsOnly&&<div className="az-social-nav">
       <button aria-pressed={mode==='feed'} onClick={()=>switchTo('feed')}>Публикации</button><button aria-pressed={mode==='search'} onClick={()=>switchTo('search')}>Водители</button><button aria-pressed={mode==='chat'} onClick={()=>switchTo('chat')}>Сообщения</button><button aria-pressed={mode==='profile'&&target===mine||mode==='edit'||mode==='custom'} onClick={own}>Мой профиль</button>
     </div>}
@@ -493,7 +494,7 @@ export function Community({feedOnly=false,newsOnly=false}:{feedOnly?:boolean;new
       <button className="text-button" onClick={()=>newsOnly?switchTo('feed'):own()}>← Назад</button><Composer news={newsOnly} done={()=>newsOnly?switchTo('feed'):own()}/>
     </>:<>
       {mode==='profile'&&profile&&<ProfileCard key={profile.slug} profile={profile} mine={mine} write={write} edit={()=>show('edit')} customize={()=>show('custom')} message={()=>{talk(profile);show('chat');window.scrollTo(0,0)}} reload={()=>void load(target,undefined,search,true)} visit={visit}/>}
-      {mode==='feed'&&<><div className="az-feed-head"><div><h3>{newsOnly?'От создателя':'Публикации водителей'}</h3><small>{newsOnly?'Обновления, объявления и жизнь проекта':'Все опубликованные записи, включая ваши. Старые материалы доступны ниже.'}</small></div>{(!newsOnly||user?.owner)&&<button className="btn primary" onClick={write}><Plus size={17}/>{newsOnly?'Новость':'Пост'}</button>}</div>
+      {mode==='feed'&&<><div className="az-feed-head"><div><h3>{channelOnly?'Публикации канала':newsOnly?'От создателя':'Публикации водителей'}</h3><small>{newsOnly?'Обновления, объявления и жизнь проекта':'Все опубликованные записи, включая ваши. Старые материалы доступны ниже.'}</small></div>{(!newsOnly||user?.owner)&&<button className="btn primary" onClick={write}><Plus size={17}/>{newsOnly?'Новость':'Пост'}</button>}</div>
       {!newsOnly&&<div className="auth-tabs"><button aria-pressed={!followingOnly} onClick={()=>{setFollowingOnly(false);void load(undefined,undefined,search,false,false)}}>Все публикации</button><button aria-pressed={followingOnly} onClick={()=>{setFollowingOnly(true);void load(undefined,undefined,search,false,true)}}>Мои подписки</button></div>}
       {!newsOnly&&<form className="line-form" onSubmit={e=>{e.preventDefault();setSearch(query);void load(undefined,undefined,query)}}><input placeholder="Название, текст, автор или номер" aria-label="Поиск постов" value={query} onChange={e=>setQuery(e.target.value)}/><button className="btn secondary" aria-label="Найти пост"><Search size={18}/></button></form>}</>}
       {mode==='profile'&&<><h3>{target===mine?'Мои публикации':'Публикации водителя'}</h3><form className="line-form" onSubmit={e=>{e.preventDefault();setSearch(query);void load(target,undefined,query)}}><input placeholder="Поиск в публикациях профиля" aria-label="Поиск в публикациях профиля" value={query} onChange={e=>setQuery(e.target.value)}/><button className="btn secondary" aria-label="Найти пост"><Search size={18}/></button></form></>}
