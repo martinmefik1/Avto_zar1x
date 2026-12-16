@@ -578,7 +578,9 @@ export function Pro({ tier }: { tier?: 'Lite' | 'Go' | 'Pro' }) {
           ? result.user.goUntil
           : result.user.liteUntil || 0
       toast(
-        checked?.paid && checked.untilMs
+        checked?.paid && checked.test
+          ? 'Тестовый платёж подтверждён. Реальная подписка не начислена.'
+          : checked?.paid && checked.untilMs
           ? activated(labelPlan(paidTier(checked.tier)), checked.untilMs)
           : checked?.canceled
             ? 'Оплата отменена.'
@@ -764,7 +766,7 @@ export function Pro({ tier }: { tier?: 'Lite' | 'Go' | 'Pro' }) {
                   </a>
                 </label>
                 <button className="btn primary" disabled={busy || !accept} onClick={() => update('pay')}>
-                  {sbp.test ? 'Тест · ' : ''}Оплатить по СБП ·{' '}
+                  {sbp.test ? 'Тестовая оплата картой' : 'Оплатить по СБП'} ·{' '}
                   {money(planPrice[selected] * (annual ? 10 : 1))}
                 </button>
               </>

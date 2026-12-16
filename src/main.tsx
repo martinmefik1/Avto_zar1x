@@ -381,7 +381,7 @@ function App() {
             if (payment.paid && payment.untilMs) {
               account(await cloud.activate('status'))
               setPopup({ type: 'pro', tier: paidTier(payment.tier) })
-              toast(activated(labelPlan(paidTier(payment.tier)), payment.untilMs))
+              toast(payment.test ? 'Тестовый платёж подтверждён. Реальная подписка не начислена.' : activated(labelPlan(paidTier(payment.tier)), payment.untilMs))
             } else
               toast(
                 payment.canceled
