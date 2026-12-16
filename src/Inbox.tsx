@@ -1,9 +1,32 @@
-import { useEffect, useState } from 'react'
-import { BellRing, UsersRound } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { BellRing, Headphones, UsersRound, X } from 'lucide-react'
 import { useApp } from './context.ts'
 import { schedule, demoId, shift, type Garage } from '../shared/model.ts'
 import { pagesBuild, mediaRoot } from './runtime.ts'
 type Notice = { id: number; message: string; created_at: string; seen: boolean }
+const supportPrefix = 'Поддержка AutoZar1x · '
+const isSupport = (notice: Notice) => notice.message.startsWith(supportPrefix)
+const supportText = (notice: Notice) => notice.message.slice(supportPrefix.length)
+export function SupportAlert({ notice, close, view }: { notice: Notice; close: () => void; view: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    const dialog = ref.current
+    if (!dialog) return
+    dialog.showModal()
+    return () => { if (dialog.open) dialog.close() }
+  }, [])
+  return <dialog ref={ref} className="support-alert" aria-labelledby="support-alert-title" onCancel={e => { e.preventDefault(); close() }}>
+    <div className="support-alert-body">
+      <div className="support-alert-head"><span className="support-symbol"><Headphones size={24} /></span><button className="close" onClick={close} aria-label="Закрыть"><X size={20} /></button></div>
+      <h2 id="support-alert-title">Сообщение от поддержки</h2>
+      <small>Официальная поддержка AutoZar1x</small>
+      <p translate="no">{supportText(notice)}</p>
+      <small>{new Date(notice.created_at).toLocaleString('ru-RU')}</small>
+      <button className="btn full support-alert-action" onClick={view}>Открыть уведомления</button>
+      <button className="text-button center" onClick={close}>Закрыть</button>
+    </div>
+  </dialog>
+}
 const list = async (before?: number) =>
   (await (await import('./cloud.ts')).social<{ items: Notice[] }>('inbox', { before })).items
 async function pushDates(garage: Garage) {
@@ -16,7 +39,7 @@ async function pushDates(garage: Garage) {
     )
   await (await import('./cloud.ts')).device('schedule', { dates: [...new Set(dates)].sort() })
 }
-function alertOnDevice(id: string, tag: string, body: string) {
+function alertOnDevice(id: string, tag: string, body: string, title = 'AutoZar1x') {
   if (
     !('Notification' in window) ||
     Notification.permission !== 'granted' ||
@@ -24,7 +47,7 @@ function alertOnDevice(id: string, tag: string, body: string) {
   )
     return
   try {
-    const popup = new Notification('AutoZar1x', { body, tag, icon: mediaRoot + 'icon.svg' })
+    const popup = new Notification(title, { body, tag, icon: mediaRoot + 'icon.svg' })
     popup.onclick = () => {
       window.focus()
       popup.close()
@@ -37,7 +60,11 @@ export function useUnread() {
   const { user, garage, day } = useApp()
   const id = pagesBuild ? user?.id : null
   const [unread, set] = useState(false)
+  const [supportUnread, setSupportUnread] = useState(false)
+  const [queue, setQueue] = useState<Notice[]>([])
   useEffect(() => {
+    setQueue([])
+    setSupportUnread(false)
     if (!id) {
       set(false)
       return
@@ -51,10 +78,22 @@ export function useUnread() {
         const latest = await list()
         if (quit || n !== seq) return
         set(latest.some((i) => !i.seen))
+        setSupportUnread(latest.some(i => !i.seen && isSupport(i)))
         const marker = 'az-seq-' + id
         const max = Number(localStorage.getItem(marker) || 0)
+        const supportMarker = 'az-support-seq-' + id
+        const stored = localStorage.getItem(supportMarker)
+        const last = Number(stored || 0)
+        const freshSupport = latest.filter(i => isSupport(i) && i.id > last && (stored !== null || !i.seen)).reverse()
+        if (freshSupport.length) {
+          setQueue(old => [...old, ...freshSupport.filter(i => !old.some(o => o.id === i.id))])
+        }
+        if (latest.length && latest[0].id > last)
+          localStorage.setItem(supportMarker, String(latest[0].id))
         if (latest.length && latest[0].id > max) {
-          if (!latest[0].seen) alertOnDevice(id, 'az-inbox', 'У вас новое уведомление в AutoZar1x.')
+          const support = freshSupport.at(-1)
+          if (support) alertOnDevice(id, 'az-support-' + support.id, 'Откройте AutoZar1x, чтобы прочитать сообщение.', 'Сообщение от поддержки')
+          else if (!latest[0].seen) alertOnDevice(id, 'az-inbox', 'У вас новое уведомление в AutoZar1x.')
           localStorage.setItem(marker, String(latest[0].id))
         }
       } catch {
@@ -63,11 +102,14 @@ export function useUnread() {
     }
     void poll()
     const t = setInterval(poll, 30000)
+    const wake = (e: MessageEvent) => { if (e.data === 'az-push-inbox') void poll() }
+    navigator.serviceWorker?.addEventListener('message', wake)
     window.addEventListener('az-inbox', poll)
     document.addEventListener('visibilitychange', poll)
     return () => {
       quit = true
       clearInterval(t)
+      navigator.serviceWorker?.removeEventListener('message', wake)
       window.removeEventListener('az-inbox', poll)
       document.removeEventListener('visibilitychange', poll)
     }
@@ -88,7 +130,11 @@ export function useUnread() {
       localStorage.setItem(marker, day)
     }
   }, [id, day, garage])
-  return unread
+  useEffect(() => {
+    if (id && localStorage.getItem('az-notify-' + id) === 'push')
+      void import('./cloud.ts').then(c => c.pushSwitch(true)).catch(() => {})
+  }, [id])
+  return { unread, supportUnread, support: queue[0], dismissSupport: () => setQueue(old => old.slice(1)) }
 }
 export function Inbox() {
   const { user, toast, open, garage } = useApp()
@@ -170,8 +216,8 @@ export function Inbox() {
       </small>
       {items.length > 0 && <h3>События аккаунта</h3>}
       {items.map((i) => (
-        <article key={i.id} className={i.seen ? '' : 'fresh'}>
-          {i.message}
+        <article key={i.id} className={[!i.seen ? 'fresh' : '', isSupport(i) ? 'support-notice' : ''].join(' ')}>
+          {isSupport(i) ? <><strong className="support-notice-label"><Headphones size={17} /> Сообщение от поддержки</strong><div translate="no">{supportText(i)}</div></> : i.message}
           <small>{new Date(i.created_at).toLocaleString('ru-RU')}</small>
         </article>
       ))}

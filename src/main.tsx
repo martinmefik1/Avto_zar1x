@@ -41,7 +41,7 @@ import './style.css'
 import './plans.css'
 import './premium.css'
 import { Contacts } from './Support.tsx'
-import { useUnread } from './Inbox.tsx'
+import { SupportAlert, useUnread } from './Inbox.tsx'
 import { allowed, ping } from './connection.ts'
 import { Cookies, SupportPage } from './Preferences.tsx'
 
@@ -89,7 +89,7 @@ function Header({ page, exitDemo }: { page: Page | 'welcome'; exitDemo: () => vo
     garage: { profile },
   } = useApp()
   const name = profile?.name ?? user?.name
-  const unread = useUnread()
+  const { unread, supportUnread, support, dismissSupport } = useUnread()
   const alert = car && (schedule(car, day).some((s) => s.soon) || car.condition !== 'ok')
   return (
     <header>
@@ -127,7 +127,7 @@ function Header({ page, exitDemo }: { page: Page | 'welcome'; exitDemo: () => vo
           {(car || user) && (
             <button className="bell" aria-label="Уведомления" onClick={() => open({ type: 'bell' })}>
               <Bell size={22} />
-              {(alert || unread) && <i />}
+              {(alert || unread) && <i className={supportUnread ? 'support-dot' : undefined} />}
             </button>
           )}
           {car?.id === demoId ? (
@@ -180,6 +180,7 @@ function Header({ page, exitDemo }: { page: Page | 'welcome'; exitDemo: () => vo
           })}
         </div>
       </div>
+      {support && <SupportAlert key={support.id} notice={support} close={dismissSupport} view={() => { dismissSupport(); open({ type: 'bell' }) }} />}
     </header>
   )
 }

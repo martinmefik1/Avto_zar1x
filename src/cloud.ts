@@ -468,7 +468,8 @@ export async function pushSwitch(on: boolean) {
     )
     sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key })
   }
-  await device('enable', { endpoint: sub.endpoint })
+  const keys = sub.toJSON().keys
+  await device('enable', { endpoint: sub.endpoint, p256dh: keys?.p256dh, auth: keys?.auth })
 }
 
 export async function signOutOthers() {

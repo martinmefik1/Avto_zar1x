@@ -1278,3 +1278,22 @@ dialog:focus {
 /* Match the left-aligned subscription label; keep the chevron on the right. */
 .tier-row .tier-label { align-items: flex-start; text-align: left; }
 .tier-row .tier-label > .owner-mark { align-self: flex-start; margin-inline: 0; }
+
+/* Official support messages are distinct from ordinary account events. */
+.inbox article.support-notice, .inbox article.support-notice.fresh {
+  border-color: #ff4d6380;
+  background: linear-gradient(135deg, #ff39451d, #9c243018);
+  color: #ff969e;
+}
+.inbox .support-notice-label { display: flex; align-items: center; gap: 8px; color: #ff7586; font-size: 14px; margin-bottom: 8px; }
+.inbox article.support-notice small { color: #d69a9f; }
+.bell i.support-dot { background: #ff4f65; box-shadow: 0 0 10px #ff4f6566; }
+dialog.support-alert { color: #fff0f1; border: 1px solid #ff536d90; background: linear-gradient(145deg, #35191f, #1d1418 85%); width: min(430px, 94vw); }
+.support-alert-body { display: grid; gap: 12px; padding: 24px; overflow-wrap: anywhere; }
+.support-alert-head { display: flex; align-items: center; justify-content: space-between; }
+.support-symbol { width: 48px; height: 48px; border: 1px solid #ff667b66; background: #ff4f6524; color: #ff8192; border-radius: 15px; display: grid; place-items: center; }
+.support-alert h2 { font-size: 23px; color: #ff8996; margin: 0; line-height: 1.25; }
+.support-alert p { white-space: pre-wrap; margin: 4px 0; font-size: 16px; line-height: 1.55; }
+.support-alert small { color: #d6a6ad; }
+.support-alert-action { background: #e5455b; color: white; border-color: #ff6e80; }
+.support-alert .text-button { color: #ffd0d5; }

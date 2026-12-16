@@ -2,14 +2,18 @@
 self.addEventListener('install', () => self.skipWaiting())
 self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()))
 self.addEventListener('push', (event) => {
-  event.waitUntil(
-    self.registration.showNotification('AutoZar1x', {
-      body: 'Новое событие. Откройте уведомления в приложении.',
-      tag: 'autozar1x-inbox',
+  event.waitUntil((async () => {
+    let support = false
+    try { support = event.data?.json()?.kind === 'support' } catch {}
+    await self.registration.showNotification(support ? 'Сообщение от поддержки' : 'AutoZar1x', {
+      body: support ? 'Официальная поддержка AutoZar1x. Откройте приложение, чтобы прочитать сообщение.' : 'Новое событие. Откройте уведомления в приложении.',
+      tag: support ? 'autozar1x-support-' + Date.now() : 'autozar1x-inbox',
       icon: './public/icon-192.png',
       badge: './public/icon-192.png',
-    }),
-  )
+    })
+    const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+    for (const client of windows) client.postMessage('az-push-inbox')
+  })())
 })
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
