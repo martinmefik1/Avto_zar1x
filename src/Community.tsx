@@ -29,6 +29,7 @@ type Reaction = 'like' | 'heart' | 'fire'
 type Reactions = Record<Reaction, number> & { mine?: Reaction }
 type Post = Person & {
   id: number
+  display_no?: number
   title: string
   problem: string
   solution: string
@@ -54,6 +55,7 @@ type Comment = Person & {
 async function call<T>(op: string, args: Record<string, unknown> = {}) {
   return (await import('./cloud.ts')).social<T>(op, args)
 }
+const postNumber=(post:Post)=>String(post.display_no??post.id).padStart(4,'0')
 const stamp = (time: string) =>
   new Date(time).toLocaleString('ru-RU', { dateStyle: 'medium', timeStyle: 'short' })
 function Thread({
@@ -318,7 +320,7 @@ function PostCard({ post, mine, visit, setup, reload }: { post: Post; mine?: str
   const canEdit=!!user && (post.slug===mine || (post.kind==='news'&&!!user.owner))
   useEffect(() => setReactions(post.reactions), [post.reactions])
   return <article className={'story az-post'+(post.pinned_at?' az-pinned-post':'')}>
-    <div className="az-post-head"><button className="slug" onClick={() => visit(post.slug)}><Identity person={post.kind==='news'?{...post,avatar:post.avatar||mediaRoot+'icon-192.png'}:post} /></button><small>№{post.id}<br />{stamp(post.created_at)}</small></div>
+    <div className="az-post-head"><button className="slug" onClick={() => visit(post.slug)}><Identity person={post.kind==='news'?{...post,avatar:post.avatar||mediaRoot+'icon-192.png'}:post} /></button><small>№{postNumber(post)}<br />{stamp(post.created_at)}</small></div>
     {post.owner && <span className="az-official"><Verified size={18}/> {post.kind==='news'?'Официальная новость':'Официальная публикация'}</span>}
     {post.pinned_at&&<span className="az-pin-label"><Pin size={15}/> Закреплённая новость</span>}
     <h3 translate="no">{post.title}</h3>
@@ -338,7 +340,7 @@ function PostCard({ post, mine, visit, setup, reload }: { post: Post; mine?: str
     </> : <strong className={post.reason?'red':'lime'}>{post.reason ? 'Отклонено · '+post.reason : 'На модерации'}</strong>}
     {canEdit&&<div className="az-post-tools"><button className="text-button" onClick={()=>setEditing(v=>!v)}><Pencil size={15}/> {editing?'Отменить правку':'Редактировать'}</button>{post.kind==='news'&&user?.owner&&<button className="text-button" disabled={busy} onClick={()=>void run(async()=>{await call('pinNews',{id:post.id,pinned:!post.pinned_at});toast(post.pinned_at?'Новость откреплена':'Новость закреплена');reload()})}><Pin size={15}/> {post.pinned_at?'Открепить':'Закрепить'}</button>}</div>}
     {canEdit && <div className="az-post-delete">
-      {confirm ? <><small>Удалить публикацию №{post.id}? Использованный лимит не восстановится.</small><div className="actions"><button className="btn secondary" onClick={() => setConfirm(false)}>Отмена</button><button className="btn secondary az-danger" disabled={busy} onClick={() => run(async () => {await call(post.kind==='news'?'removeNews':'removePost',{id:post.id});setConfirm(false);toast('Публикация удалена. Лимит не восстанавливается.');reload()})}>Удалить</button></div></> : <button className="text-button az-danger" onClick={() => setConfirm(true)}><Trash2 size={15}/> Удалить публикацию</button>}
+      {confirm ? <><small>Удалить публикацию №{postNumber(post)}? Использованный лимит не восстановится.</small><div className="actions"><button className="btn secondary" onClick={() => setConfirm(false)}>Отмена</button><button className="btn secondary az-danger" disabled={busy} onClick={() => run(async () => {await call(post.kind==='news'?'removeNews':'removePost',{id:post.id});setConfirm(false);toast('Публикация удалена. Лимит не восстанавливается.');reload()})}>Удалить</button></div></> : <button className="text-button az-danger" onClick={() => setConfirm(true)}><Trash2 size={15}/> Удалить публикацию</button>}
     </div>}
   </article>
 }
@@ -385,7 +387,7 @@ function Customize({ profile, done }: { profile: Profile; done: () => void }) {
   const [loading,setLoading]=useState(false)
   return <form className="stack community-form" onSubmit={e=>{e.preventDefault();const fd=new FormData(e.currentTarget);void run(async()=>{await (await import('./cloud.ts')).experience('profileBackground',{background});await call('customize',{theme,cover,status:read(fd,'status'),subtitle:user?.owner?read(fd,'subtitle'):''});toast('Оформление сохранено');done()})}}>
     <h3>Оформление профиля</h3><p className="hint">Измените обложку, цвет и статус. Предпросмотр обновляется сразу, а настройки будут видны в публичном профиле после сохранения.</p>
-    <div className="az-cover az-cover-preview" style={{backgroundColor:themes[theme]||themes.default}}>{cover&&<img src={cover} alt="Обложка"/>}<span className="az-cover-preview-label"><Avatar name={profile.nickname} photo={profile.avatar}/><b>{profile.nickname}</b>{profile.owner&&<Verified/>}</span></div>
+    <div className="az-cover az-cover-preview" style={{backgroundColor:themes[theme]||themes.default}}>{cover&&<img src={cover} alt="Обложка"/>}<span className="az-cover-preview-label"><Avatar name={profile.nickname} photo={profile.avatar}/><b className="az-name-label">{profile.nickname}{profile.owner&&<Verified size={14}/>}</b></span></div>
     <Field title="Цвет профиля"><div className="az-theme-palette">{Object.entries(themes).filter(([key])=>user?.owner||!['gold','ocean'].includes(key)).map(([key,color])=><button type="button" key={key} aria-label={key} aria-pressed={theme===key} style={{backgroundColor:color}} onClick={()=>setTheme(key)}/>)}</div></Field>
     <Field title="Статус"><input name="status" defaultValue={profile.customization?.status} maxLength={80} placeholder="Например, в дороге"/></Field>
     {user?.owner&&<Field title="Подпись создателя"><input name="subtitle" defaultValue={profile.customization?.subtitle} maxLength={100} placeholder="Создатель AutoZar1x"/></Field>}
@@ -404,8 +406,8 @@ function ProfileCard({profile,mine,write,edit,customize,message,reload,visit}: {
   const custom=profile.customization||{}
   return <article className="driver-card az-profile">
     <div className="az-cover" style={{backgroundColor:themes[custom.theme||'default']||themes.default}}>{custom.cover&&<img src={custom.cover} alt="Обложка профиля"/>}</div>
-    <div className={"az-profile-inner"+(custom.background?" az-profile-background":"")} style={custom.background?{backgroundImage:"linear-gradient(#101410bb,#101410ed),url("+custom.background+")"}:undefined}><div className="az-profile-avatar"><Avatar name={profile.nickname} photo={profile.avatar}/>{profile.owner&&<Verified size={26}/>}</div>
-    <h2 translate="no">{profile.nickname} {profile.owner&&<Verified/>}</h2><small translate="no">@{profile.owner?'Zar1x':profile.slug}</small>
+    <div className={"az-profile-inner"+(custom.background?" az-profile-background":"")} style={custom.background?{backgroundImage:"linear-gradient(#101410bb,#101410ed),url("+custom.background+")"}:undefined}><div className="az-profile-avatar"><Avatar name={profile.nickname} photo={profile.avatar}/>{profile.owner&&!own&&<Verified size={20}/>}</div>
+    <h2 translate="no"><span className="az-name-label">{profile.nickname}{profile.owner&&<Verified size={16}/>}</span></h2><small translate="no">@{profile.owner?'Zar1x':profile.slug}</small>
     {profile.owner&&<><small className="az-verified-sender"><Verified size={16}/> Официальный аккаунт AutoZar1x</small><CreatorBadges/></>}
     {custom.subtitle&&<b>{custom.subtitle}</b>}{custom.status&&<p className="az-status">{custom.status}</p>}{profile.bio&&<p translate="no">{profile.bio}</p>}
     <div className="az-profile-stats"><button onClick={()=>void run(async()=>{if(list?.kind==='followers')setList(null);else await showList('followers')})}><strong>{profile.followers||0}</strong><small>Подписчики</small></button><button onClick={()=>void run(async()=>{if(list?.kind==='following')setList(null);else await showList('following')})}><strong>{profile.following||0}</strong><small>Подписки</small></button><div className="az-stat-static"><strong>{profile.publishedCount||0}</strong><small>Публикации</small></div></div>
@@ -506,9 +508,9 @@ export function Community({feedOnly=false,newsOnly=false,channelOnly=false,start
       {!newsOnly&&<label className="az-feed-filter"><input type="checkbox" checked={followingOnly} onChange={e=>{const v=e.target.checked;setFollowingOnly(v);void load(undefined,undefined,search,false,v)}}/> Только мои подписки</label>}
       {!newsOnly&&<form className="line-form" onSubmit={e=>{e.preventDefault();setSearch(query);void load(undefined,undefined,query)}}><input placeholder="Название, текст, автор или номер" aria-label="Поиск постов" value={query} onChange={e=>setQuery(e.target.value)}/><button className="btn secondary" aria-label="Найти пост"><Search size={18}/></button></form>}</>}
       {mode==='profile'&&<><h3>{target===mine?'Мои публикации':'Публикации водителя'}</h3><form className="line-form" onSubmit={e=>{e.preventDefault();setSearch(query);void load(target,undefined,query)}}><input placeholder="Поиск в публикациях профиля" aria-label="Поиск в публикациях профиля" value={query} onChange={e=>setQuery(e.target.value)}/><button className="btn secondary" aria-label="Найти пост"><Search size={18}/></button></form></>}
-      {!loading&&newsOnly&&!!feed?.pinned?.length&&<div className="az-pinned-heading"><Pin size={18}/> Закреплено создателем</div>}
-      {!loading&&newsOnly&&feed?.pinned?.map(p=><PostCard key={'pin-'+p.id} post={p} mine={mine} visit={visit} setup={setup} reload={()=>void load(undefined,undefined,search,true)}/>)}
-      {!loading&&(!target||profile)&&feed?.posts.filter(p=>!newsOnly||!feed.pinned?.some(x=>x.id===p.id)).map(p=><PostCard key={p.id} post={p} mine={mine} visit={visit} setup={setup} reload={()=>void load(target,undefined,search,true)}/>)}
+      {!loading&&(newsOnly||mode==='profile'&&!!profile)&&!!feed?.pinned?.length&&<div className="az-pinned-heading"><Pin size={18}/> Закреплено создателем</div>}
+      {!loading&&(newsOnly||mode==='profile'&&!!profile)&&feed?.pinned?.map(p=><PostCard key={'pin-'+p.id} post={p} mine={mine} visit={visit} setup={setup} reload={()=>void load(target,undefined,search,true)}/>)}
+      {!loading&&(!target||profile)&&feed?.posts.filter(p=>!feed.pinned?.some(x=>x.id===p.id)).map(p=><PostCard key={p.id} post={p} mine={mine} visit={visit} setup={setup} reload={()=>void load(target,undefined,search,true)}/>)}
       {(loading||!feed)&&!failure&&<p role="status">Загружаем…</p>}
       {!loading&&feed&&!feed.posts.length&&!feed.pinned?.length&&<div className="blank"><MessageCircle/><h3>{search?'Ничего не найдено':newsOnly?'Новостей пока нет':'Публикаций пока нет'}</h3><p>{target===mine?'Создайте свой первый пост.':newsOnly?'Здесь будут официальные новости AutoZar1x.':'Новые публикации появятся здесь.'}</p></div>}
       {more&&!loading&&<button className="btn secondary" onClick={()=>load(target,feed?.posts.at(-1)?.id)}>Показать ещё</button>}

@@ -1537,3 +1537,16 @@ dialog .dialog-inner>.dialog-title,dialog .panel-title.dialog-title{background:t
 .az-event-symbol{display:grid;place-items:center;flex:none;width:54px;height:54px;border-radius:17px;background:#c0fa5620;color:#c0fa56;border:1px solid #c0fa5644}
 .support-alert .az-event-message{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55;max-height:42dvh;overflow:auto;padding:14px;border:1px solid #ffffff24;background:#ffffff0b;border-radius:14px;color:inherit}
 .support-alert .support-alert-action{background:#c0fa56!important;color:#141b09!important;font-weight:750}
+
+/* Owner identity: compact inline badge, profile visitor badge on left, own header badge on top right. */
+.az-name-label{display:inline!important;line-height:inherit;white-space:normal;overflow-wrap:anywhere;vertical-align:baseline}
+.az-name-label>.az-verify-trigger{display:inline-flex!important;position:relative!important;left:auto!important;right:auto!important;top:-2px!important;bottom:auto!important;vertical-align:middle!important;margin:0 0 0 3px!important;padding:0!important;width:15px!important;height:15px!important;min-width:15px!important;max-width:15px!important;min-height:15px!important;max-height:15px!important}
+.az-name-label>.az-verify-trigger>svg{width:15px!important;height:15px!important}
+.identity .az-name-label>.az-verify-trigger,.identity .az-name-label>.az-verify-trigger>svg{width:13px!important;height:13px!important;min-width:13px!important;min-height:13px!important}
+.az-profile-avatar>.az-verify-trigger{left:-2px!important;right:auto!important;bottom:0!important;width:20px!important;height:20px!important;min-width:20px!important;max-width:20px!important;min-height:20px!important;max-height:20px!important}
+.az-profile-avatar>.az-verify-trigger>svg{width:20px!important;height:20px!important}
+.account-wrap .rank-pin.rank-owner{top:-4px!important;bottom:auto!important;left:25px!important;right:auto!important;width:16px!important;height:16px!important}
+.account-wrap .rank-pin.rank-owner .az-verify-trigger,.account-wrap .rank-pin.rank-owner .az-verify-trigger>svg{width:15px!important;height:15px!important}
+.account-wrap .rank-pin.rank-owner:after{inset:-3px}
+@media(max-width:850px){.account-wrap .rank-pin.rank-owner{left:20px!important}}
+.az-release-entry ul{padding-left:19px;margin:9px 0 0;display:grid;gap:8px;line-height:1.55}.az-release-entry li{padding-left:2px;color:var(--text)}

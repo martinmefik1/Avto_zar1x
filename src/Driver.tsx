@@ -77,11 +77,10 @@ export function ProfileSummary() {
     .join(' · ')
   return (
     <div className="driver-summary">
-      <span className="az-avatar-verified"><Avatar name={name} photo={profile?.avatar} />{user?.owner&&<Verified size={23}/>}</span>
+      <Avatar name={name} photo={profile?.avatar} />
       <div>
         <h3>
-          {name || (user ? 'Водитель' : 'Гость')}{' '}
-          {user?.owner && <Verified/>}
+          <span className="az-name-label">{name || (user ? 'Водитель' : 'Гость')}{user?.owner && <Verified size={15}/>}</span>
         </h3>
         {user?.owner&&<><small className="az-verified-sender"><Verified size={15}/> Официальный аккаунт AutoZar1x</small><CreatorBadges/></>}
         {publicId && <small translate="no">ID: @{user?.owner ? 'Zar1x' : publicId}</small>}

@@ -8,12 +8,9 @@ export type Person = { nickname: string; slug: string; avatar?: string; owner?: 
 export function Identity({ person: p, compact = false }: { person: Person; compact?: boolean }) {
   return (
     <span className="identity">
-      <span className="az-avatar-verified"><Avatar name={p.nickname} photo={p.avatar} />{p.owner&&<Verified size={16}/>}</span>
+      <Avatar name={p.nickname} photo={p.avatar} />
       <span>
-        <b translate="no">
-          {compact ? '@' + (p.owner ? 'Zar1x' : p.slug) : p.nickname}{' '}
-          {p.owner && <Verified size={17}/>}
-        </b>
+        <b translate="no"><span className="az-name-label">{compact ? '@' + (p.owner ? 'Zar1x' : p.slug) : p.nickname}{p.owner && <Verified size={13}/>}</span></b>
         {!compact && <small translate="no">@{p.owner ? 'Zar1x' : p.slug}</small>}
       </span>
     </span>
