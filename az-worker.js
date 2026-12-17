@@ -7,7 +7,8 @@ self.addEventListener('push', (event) => {
     try { payload = event.data?.json() || {} } catch {}
     const message = typeof payload.message === 'string' ? payload.message : ''
     const support = payload.kind === 'support' || message.startsWith('Поддержка AutoZar1x · ')
-    const title = support ? 'Сообщение от поддержки'
+    const title = message.startsWith('AutoZar1x снова работает!') ? 'AutoZar1x снова работает!'
+      : support ? 'Сообщение от поддержки'
       : /^Новое сообщение/.test(message) ? 'Новое сообщение'
       : /прокомментировал/i.test(message) ? 'Новый комментарий'
       : /^(На модерации|Публикация|Модерация)/i.test(message) ? 'Модерация публикации'

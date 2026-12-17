@@ -854,17 +854,23 @@ class SiteGuard extends Component<{ children: React.ReactNode }, { failed: boole
     )
   }
 }
-// Check independently of the signed-in app so guests and existing sessions are covered.
+// The gate checks independently of login; a return notice is shown once per waiting tab.
 function MaintenanceGate() {
   const [mode, setMode] = useState<'checking' | 'open' | 'closed' | 'unavailable'>(pagesBuild ? 'checking' : 'open')
+  const [restored, setRestored] = useState(false)
+  const [checking, setChecking] = useState(false)
+  const [lastChecked, setLastChecked] = useState('')
+  const waiting = useRef(false)
   const refresh = useRef<() => void>(() => {})
   useEffect(() => {
     if (!pagesBuild) return
+    try { waiting.current = sessionStorage.getItem('az-maintenance-waiting') === '1' } catch {}
     let disposed = false, busy = false
     let controller: AbortController | undefined
     const check = async () => {
       if (disposed || busy) return
       busy = true
+      setChecking(true)
       controller = new AbortController()
       const timer = window.setTimeout(() => controller?.abort(), 7000)
       try {
@@ -876,12 +882,27 @@ function MaintenanceGate() {
         if (!response.ok) throw Error('status')
         const active: unknown = await response.json()
         if (typeof active !== 'boolean') throw Error('status')
-        if (!disposed) setMode(active ? 'closed' : 'open')
+        if (disposed) return
+        setLastChecked(new Date().toLocaleTimeString('ru-RU', {hour:'2-digit', minute:'2-digit', second:'2-digit'}))
+        if (active) {
+          waiting.current = true
+          try { sessionStorage.setItem('az-maintenance-waiting','1') } catch {}
+          setRestored(false)
+          setMode('closed')
+        } else {
+          if (waiting.current) {
+            waiting.current = false
+            try { sessionStorage.removeItem('az-maintenance-waiting') } catch {}
+            setRestored(true)
+          }
+          setMode('open')
+        }
       } catch {
         if (!disposed) setMode(prev => prev === 'closed' ? 'closed' : 'unavailable')
       } finally {
         clearTimeout(timer)
         busy = false
+        if (!disposed) setChecking(false)
       }
     }
     const resume = () => { if (!document.hidden) void check() }
@@ -905,17 +926,29 @@ function MaintenanceGate() {
       ;(window as Window & { azBoot?: () => boolean }).azBoot?.()
     }
   }, [mode])
-  if (mode === 'open') return <BannerProvider><SiteGuard><App /></SiteGuard></BannerProvider>
+  if (mode === 'open') return <>
+    <BannerProvider><SiteGuard><App /></SiteGuard></BannerProvider>
+    {restored && <aside className="az-restored-notice" role="status">
+      <span className="az-restored-icon" aria-hidden="true">✓</span>
+      <div><strong>AutoZar1x снова работает!</strong><p>Технические работы завершены. Доступ восстановлен.</p></div>
+      <button type="button" onClick={() => setRestored(false)} aria-label="Закрыть уведомление">×</button>
+    </aside>}
+  </>
   if (mode === 'checking') return <div className="splash" role="status">Проверяем доступность AutoZar1x…</div>
+  const closed = mode === 'closed'
   return <main className="az-maintenance-screen" aria-live="polite">
-    <div className="az-maintenance-card">
-      <img src={mediaRoot + 'icon.svg'} width="58" height="58" alt="AutoZar1x" />
-      <span className="az-maintenance-label">AutoZar1x</span>
-      <div className="az-maintenance-symbol"><Wrench size={34} aria-hidden="true" /></div>
-      <h1>{mode === 'closed' ? 'Технические работы' : 'Проверяем соединение'}</h1>
-      <p>{mode === 'closed' ? 'Ведутся технические работы или обновление, пожалуйста попробуйте зайти позже.' : 'Не удалось проверить доступность сайта. Попробуйте ещё раз.'}</p>
-      <button className="btn primary" onClick={() => refresh.current()}>Проверить доступность</button>
-      <small>Страница откроется автоматически, когда сайт снова будет доступен.</small>
+    <div className="az-maintenance-wrap">
+      <div className="az-maintenance-brand"><img src={mediaRoot + 'icon.svg'} width="42" height="42" alt="" /><span>AutoZar1x<small>Ваш автомобиль. В одном месте.</small></span></div>
+      <section className="az-maintenance-card">
+        <div className="az-maintenance-status"><i />{closed ? 'ВРЕМЕННО НЕДОСТУПЕН' : 'ПРОВЕРКА СОЕДИНЕНИЯ'}</div>
+        <div className="az-maintenance-visual" aria-hidden="true"><div className="az-maintenance-orbit"/><div className="az-maintenance-symbol"><Wrench size={48}/></div><span className="az-maintenance-spark">+</span></div>
+        <h1>{closed ? 'Становимся лучше' : 'Проверяем соединение'}</h1>
+        <p>{closed ? 'Ведутся технические работы или обновление, пожалуйста попробуйте зайти позже.' : 'Не удалось проверить доступность сайта. Попробуйте ещё раз.'}</p>
+        <div className="az-maintenance-live"><div><i/><span>Автоматическая проверка</span><strong>5 сек.</strong></div><small>{lastChecked ? 'Последняя проверка: '+lastChecked : 'Ожидаем ответа сервера'}</small></div>
+        <button className="btn primary" disabled={checking} onClick={() => refresh.current()}>{checking ? 'Проверяем…' : 'Проверить доступность'} <ChevronDown size={18} aria-hidden="true"/></button>
+        <div className="az-maintenance-hint"><Bell size={18} aria-hidden="true"/><small>Как только сайт заработает, эта страница откроется автоматически и появится уведомление. Если включены push-уведомления, сообщение также придёт на устройство.</small></div>
+      </section>
+      <footer className="az-maintenance-footer">AutoZar1x · Спасибо за терпение</footer>
     </div>
   </main>
 }

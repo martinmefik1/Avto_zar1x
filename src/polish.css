@@ -1606,3 +1606,41 @@ html[data-installed='true'] dialog:not(.intro-overlay):not(.signal) {
 .az-maintenance-card p{line-height:1.6}
 .az-maintenance-card .btn{width:100%;justify-content:center;min-height:46px}
 .az-maintenance-card small{line-height:1.4;color:var(--muted)}
+
+/* Refined maintenance screen and recovery notification. */
+.az-maintenance-screen{position:relative;isolation:isolate;overflow:hidden;background:radial-gradient(ellipse at 50% 12%,#344b223e,transparent 58%),linear-gradient(145deg,#141b14,#0b0e0d 62%);padding-block:calc(20px + env(safe-area-inset-top,0px)) calc(20px + env(safe-area-inset-bottom,0px))}
+.az-maintenance-screen::before{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(#baff5008 1px,transparent 1px),linear-gradient(90deg,#baff5008 1px,transparent 1px);background-size:36px 36px;mask-image:radial-gradient(ellipse at 50% 38%,black,transparent 75%);pointer-events:none}
+.az-maintenance-wrap{width:min(100%,480px);display:grid;gap:22px;justify-items:center;min-width:0}
+.az-maintenance-brand{display:flex;align-items:center;gap:12px;text-align:left;color:#f4f8ef;font-size:23px;font-weight:800;letter-spacing:-.04em}
+.az-maintenance-brand small{display:block;color:#9da99c;font-size:11px;font-weight:500;letter-spacing:0}
+.az-maintenance-card{width:100%;gap:17px;padding:clamp(20px,6vw,36px);border:1px solid #c0fa5633;background:linear-gradient(155deg,#252f24e8,#141917f5 65%);border-radius:30px;box-shadow:0 24px 80px #0007,inset 0 1px #ffffff12}
+.az-maintenance-status{display:flex;align-items:center;gap:7px;border:1px solid #e8bb5b44;background:#e8bb5b10;border-radius:99px;color:#edce8f;padding:7px 12px;font-size:10px;font-weight:750;letter-spacing:.08em}
+.az-maintenance-status i,.az-maintenance-live i{display:block;width:7px;height:7px;flex:none;border-radius:50%;background:#e8bb5b;box-shadow:0 0 12px #e8bb5b88}
+.az-maintenance-visual{position:relative;display:grid;place-items:center;width:154px;height:142px}
+.az-maintenance-orbit{position:absolute;inset:7px 13px;border:1px dashed #baff5040;border-radius:50%;animation:az-maintenance-rotate 28s linear infinite}
+.az-maintenance-visual::before{content:'';position:absolute;inset:18px;border-radius:50%;background:radial-gradient(circle,#baff501f,transparent 72%)}
+.az-maintenance-symbol{position:relative;width:94px;height:94px;border-radius:30px;background:linear-gradient(155deg,#334b26,#1b281b);border:1px solid #baff5060;box-shadow:0 0 42px #baff501c,inset 0 1px #c8ff6d33;color:#c8ff79;transform:rotate(-8deg)}
+.az-maintenance-symbol svg{transform:rotate(8deg)}
+.az-maintenance-spark{position:absolute;right:13px;top:15px;color:#c8ff79;font-size:20px;line-height:1}
+@keyframes az-maintenance-rotate{to{transform:rotate(360deg)}}
+.az-maintenance-card h1{font-size:clamp(28px,7vw,39px);letter-spacing:-.055em;line-height:1.05}
+.az-maintenance-card>p{font-size:14px;color:#b9c3b6;max-width:330px;line-height:1.6}
+.az-maintenance-live{width:100%;padding:13px 15px;border:1px solid #ffffff12;border-radius:16px;background:#0e140e90;text-align:left;display:grid;gap:6px}
+.az-maintenance-live>div{display:flex;align-items:center;gap:8px;font-size:12px}
+.az-maintenance-live i{background:#baff50;box-shadow:0 0 10px #baff5080}
+.az-maintenance-live strong{margin-left:auto;color:#c9ff80;white-space:nowrap}
+.az-maintenance-live small{font-size:11px;color:#9ba79a}
+.az-maintenance-card .btn{min-height:50px;border-radius:16px;gap:8px;background:linear-gradient(100deg,#d0ff86,#baff50);color:#15200c;font-weight:750}
+.az-maintenance-card .btn svg{transform:rotate(-90deg)}
+.az-maintenance-hint{display:flex;align-items:flex-start;gap:9px;text-align:left;color:#a8b8a1}
+.az-maintenance-hint svg{color:#c3ef9b;margin-top:2px}
+.az-maintenance-hint small{font-size:11px;color:#a8b8a1;line-height:1.55}
+.az-maintenance-footer{padding:0!important;margin:0!important;min-height:0!important;color:#899789;font-size:11px;display:block;text-align:center;border:0!important}
+.az-restored-notice{position:fixed;z-index:2147483645;left:50%;transform:translateX(-50%);bottom:calc(92px + env(safe-area-inset-bottom,0px));width:min(440px,calc(100% - 24px));display:flex;align-items:center;gap:12px;background:#202d22;border:1px solid #a6ee7155;border-radius:20px;box-shadow:0 16px 55px #0008;padding:15px;color:#f4faef}
+.az-restored-icon{display:grid;place-items:center;width:38px;height:38px;flex:none;border-radius:13px;background:#a9f66a20;color:#baff70;font-size:24px}
+.az-restored-notice>div{flex:1;min-width:0}
+.az-restored-notice strong{font-size:14px;color:#d4ffb4}
+.az-restored-notice p{margin:4px 0 0;font-size:12px;color:#b4c3b2;line-height:1.4}
+.az-restored-notice button{width:32px;height:32px;flex:none;font-size:25px;color:#b4c3b2}
+@media(max-height:700px){.az-maintenance-wrap{gap:12px}.az-maintenance-card{gap:12px}.az-maintenance-visual{height:112px;width:124px}.az-maintenance-symbol{width:76px;height:76px}.az-maintenance-symbol svg{width:39px;height:39px}}
+@media(prefers-reduced-motion:reduce){.az-maintenance-orbit{animation:none}}
