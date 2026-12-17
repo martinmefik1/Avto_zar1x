@@ -6,7 +6,7 @@ import { useApp } from './context.ts'
 import { schedule, demoId, shift, type Garage } from '../shared/model.ts'
 import { pagesBuild, mediaRoot } from './runtime.ts'
 type Activation = {tier:'lite'|'go'|'pro';minutes:number;untilMs:number;source:string}
-type Notice = { id: number; message: string; created_at: string; seen: boolean; activation?:Activation|null }
+type Notice = { id: number; message: string; created_at: string; seen: boolean; preview?:string|null; activation?:Activation|null }
 const isActivation=(n:Notice):n is Notice & {activation:Activation}=>!!n.activation&&['lite','go','pro'].includes(n.activation.tier)&&Number.isSafeInteger(n.activation.minutes)&&n.activation.minutes>=0&&Number.isSafeInteger(n.activation.untilMs)
 const tierName=(t:Activation['tier'])=>({lite:'Лайт',go:'Go',pro:'Pro'})[t]
 function grantTerm(minutes:number){if(minutes===0)return 'Бессрочно';const d=Math.floor(minutes/1440),h=Math.floor(minutes%1440/60),m=minutes%60;return [d?d+' дн.':'',h?h+' ч.':'',m?m+' мин.':''].filter(Boolean).join(' ')}
@@ -33,7 +33,7 @@ export function SupportAlert({ notice, close, view }: { notice: Notice; close: (
       <div className="support-alert-head">{isSupport(notice)?<SupportIdentity compact/>:<span className="az-event-symbol"><BellRing size={30}/></span>}<button autoFocus className="close" onClick={close} aria-label="Закрыть"><X size={20} /></button></div>
       <h2 id="support-alert-title">{noticeTitle(notice)}</h2>
       {isSupport(notice)&&<small className="az-verified-sender"><Verified size={18}/> Официальная поддержка AutoZar1x</small>}
-      <p className="az-event-message" translate="no">{isSupport(notice)?supportText(notice):notice.message}</p>
+      <p className="az-event-message" translate="no">{isSupport(notice)?supportText(notice):notice.message}{notice.preview&&<><br/><br/>{notice.preview}</>}</p>
       <small>{new Date(notice.created_at).toLocaleString('ru-RU')}</small>
       <button className="btn full support-alert-action" onClick={view}>{/^Новое сообщение от @/i.test(notice.message)?'Открыть сообщения':'Открыть уведомления'}</button>
       <button className="text-button center" onClick={close}>Закрыть</button>
@@ -228,7 +228,7 @@ export function Inbox() {
       {items.length > 0 && <h3>События аккаунта</h3>}
       {items.map((i) => (
         <article key={i.id} className={[!i.seen ? 'fresh' : '', isSupport(i) ? 'support-notice' : ''].join(' ')}>
-          {isActivation(i)?<><strong>Подписка {tierName(i.activation.tier)} активирована</strong><div>Срок: {grantTerm(i.activation.minutes)} · {endDate(i.activation.untilMs)}</div></>:isSupport(i) ? <><strong className="support-notice-label"><SupportIdentity compact/> Сообщение от поддержки</strong><small className="az-verified-sender"><Verified size={16}/> Официальный аккаунт поддержки AutoZar1x</small><div translate="no">{supportText(i)}</div></> : i.message}
+          {isActivation(i)?<><strong>Подписка {tierName(i.activation.tier)} активирована</strong><div>Срок: {grantTerm(i.activation.minutes)} · {endDate(i.activation.untilMs)}</div></>:isSupport(i) ? <><strong className="support-notice-label"><SupportIdentity compact/> Сообщение от поддержки</strong><small className="az-verified-sender"><Verified size={16}/> Официальный аккаунт поддержки AutoZar1x</small><div translate="no">{supportText(i)}</div></> : <>{i.message}{i.preview&&<div className="az-event-preview">{i.preview}</div>}</>}
           <small>{new Date(i.created_at).toLocaleString('ru-RU')}</small>
         </article>
       ))}
