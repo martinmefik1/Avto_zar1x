@@ -492,7 +492,7 @@ export function Community({feedOnly=false,newsOnly=false,channelOnly=false,start
     void run(async()=>{const q=await call<{count:number;tier:string}>('quota');if(q.count>=quota[q.tier as keyof typeof quota]){toast('Лимит публикаций исчерпан. Удаление постов не возвращает лимит.');return}show('post');window.scrollTo(0,0)})
   }
   if(!user&&!newsOnly)return <div className="stack blank join-hub"><UsersRound size={32} className="lime"/><h3>Сообщество AutoZar1x</h3><p>Общайтесь с водителями, ищите публикации и делитесь опытом.</p><button className="btn primary" onClick={()=>open({type:'auth'})}>Войти</button><button className="btn secondary" onClick={()=>open({type:'auth',register:true})}>Создать аккаунт</button></div>
-  return <div className={"community stack az-community"+(channelOnly?" az-channel-feed":"")}>
+  return <div className={"community stack az-community"+(channelOnly?" az-channel-feed":"")+(['post','edit','custom'].includes(mode)?" az-fullscreen-editor":"")}>
     {!newsOnly&&mode==='profile'&&startMode!=='profile'&&<button className="text-button az-context-back" onClick={()=>switchTo(startMode==='search'||!feedOnly?'search':'feed')}>← {startMode==='search'||!feedOnly?'К поиску по ID':'К публикациям'}</button>}
     {!newsOnly&&(mode==='edit'||mode==='custom')&&<button className="text-button" onClick={own}>← К профилю</button>}
     {failure&&<p role="alert">{failure} <button className="text-button" onClick={()=>load(target)}>Повторить</button></p>}

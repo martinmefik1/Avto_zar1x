@@ -1555,3 +1555,8 @@ dialog .dialog-inner>.dialog-title,dialog .panel-title.dialog-title{background:t
 .account-wrap .rank-pin.rank-owner{top:auto!important;bottom:-3px!important;left:-3px!important;right:auto!important;width:16px!important;height:16px!important}
 .az-global-banner-fixed{display:block!important;visibility:visible!important;opacity:1!important;position:fixed!important;top:0!important;left:0!important;right:0!important;width:100%!important;z-index:2147483640!important;box-sizing:border-box}
 #root:has(.az-global-banner-fixed)>.az-auto-header{top:var(--az-banner-height,0px)!important}
+
+/* Public banner belongs to page chrome, never to dialogs or editing forms. */
+#root:has(dialog[open]) .az-global-banner-fixed,#root:has(.az-fullscreen-editor) .az-global-banner-fixed,#root:has(.az-edit-post) .az-global-banner-fixed{display:none!important}
+#root:has(dialog[open]),#root:has(.az-fullscreen-editor),#root:has(.az-edit-post){padding-top:0!important}
+#root:has(dialog[open]) header,#root:has(.az-fullscreen-editor) header,#root:has(.az-edit-post) header{top:0!important}
