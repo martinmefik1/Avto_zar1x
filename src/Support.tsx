@@ -1,25 +1,11 @@
 import { Verified } from './Driver.tsx'
-import { Store } from './context.ts'
-import { mediaRoot, pagesBuild } from './runtime.ts'
+import { mediaRoot } from './runtime.ts'
 import { Headphones, Mail, Send, ShieldAlert } from 'lucide-react'
-import { useState, useRef, useEffect, useContext, type ReactNode } from 'react'
+import { useState, useRef, useEffect, type ReactNode } from 'react'
 export function SupportIdentity({compact=false}:{compact?:boolean}){return <span className={'az-support-identity'+(compact?' compact':'')}><img src={mediaRoot+'support-avatar.webp'} alt="AutoZar1x — официальная поддержка"/><Verified size={compact?18:23}/></span>}
 export function SupportWarning(){return <aside className="az-support-warning"><ShieldAlert size={23}/><div><b>Внимание!</b><p>Используйте только оригинальные ссылки поддержки на официальном сайте AutoZar1x. Не передавайте пароли, коды входа и данные банковских карт.</p></div></aside>}
 export function SupportLink({children,className}:{children:ReactNode;className?:string}){
-  const app=useContext(Store)
-  const [busy,setBusy]=useState(false)
-  const href='https://t.me/AutoZar1xAdminBot?start=support'
-  return <a className={className} href={href} target="_blank" rel="noopener noreferrer" aria-busy={busy} onClick={async e=>{
-    if(!pagesBuild||!app?.user)return
-    e.preventDefault()
-    if(busy)return
-    setBusy(true)
-    try{
-      const data=await (await import('./cloud.ts')).social<{token:string}>('supportLink')
-      if(!/^[a-f0-9]{32}$/.test(data.token))throw Error('Не удалось подтвердить профиль.')
-      location.assign('https://t.me/AutoZar1xAdminBot?start=support_'+data.token)
-    }catch{app.toast('Не удалось подтвердить ID. Войдите снова и повторите переход.')}finally{setBusy(false)}
-  }}>{children}</a>
+  return <a className={className} href="https://t.me/AutoZar1xAdminBot?start=support" target="_blank" rel="noopener noreferrer">{children}</a>
 }
 export function Contacts() {
   return (

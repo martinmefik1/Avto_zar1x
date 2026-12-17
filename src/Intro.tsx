@@ -11,7 +11,6 @@ import {
 import { Help } from './Support.tsx'
 import { mediaRoot } from './runtime.ts'
 import './intro.css'
-import { GlobalBanner } from './GlobalBanner.tsx'
 const mark = 'autozar1x-intro-v3'
 export function firstWatch() {
   if (location.hash === '#intro') return true
@@ -112,7 +111,6 @@ export function Intro({ replay, finish }: { replay: boolean; finish: () => void 
       }}
       aria-label="Заставка AutoZar1x"
     >
-      <GlobalBanner inline />
       <div className="signal-top">
         <Help />
         <button onClick={close}>

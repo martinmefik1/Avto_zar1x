@@ -713,6 +713,7 @@ function App() {
         change: (c, m) => save({ ...garage, cars: garage.cars.map((i) => (i.id === c.id ? c : i)) }, m),
       }}
     >
+      {page==='overview'&&(current==='overview'||current==='welcome')&&!popup&&!intro&&<GlobalBanner />}
       <svg width="0" height="0" className="photo-defs" aria-hidden="true">
         <defs>
           <filter
@@ -854,7 +855,6 @@ class SiteGuard extends Component<{ children: React.ReactNode }, { failed: boole
 }
 createRoot(document.getElementById('root')!).render(
   <BannerProvider>
-    <GlobalBanner />
     <SiteGuard>
       <App />
     </SiteGuard>

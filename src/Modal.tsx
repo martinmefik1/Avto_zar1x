@@ -1,5 +1,4 @@
 import { Cookies } from './Preferences.tsx'
-import { GlobalBanner } from './GlobalBanner.tsx'
 import { useEffect, useRef, type ReactNode } from 'react'
 import { ArrowRight, Bell, CarFront, Check, ChevronRight, Gauge, Pencil, Plus, X } from 'lucide-react'
 import { average, conditions, demoId, mileage, mileageHistory, recent, schedule, tanks } from '../shared/model.ts'
@@ -152,7 +151,6 @@ export function Modal({ popup, message }: { popup: Popup; message: string }) {
         if (e.target === ref.current) back()
       }}
     >
-      <GlobalBanner inline />
       <div className="dialog-inner">
         <div className="panel-title dialog-title">
           <h2 id="modal-title">{title}</h2>
