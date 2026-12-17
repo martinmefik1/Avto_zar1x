@@ -1,4 +1,4 @@
-import { Contacts } from './Support.tsx'
+import { Contacts, SupportLink } from './Support.tsx'
 import { ScanLine } from 'lucide-react'
 import { SettingsRows, legal } from './Preferences.tsx'
 import { mediaRoot, pagesBuild, closedBeta } from './runtime.ts'
@@ -709,7 +709,7 @@ export function Pro({ tier }: { tier?: 'Lite' | 'Go' | 'Pro' }) {
         </div>
       )}
       <div className="stack">
-        <div className="az-subscription-support"><strong>Подписка и пробный период</strong><p>Временно для покупки подписки или получения пробного периода обращайтесь в поддержку в Telegram. Оплата по СБП в разработке.</p><a className="btn secondary full" href="https://t.me/AutoZar1xAdminBot" target="_blank" rel="noopener noreferrer">Написать в Telegram <ArrowRight size={17}/></a></div>
+        <div className="az-subscription-support"><strong>Подписка и пробный период</strong><p>Временно для покупки подписки или получения пробного периода обращайтесь в поддержку в Telegram. Оплата по СБП в разработке.</p><SupportLink className="btn secondary full">Написать в Telegram <ArrowRight size={17}/></SupportLink></div>
         {!user ? (
           <>
             <p className="hint">
