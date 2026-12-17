@@ -1595,3 +1595,14 @@ html[data-installed='true'] dialog:not(.intro-overlay):not(.signal) {
     padding-inline: max(4px, var(--app-safe-left)) max(4px, var(--app-safe-right));
   }
 }
+
+
+/* Maintenance replaces the application instead of covering interactive content. */
+.az-maintenance-screen{box-sizing:border-box;min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:calc(20px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) calc(20px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));background:radial-gradient(ellipse at 50% 20%,#baff5015,transparent 58%),var(--bg);text-align:center}
+.az-maintenance-card{width:min(100%,440px);display:grid;justify-items:center;gap:16px;padding:clamp(20px,6vw,36px);border:1px solid #baff5030;border-radius:26px;background:var(--panel);box-shadow:0 20px 60px #0005}
+.az-maintenance-label{font-size:17px;font-weight:750;color:var(--lime)}
+.az-maintenance-symbol{width:72px;height:72px;display:grid;place-items:center;border:1px solid #baff5040;border-radius:22px;background:#baff5010;color:var(--lime)}
+.az-maintenance-card h1{font-size:clamp(24px,6vw,32px);line-height:1.2}
+.az-maintenance-card p{line-height:1.6}
+.az-maintenance-card .btn{width:100%;justify-content:center;min-height:46px}
+.az-maintenance-card small{line-height:1.4;color:var(--muted)}

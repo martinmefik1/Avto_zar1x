@@ -36,7 +36,7 @@ import {
   schedule,
 } from '../shared/model.ts'
 import { api, Store, pages, type Page, type Popup, useApp } from './context.ts'
-import { pagesBuild, mediaRoot, closedBeta } from './runtime.ts'
+import { pagesBuild, mediaRoot, closedBeta, cloudUrl, publishableKey } from './runtime.ts'
 import { example } from './demo.ts'
 import { Intro, firstWatch } from './Intro.tsx'
 import { AboutVideo, Welcome, logoPath } from './Welcome.tsx'
@@ -854,10 +854,71 @@ class SiteGuard extends Component<{ children: React.ReactNode }, { failed: boole
     )
   }
 }
+// Check independently of the signed-in app so guests and existing sessions are covered.
+function MaintenanceGate() {
+  const [mode, setMode] = useState<'checking' | 'open' | 'closed' | 'unavailable'>(pagesBuild ? 'checking' : 'open')
+  const refresh = useRef<() => void>(() => {})
+  useEffect(() => {
+    if (!pagesBuild) return
+    let disposed = false, busy = false
+    let controller: AbortController | undefined
+    const check = async () => {
+      if (disposed || busy) return
+      busy = true
+      controller = new AbortController()
+      const timer = window.setTimeout(() => controller?.abort(), 7000)
+      try {
+        const response = await fetch(cloudUrl + '/rest/v1/rpc/autozar1x_maintenance_status', {
+          method: 'POST',
+          headers: { apikey: publishableKey, 'Content-Type': 'application/json' },
+          body: '{}', cache: 'no-store', signal: controller.signal,
+        })
+        if (!response.ok) throw Error('status')
+        const active: unknown = await response.json()
+        if (typeof active !== 'boolean') throw Error('status')
+        if (!disposed) setMode(active ? 'closed' : 'open')
+      } catch {
+        if (!disposed) setMode(prev => prev === 'closed' ? 'closed' : 'unavailable')
+      } finally {
+        clearTimeout(timer)
+        busy = false
+      }
+    }
+    const resume = () => { if (!document.hidden) void check() }
+    refresh.current = () => void check()
+    void check()
+    const poll = window.setInterval(resume, 5000)
+    document.addEventListener('visibilitychange', resume)
+    window.addEventListener('pageshow', resume)
+    window.addEventListener('online', resume)
+    return () => {
+      disposed = true
+      controller?.abort()
+      clearInterval(poll)
+      document.removeEventListener('visibilitychange', resume)
+      window.removeEventListener('pageshow', resume)
+      window.removeEventListener('online', resume)
+    }
+  }, [])
+  useEffect(() => {
+    if (mode === 'closed' || mode === 'unavailable') {
+      ;(window as Window & { azBoot?: () => boolean }).azBoot?.()
+    }
+  }, [mode])
+  if (mode === 'open') return <BannerProvider><SiteGuard><App /></SiteGuard></BannerProvider>
+  if (mode === 'checking') return <div className="splash" role="status">Проверяем доступность AutoZar1x…</div>
+  return <main className="az-maintenance-screen" aria-live="polite">
+    <div className="az-maintenance-card">
+      <img src={mediaRoot + 'icon.svg'} width="58" height="58" alt="AutoZar1x" />
+      <span className="az-maintenance-label">AutoZar1x</span>
+      <div className="az-maintenance-symbol"><Wrench size={34} aria-hidden="true" /></div>
+      <h1>{mode === 'closed' ? 'Технические работы' : 'Проверяем соединение'}</h1>
+      <p>{mode === 'closed' ? 'Ведутся технические работы или обновление, пожалуйста попробуйте зайти позже.' : 'Не удалось проверить доступность сайта. Попробуйте ещё раз.'}</p>
+      <button className="btn primary" onClick={() => refresh.current()}>Проверить доступность</button>
+      <small>Страница откроется автоматически, когда сайт снова будет доступен.</small>
+    </div>
+  </main>
+}
 createRoot(document.getElementById('root')!).render(
-  <BannerProvider>
-    <SiteGuard>
-      <App />
-    </SiteGuard>
-  </BannerProvider>,
+  <MaintenanceGate />,
 )
