@@ -17,8 +17,10 @@ export function BannerProvider({ children }: { children: ReactNode }) {
       controller = new AbortController()
       const timer = window.setTimeout(() => controller?.abort(), 8000)
       try {
-        const res = await fetch(cloudUrl + '/rest/v1/autozar1x_banner?select=message,expires_at&limit=1', {
-          headers: { apikey: publishableKey },
+        const res = await fetch(cloudUrl + '/rest/v1/rpc/autozar1x_banner_public', {
+          method: 'POST',
+          headers: { apikey: publishableKey, 'Content-Type': 'application/json' },
+          body: '{}',
           cache: 'no-store',
           signal: controller.signal,
         })
