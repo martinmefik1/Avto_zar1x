@@ -1560,3 +1560,38 @@ dialog .dialog-inner>.dialog-title,dialog .panel-title.dialog-title{background:t
 #root:has(dialog[open]) .az-global-banner-fixed,#root:has(.az-fullscreen-editor) .az-global-banner-fixed,#root:has(.az-edit-post) .az-global-banner-fixed{display:none!important}
 #root:has(dialog[open]),#root:has(.az-fullscreen-editor),#root:has(.az-edit-post){padding-top:0!important}
 #root:has(dialog[open]) header,#root:has(.az-fullscreen-editor) header,#root:has(.az-edit-post) header{top:0!important}
+
+
+/* Installed iOS: the fixed announcement already includes the status-bar inset.
+   Reserve it once, and only on the actual application chrome, not nested headers. */
+html[data-installed='true'] {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+html[data-installed='true'] body {
+  min-width: 0;
+  overflow-x: clip;
+}
+html[data-installed='true'] #root > .az-global-banner-fixed {
+  background: linear-gradient(to bottom, #0b0d0f 0, #0b0d0f var(--app-safe-top), #ffd84d var(--app-safe-top), #ffd84d 100%);
+}
+html[data-installed='true'] #root:has(> .az-global-banner-fixed):not(:has(dialog[open], .az-fullscreen-editor, .az-edit-post)) > :is(.az-auto-header, .az-social-header) {
+  padding-top: 0;
+  top: var(--az-banner-height, 0px) !important;
+}
+html[data-installed='true'] #root > :is(.az-auto-header, .az-social-header) {
+  padding-top: var(--app-safe-top);
+}
+html[data-installed='true'] dialog:not(.intro-overlay):not(.signal) {
+  inset-inline: calc(var(--app-safe-left) + 8px) calc(var(--app-safe-right) + 8px);
+  max-width: calc(100% - var(--app-safe-left) - var(--app-safe-right) - 16px);
+  max-height: min(1020px, calc(100dvh - var(--app-safe-top) - var(--app-safe-bottom) - 16px));
+}
+@media (max-width: 850px) {
+  html[data-installed='true'] .top nav {
+    padding-inline: max(12px, var(--app-safe-left)) max(12px, var(--app-safe-right));
+  }
+  html[data-installed='true'] .az-social-bottom {
+    padding-inline: max(4px, var(--app-safe-left)) max(4px, var(--app-safe-right));
+  }
+}
