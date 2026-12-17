@@ -19,6 +19,7 @@ export function ActivationAlert({notice,close}:{notice:Notice & {activation:Acti
 const supportPrefix = 'Поддержка AutoZar1x · '
 const isSupport = (notice: Notice) => notice.message.startsWith(supportPrefix)
 const supportText = (notice: Notice) => notice.message.slice(supportPrefix.length)
+const noticeTitle=(notice:Notice)=>isSupport(notice)?'Сообщение от поддержки':/^Новое сообщение от @/i.test(notice.message)?'Новое личное сообщение':/прокомментировал/i.test(notice.message)?'Новый комментарий':/модераци|публикаци/i.test(notice.message)?'Событие публикации':/вход|устройств|парол|безопасност/i.test(notice.message)?'Безопасность аккаунта':/подписк|промокод|тариф/i.test(notice.message)?'Событие подписки':'Уведомление AutoZar1x'
 export function SupportAlert({ notice, close, view }: { notice: Notice; close: () => void; view: () => void }) {
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => {
@@ -29,12 +30,12 @@ export function SupportAlert({ notice, close, view }: { notice: Notice; close: (
   }, [])
   return <dialog ref={ref} className="support-alert" aria-labelledby="support-alert-title" onCancel={e => { e.preventDefault(); close() }}>
     <div className="support-alert-body">
-      <div className="support-alert-head"><SupportIdentity compact/><button autoFocus className="close" onClick={close} aria-label="Закрыть"><X size={20} /></button></div>
-      <h2 id="support-alert-title">Сообщение от поддержки</h2>
-      <small className="az-verified-sender"><Verified size={18}/> Официальный аккаунт поддержки AutoZar1x</small>
-      <p translate="no">{supportText(notice)}</p>
+      <div className="support-alert-head">{isSupport(notice)?<SupportIdentity compact/>:<span className="az-event-symbol"><BellRing size={30}/></span>}<button autoFocus className="close" onClick={close} aria-label="Закрыть"><X size={20} /></button></div>
+      <h2 id="support-alert-title">{noticeTitle(notice)}</h2>
+      {isSupport(notice)&&<small className="az-verified-sender"><Verified size={18}/> Официальная поддержка AutoZar1x</small>}
+      <p className="az-event-message" translate="no">{isSupport(notice)?supportText(notice):notice.message}</p>
       <small>{new Date(notice.created_at).toLocaleString('ru-RU')}</small>
-      <button className="btn full support-alert-action" onClick={view}>Открыть уведомления</button>
+      <button className="btn full support-alert-action" onClick={view}>{/^Новое сообщение от @/i.test(notice.message)?'Открыть сообщения':'Открыть уведомления'}</button>
       <button className="text-button center" onClick={close}>Закрыть</button>
     </div>
   </dialog>
@@ -69,13 +70,15 @@ function alertOnDevice(id: string, tag: string, body: string, title = 'AutoZar1x
   }
 }
 export function useUnread() {
-  const { user, garage, day, toast } = useApp()
+  const { user, garage, day } = useApp()
   const id = pagesBuild ? user?.id : null
   const [unread, set] = useState(false)
   const [supportUnread, setSupportUnread] = useState(false)
   const [queue, setQueue] = useState<Notice[]>([])
+  const [queueOwner,setQueueOwner]=useState<string|null>(null)
   useEffect(() => {
     setQueue([])
+    setQueueOwner(id||null)
     setSupportUnread(false)
     if (!id) {
       set(false)
@@ -94,14 +97,13 @@ export function useUnread() {
         setSupportUnread(latest.some(i => !i.seen && isSupport(i)))
         const marker = 'az-seq-' + id
         const max = Math.max(0,...latest.map(i=>i.id))
-        if(!initialized){initialized=true;watermark=max;localStorage.setItem(marker,String(max));return}
+        if(!initialized){initialized=true;const saved=localStorage.getItem(marker);const previous=saved===null?NaN:Number(saved);watermark=Number.isSafeInteger(previous)&&previous>=0?previous:max}
         const fresh=latest.filter(i=>i.id>watermark&&!i.seen).sort((a,b)=>a.id-b.id)
         watermark=Math.max(watermark,max)
         localStorage.setItem(marker,String(watermark))
         if(!fresh.length)return
-        const important=fresh.filter(i=>isSupport(i)||isActivation(i)&&i.activation.untilMs>Date.now()).at(-1)
-        if(important)setQueue([important])
-        else toast(fresh.length>1?'Новых уведомлений: '+fresh.length:'Новое уведомление AutoZar1x')
+        const display=fresh.filter(i=>!isActivation(i)||i.activation.untilMs>Date.now())
+        if(display.length)setQueue(old=>[...old,...display.filter(i=>!old.some(x=>x.id===i.id))])
         const item=fresh.at(-1)!
         alertOnDevice(id,'az-event-'+item.id,isSupport(item)?supportText(item):item.message,isSupport(item)?'Сообщение от поддержки':'AutoZar1x · Событие аккаунта')
       } catch {
@@ -109,7 +111,7 @@ export function useUnread() {
       }
     }
     void poll()
-    const t = setInterval(poll, 30000)
+    const t = setInterval(poll, 10000)
     const wake = (e: MessageEvent) => { if (e.data === 'az-push-inbox') void poll() }
     navigator.serviceWorker?.addEventListener('message', wake)
     window.addEventListener('az-inbox', poll)
@@ -142,7 +144,8 @@ export function useUnread() {
     if (id && localStorage.getItem('az-notify-' + id) === 'push')
       void import('./cloud.ts').then(c => c.pushSwitch(true)).catch(() => {})
   }, [id])
-  return { unread, supportUnread, support: queue[0]&&!isActivation(queue[0])?queue[0]:undefined, activation:queue[0]&&isActivation(queue[0])?queue[0]:undefined, dismissSupport: () => setQueue(old => old.slice(1)) }
+  const first=queueOwner===id?queue[0]:undefined
+  return { unread, supportUnread, support: first&&!isActivation(first)?first:undefined, activation:first&&isActivation(first)?first:undefined, dismissSupport: () => setQueue(old => old.slice(1)) }
 }
 export function Inbox() {
   const { user, toast, open, garage } = useApp()

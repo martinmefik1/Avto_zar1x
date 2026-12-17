@@ -212,7 +212,7 @@ function Header({ page, exitDemo }: { page: Page | 'welcome'; exitDemo: () => vo
         </div>
       </div>}
       {activation && <ActivationAlert key={activation.id} notice={activation} close={dismissSupport}/>}
-      {support && <SupportAlert key={support.id} notice={support} close={dismissSupport} view={() => { dismissSupport(); open({ type: 'bell' }) }} />}
+      {support && <SupportAlert key={support.id} notice={support} close={dismissSupport} view={() => { dismissSupport(); if(/^Новое сообщение от @/i.test(support.message))go('messages');else open({ type: 'bell' }) }} />}
     </header>
   )
 }

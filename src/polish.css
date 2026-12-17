@@ -1534,3 +1534,8 @@ dialog .dialog-inner>.dialog-title,dialog .panel-title.dialog-title{background:t
 
 .signal>.az-global-banner-inline{position:absolute;inset:0 0 auto;z-index:80;border-radius:0;padding-top:env(safe-area-inset-top,0px)}
 .signal:has(>.az-global-banner-inline) .signal-top{top:calc(var(--az-banner-height,0px) + 10px)}
+
+/* Event popups: high contrast, readable message body, mobile safe-area layout. */
+.az-event-symbol{display:grid;place-items:center;flex:none;width:54px;height:54px;border-radius:17px;background:#c0fa5620;color:#c0fa56;border:1px solid #c0fa5644}
+.support-alert .az-event-message{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55;max-height:42dvh;overflow:auto;padding:14px;border:1px solid #ffffff24;background:#ffffff0b;border-radius:14px;color:inherit}
+.support-alert .support-alert-action{background:#c0fa56!important;color:#141b09!important;font-weight:750}
