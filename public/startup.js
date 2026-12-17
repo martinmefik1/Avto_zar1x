@@ -29,23 +29,20 @@
     if (done || locked) return
     locked = true
     clearInterval(spin)
-    const root = document.getElementById('root')
-    root.hidden = true
-    root.inert = true
     label.style.cssText = 'color:#ffd55a;line-height:1.55;max-width:380px;padding:24px'
     label.textContent = by
       ? '⚠ Калі ласка, перазагрузіце сайт. Магчыма, адбыўся збой.'
       : '⚠ Пожалуйста, перезагрузите сайт. Возможно, произошёл сбой.'
     again.textContent = by ? 'Перазагрузіць сайт' : 'Перезагрузить сайт'
   }
-  const timer = setTimeout(lock, Math.max(0, 60000 - performance.now()))
+  const timer = setTimeout(lock, 20000)
   again.onclick = (e) => {
     e.preventDefault()
-    location.reload()
+    const url = new URL(location.href)
+    url.searchParams.set('_az_reload', String(Date.now()))
+    location.replace(url.href)
   }
   window.azBoot = () => {
-    if (!done && performance.now() >= 60000) lock()
-    if (locked) return false
     done = true
     clearTimeout(timer)
     clearInterval(spin)

@@ -66,9 +66,20 @@ jobs:
             echo "Refusing unexpected symbolic links in build output"
             exit 1
           fi
-          rm -rf -- site
+          # Keep one previous asset generation so cached Safari HTML can still boot.
+          # Never keep old index.html; only static assets are retained.
+          mkdir -p site/assets
+          if test -f site/.az-current-assets; then
+            while IFS= read -r file; do
+              test -f "site/assets/$file" || continue
+            done < site/.az-current-assets
+            find site/assets -maxdepth 1 -type f -printf '%f\n' | while IFS= read -r file; do
+              if ! grep -Fxq -- "$file" site/.az-current-assets; then rm -- "site/assets/$file"; fi
+            done
+          fi
           cp -- "$output/index.html" index.html
-          cp -R -- "$output/site" site
+          cp -R -- "$output/site/." site/
+          find "$output/site/assets" -maxdepth 1 -type f -printf '%f\n' | LC_ALL=C sort > site/.az-current-assets
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A -- index.html site

@@ -29,9 +29,10 @@ const published = html
   )
   .replaceAll('./assets/', './site/assets/')
   .replace('./icon.svg', './public/icon.svg')
-  .replace('./icon-180.png', './public/icon-180.png?v=2')
-  .replace('./startup.js', './public/startup.js')
-  .replace('./app.webmanifest', './public/app.webmanifest?v=3')
+  .replace('./icon-192.png', './public/icon-192.png?v=4')
+  .replace('./icon-180.png', './public/icon-180.png?v=4')
+  .replace('./startup.js', './public/startup.js?v=4')
+  .replace('./app.webmanifest', './public/app.webmanifest?v=4')
 if (!published.includes('src="./site/assets/') || !published.includes('href="./public/icon.svg"')) {
   throw new Error('Unexpected Vite output. Check the asset paths before publishing.')
 }

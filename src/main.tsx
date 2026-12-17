@@ -36,7 +36,7 @@ import {
   schedule,
 } from '../shared/model.ts'
 import { api, Store, pages, type Page, type Popup, useApp } from './context.ts'
-import { pagesBuild, mediaRoot, closedBeta, cloudUrl, publishableKey } from './runtime.ts'
+import { pagesBuild, mediaRoot, closedBeta } from './runtime.ts'
 import { example } from './demo.ts'
 import { Intro, firstWatch } from './Intro.tsx'
 import { AboutVideo, Welcome, logoPath } from './Welcome.tsx'
@@ -50,7 +50,7 @@ import './plans.css'
 import './premium.css'
 import { Contacts } from './Support.tsx'
 import { NotificationPrompt, SupportAlert, ActivationAlert, useUnread } from './Inbox.tsx'
-import { allowed, ping } from './connection.ts'
+import { allowed, ping, maintenanceStatus } from './connection.ts'
 import { Cookies, SupportPage, setAppearanceTier, MfaPrompt } from './Preferences.tsx'
 
 import './polish.css'
@@ -872,16 +872,9 @@ function MaintenanceGate() {
       busy = true
       setChecking(true)
       controller = new AbortController()
-      const timer = window.setTimeout(() => controller?.abort(), 7000)
+      const timer = window.setTimeout(() => controller?.abort(), 12000)
       try {
-        const response = await fetch(cloudUrl + '/rest/v1/rpc/autozar1x_maintenance_status', {
-          method: 'POST',
-          headers: { apikey: publishableKey, 'Content-Type': 'application/json' },
-          body: '{}', cache: 'no-store', signal: controller.signal,
-        })
-        if (!response.ok) throw Error('status')
-        const active: unknown = await response.json()
-        if (typeof active !== 'boolean') throw Error('status')
+        const active = await maintenanceStatus(controller.signal)
         if (disposed) return
         setLastChecked(new Date().toLocaleTimeString('ru-RU', {hour:'2-digit', minute:'2-digit', second:'2-digit'}))
         if (active) {
@@ -898,7 +891,7 @@ function MaintenanceGate() {
           setMode('open')
         }
       } catch {
-        if (!disposed) setMode(prev => prev === 'closed' ? 'closed' : 'unavailable')
+        if (!disposed) setMode(prev => prev === 'closed' || prev === 'open' ? prev : 'unavailable')
       } finally {
         clearTimeout(timer)
         busy = false
@@ -938,12 +931,12 @@ function MaintenanceGate() {
   const closed = mode === 'closed'
   return <main className="az-maintenance-screen" aria-live="polite">
     <div className="az-maintenance-wrap">
-      <div className="az-maintenance-brand"><img src={mediaRoot + 'icon.svg'} width="42" height="42" alt="" /><span>AutoZar1x<small>Ваш автомобиль. В одном месте.</small></span></div>
+      <div className="az-maintenance-brand"><img src={mediaRoot + 'icon-192.png?v=4'} width="42" height="42" alt="" /><span>AutoZar1x<small>Ваш автомобиль. В одном месте.</small></span></div>
       <section className="az-maintenance-card">
         <div className="az-maintenance-status"><i />{closed ? 'ВРЕМЕННО НЕДОСТУПЕН' : 'ПРОВЕРКА СОЕДИНЕНИЯ'}</div>
         <div className="az-maintenance-visual" aria-hidden="true"><div className="az-maintenance-orbit"/><div className="az-maintenance-symbol"><Wrench size={48}/></div><span className="az-maintenance-spark">+</span></div>
         <h1>{closed ? 'Становимся лучше' : 'Проверяем соединение'}</h1>
-        <p>{closed ? 'Ведутся технические работы или обновление, пожалуйста попробуйте зайти позже.' : 'Не удалось проверить доступность сайта. Попробуйте ещё раз.'}</p>
+        <p>{closed ? 'Ведутся технические работы или обновление, пожалуйста попробуйте зайти позже.' : 'Не удалось связаться с сервером. Это не означает, что сайт закрыт. Повторяем проверку автоматически.'}</p>
         <div className="az-maintenance-live"><div><i/><span>Автоматическая проверка</span><strong>5 сек.</strong></div><small>{lastChecked ? 'Последняя проверка: '+lastChecked : 'Ожидаем ответа сервера'}</small></div>
         <button className="btn primary" disabled={checking} onClick={() => refresh.current()}>{checking ? 'Проверяем…' : 'Проверить доступность'} <ChevronDown size={18} aria-hidden="true"/></button>
         <div className="az-maintenance-hint"><Bell size={18} aria-hidden="true"/><small>Как только сайт заработает, эта страница откроется автоматически и появится уведомление. Если включены push-уведомления, сообщение также придёт на устройство.</small></div>
