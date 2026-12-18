@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
-import { Megaphone } from 'lucide-react'
+import { Megaphone } from './BrandIcons.tsx'
 import { cloudUrl, publishableKey } from './runtime.ts'
 
 type Notice = { message: string; expires_at: string | null }

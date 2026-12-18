@@ -1,5 +1,5 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
-import { ChevronDown, Ellipsis, Trash2 } from 'lucide-react'
+import { ChevronDown, Ellipsis, Trash2 } from './BrandIcons.tsx'
 import {
   categories,
   complete,

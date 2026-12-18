@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ArrowRight, MessageCircleQuestion, Search } from 'lucide-react'
+import { ArrowRight, MessageCircleQuestion, Search } from './BrandIcons.tsx'
 import {
   categories,
   distance,

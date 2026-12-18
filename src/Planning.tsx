@@ -7,7 +7,7 @@ import {
   Route,
   Wallet,
   TriangleAlert,
-} from 'lucide-react'
+} from './BrandIcons.tsx'
 import { demoId, shift } from '../shared/model.ts'
 import { budgetSummary, fuelDefaults, serviceBook, tripPlan } from '../shared/planning.ts'
 import { useApp, fmt, money, showDate, download } from './context.ts'

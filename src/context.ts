@@ -27,6 +27,7 @@ export const pages = {
   places: 'Места',
   useful: 'Полезное',
   support: 'Поддержка',
+  socialSupport: 'Поддержка',
 }
 export type Page = keyof typeof pages
 export type Popup =

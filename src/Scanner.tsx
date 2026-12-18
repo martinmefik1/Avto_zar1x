@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ScanLine, ImagePlus, Camera, X, Check } from 'lucide-react'
+import { ScanLine, ImagePlus, Camera, X, Check } from './BrandIcons.tsx'
 import { fiscalQR, type Receipt } from '../shared/receipt.ts'
 import { useApp, money, showDate } from './context.ts'
 import { pagesBuild } from './runtime.ts'

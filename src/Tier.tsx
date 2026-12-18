@@ -1,4 +1,4 @@
-import { Gem, Feather, Zap } from 'lucide-react'
+import { Gem, Feather, Zap } from './BrandIcons.tsx'
 import { Verified } from './Driver.tsx'
 import type { Plan } from '../shared/model.ts'
 export const labelPlan = (tier: Plan) => (tier === 'Lite' ? 'Лайт' : tier)

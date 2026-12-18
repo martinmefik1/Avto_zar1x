@@ -22,7 +22,7 @@ import {
   Plus,
   Star,
   BatteryCharging,
-} from 'lucide-react'
+} from './BrandIcons.tsx'
 import {
   categories,
   conditions,

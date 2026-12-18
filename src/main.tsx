@@ -15,6 +15,8 @@ import {
   Compass,
   ShieldAlert,
   Bell,
+  Check,
+  X,
   BookOpen,
   CarFront,
   ChevronDown,
@@ -24,7 +26,7 @@ import {
   LogOut,
   Wallet,
   Wrench,
-} from 'lucide-react'
+} from './BrandIcons.tsx'
 import {
   type Garage,
   type Kind,
@@ -66,9 +68,9 @@ const Useful = lazy(() => import('./Useful.tsx').then((m) => ({ default: m.Usefu
 const key = 'autozar1x-guest-v1'
 const routes = Object.keys(pages) as Page[]
 const hub: Page[] = pagesBuild
-  ? ['news', 'searchId', 'feed', 'community', 'messages', 'socialProfile', 'channel', 'updates', 'places', 'useful', 'support']
+  ? ['news', 'searchId', 'feed', 'community', 'messages', 'socialProfile', 'channel', 'updates', 'socialSupport', 'places', 'useful', 'support']
   : ['useful', 'support']
-const socialPages:Page[]=['news','searchId','feed','community','messages','socialProfile','channel','updates']
+const socialPages:Page[]=['news','searchId','feed','community','messages','socialProfile','channel','updates','socialSupport']
 const icons = {
   searchId: Search,
   channel: Radio,
@@ -81,6 +83,7 @@ const icons = {
   places: MapPinned,
   useful: Compass,
   support: Headphones,
+  socialSupport: Headphones,
   overview: LayoutGrid,
   journal: BookOpen,
   costs: Wallet,
@@ -104,7 +107,7 @@ function useChannelStatus(read=false){
  const refresh=()=>void load();refresh();const timer=window.setInterval(refresh,30000);window.addEventListener('az-channel-change',refresh);document.addEventListener('visibilitychange',refresh);return()=>{live=false;clearInterval(timer);window.removeEventListener('az-channel-change',refresh);document.removeEventListener('visibilitychange',refresh)}
  },[user?.id,read]);return state
 }
-function SocialNav({page}:{page:Page}){const {go}=useApp();const items:Page[]=['searchId','feed','messages','channel','updates','socialProfile'];return <nav className="az-social-bottom" aria-label="Навигация сообщества">{items.map(p=>{const Icon=icons[p];return <button key={p} aria-current={page===p||p==='feed'&&page==='community'?'page':undefined} onClick={()=>go(p)}><Icon size={22}/><span>{p==='searchId'?'Поиск ID':p==='channel'?'Канал':p==='updates'?'Обновления':p==='socialProfile'?'Профиль':pages[p]}</span></button>})}</nav>}
+function SocialNav({page}:{page:Page}){const {go}=useApp();const items:Page[]=['searchId','feed','messages','channel','updates','socialProfile','socialSupport'];return <nav className="az-social-bottom" aria-label="Навигация сообщества">{items.map(p=>{const Icon=icons[p];return <button key={p} aria-current={page===p||p==='feed'&&page==='community'?'page':undefined} onClick={()=>go(p)}><Icon size={22}/><span>{p==='searchId'?'Поиск ID':p==='channel'?'Канал':p==='updates'?'Обновления':p==='socialProfile'?'Профиль':pages[p]}</span></button>})}</nav>}
 function ChannelHead() {
   const {user,run,toast,busy}=useApp()
   const state=useChannelStatus(true)
@@ -124,12 +127,12 @@ function UpdateCenter(){return <section className="az-release stack"><div classN
 const desktopColors: Partial<Record<Page, string>> = {
   overview: '#a3e76f', journal: '#78bfff', costs: '#b99cff', service: '#ffbf70', garage: '#57d5d1',
   places: '#78bfff', useful: '#f2cf74', support: '#ff9298',
-  searchId: '#78bfff', feed: '#b99cff', messages: '#a3e76f', channel: '#57d5d1', updates: '#ffbf70', socialProfile: '#ff9298',
+  searchId: '#78bfff', feed: '#b99cff', messages: '#a3e76f', channel: '#57d5d1', updates: '#ffbf70', socialProfile: '#ff9298', socialSupport: '#ffbf94',
 }
 function DesktopNav({ page, social }: { page: Page; social: boolean }) {
   const { car, go } = useApp()
   const primary: Page[] = social
-    ? ['searchId', 'feed', 'messages', 'channel', 'updates', 'socialProfile']
+    ? ['searchId', 'feed', 'messages', 'channel', 'updates', 'socialProfile', 'socialSupport']
     : car ? routes.filter(id => !hub.includes(id)) : ['overview']
   const secondary = social ? [] : hub.filter(id => !socialPages.includes(id))
   const row = (id: Page) => {
@@ -257,7 +260,7 @@ function Header({ page, exitDemo }: { page: Page | 'welcome'; exitDemo: () => vo
         </div>
       </div>}
       {activation && <ActivationAlert key={activation.id} notice={activation} close={dismissSupport}/>}
-      {support && <SupportAlert key={support.id} notice={support} close={dismissSupport} view={() => { dismissSupport(); if(/^Новое сообщение от @/i.test(support.message))go('messages');else open({ type: 'bell' }) }} />}
+      {support && <SupportAlert key={support.id} notice={support} close={dismissSupport} view={() => { dismissSupport(); if(/^Поддержка AutoZar1x · Новый ответ в чате поддержки/i.test(support.message))go(social?'socialSupport':'support');else if(/^Новое сообщение от @/i.test(support.message))go('messages');else open({ type: 'bell' }) }} />}
     </header>
   )
 }
@@ -683,7 +686,7 @@ function App() {
     return (
       <div className="splash denied">
         <ShieldAlert size={49} />
-        <h1>Отключите VPN</h1>
+        <h1>Вход через VPN</h1>
         <p>AutoZar1x работает для водителей в России и Беларуси. Отключите VPN и повторите проверку.</p>
         <button className="btn primary" onClick={() => location.reload()}>
           Проверить ещё раз
@@ -809,7 +812,7 @@ function App() {
                 <Places />
               ) : page === 'useful' ? (
                 <Useful />
-              ) : page === 'support' ? (
+              ) : (page === 'support' || page === 'socialSupport') ? (
                 <SupportPage full />
               ) : (
                 page==='updates'?<UpdateCenter/>:<>{page==='channel'&&<ChannelHead/>}<Community key={page} feedOnly={page === 'feed'} newsOnly={page === 'news'||page==='channel'} channelOnly={page==='channel'} startMode={page==='searchId'?'search':page==='messages'?'chat':page==='socialProfile'?'profile':undefined}/></>
@@ -903,7 +906,7 @@ class SiteGuard extends Component<{ children: React.ReactNode }, { failed: boole
 }
 // The gate checks independently of login; a return notice is shown once per waiting tab.
 function MaintenanceGate() {
-  const [mode, setMode] = useState<'checking' | 'open' | 'closed' | 'unavailable'>(pagesBuild ? 'checking' : 'open')
+  const [mode, setMode] = useState<'checking' | 'open' | 'closed' | 'unavailable' | 'vpn'>(pagesBuild ? 'checking' : 'open')
   const [restored, setRestored] = useState(false)
   const [checking, setChecking] = useState(false)
   const [lastChecked, setLastChecked] = useState('')
@@ -921,14 +924,19 @@ function MaintenanceGate() {
       controller = new AbortController()
       const timer = window.setTimeout(() => controller?.abort(), 12000)
       try {
-        const active = await maintenanceStatus(controller.signal)
+        const health = await maintenanceStatus(controller.signal)
         if (disposed) return
         setLastChecked(new Date().toLocaleTimeString('ru-RU', {hour:'2-digit', minute:'2-digit', second:'2-digit'}))
-        if (active) {
+        if (health.active) {
           waiting.current = true
           try { sessionStorage.setItem('az-maintenance-waiting','1') } catch {}
           setRestored(false)
           setMode('closed')
+        } else if (health.result === 'vpn') {
+          setRestored(false)
+          setMode('vpn')
+        } else if (health.result === 'retry') {
+          setMode(prev=>prev==='vpn'?'vpn':'open')
         } else {
           if (waiting.current) {
             waiting.current = false
@@ -938,7 +946,7 @@ function MaintenanceGate() {
           setMode('open')
         }
       } catch {
-        if (!disposed) setMode(prev => prev === 'closed' || prev === 'open' ? prev : 'unavailable')
+        if (!disposed) setMode(prev => prev === 'closed' || prev === 'open' || prev === 'vpn' ? prev : 'unavailable')
       } finally {
         clearTimeout(timer)
         busy = false
@@ -962,7 +970,7 @@ function MaintenanceGate() {
     }
   }, [])
   useEffect(() => {
-    if (mode === 'closed' || mode === 'unavailable') {
+    if (mode === 'closed' || mode === 'unavailable' || mode === 'vpn') {
       ;(window as Window & { azBoot?: () => boolean }).azBoot?.()
     }
   }, [mode])
@@ -984,24 +992,25 @@ function MaintenanceGate() {
   if (mode === 'open') return <>
     <BannerProvider><SiteGuard><App /></SiteGuard></BannerProvider>
     {restored && <aside className="az-restored-notice" role="status">
-      <span className="az-restored-icon" aria-hidden="true">✓</span>
+      <span className="az-restored-icon" aria-hidden="true"><Check size={22}/></span>
       <div><strong>AutoZar1x снова работает!</strong><p>Технические работы завершены. Доступ восстановлен.</p></div>
-      <button type="button" onClick={() => setRestored(false)} aria-label="Закрыть уведомление">×</button>
+      <button type="button" onClick={() => setRestored(false)} aria-label="Закрыть уведомление"><X size={18}/></button>
     </aside>}
   </>
   if (mode === 'checking') return <div className="splash" role="status">Проверяем доступность AutoZar1x…</div>
   const closed = mode === 'closed'
+  const vpn = mode === 'vpn'
   return <main className="az-maintenance-screen" aria-live="polite">
     <div className="az-maintenance-wrap">
       <div className="az-maintenance-brand"><img src={mediaRoot + 'icon-192.png?v=4'} width="42" height="42" alt="" /><span>AutoZar1x<small>Ваш автомобиль. В одном месте.</small></span></div>
       <section className="az-maintenance-card">
-        <div className="az-maintenance-status"><i />{closed ? 'ВРЕМЕННО НЕДОСТУПЕН' : 'ПРОВЕРКА СОЕДИНЕНИЯ'}</div>
-        <div className="az-maintenance-visual" aria-hidden="true"><div className="az-maintenance-orbit"/><div className="az-maintenance-symbol"><Wrench size={48}/></div><span className="az-maintenance-spark">+</span></div>
-        <h1>{closed ? 'Становимся лучше' : 'Проверяем соединение'}</h1>
-        <p>{closed ? 'Ведутся технические работы или обновление, пожалуйста попробуйте зайти позже.' : 'Не удалось связаться с сервером. Это не означает, что сайт закрыт. Повторяем проверку автоматически.'}</p>
+        <div className="az-maintenance-status"><i />{closed ? 'ВРЕМЕННО НЕДОСТУПЕН' : vpn?'ВХОД ЧЕРЕЗ VPN':'ПРОВЕРКА СОЕДИНЕНИЯ'}</div>
+        <div className="az-maintenance-visual" aria-hidden="true"><div className="az-maintenance-orbit"/><div className="az-maintenance-symbol">{vpn?<ShieldAlert size={48}/>:<Wrench size={48}/>}</div><span className="az-maintenance-spark">+</span></div>
+        <h1>{closed ? 'Становимся лучше' : vpn?'Вход через VPN':'Проверяем соединение'}</h1>
+        <p>{closed ? 'Ведутся технические работы или обновление, пожалуйста попробуйте зайти позже.' : vpn?'Система обнаружила подключение через VPN, прокси или сеть за пределами региона доступа. Отключите VPN и повторите проверку.':'Не удалось связаться с сервером. Если VPN включён, отключите его. Повторяем проверку автоматически.'}</p>
         <div className="az-maintenance-live"><div><i/><span>Автоматическая проверка</span><strong>5 сек.</strong></div><small>{lastChecked ? 'Последняя проверка: '+lastChecked : 'Ожидаем ответа сервера'}</small></div>
         <button className="btn primary" disabled={checking} onClick={() => refresh.current()}>{checking ? 'Проверяем…' : 'Проверить доступность'} <ChevronDown size={18} aria-hidden="true"/></button>
-        <div className="az-maintenance-hint"><Bell size={18} aria-hidden="true"/><small>Как только сайт заработает, эта страница откроется автоматически и появится уведомление. Если включены push-уведомления, сообщение также придёт на устройство.</small></div>
+        <div className="az-maintenance-hint"><Bell size={18} aria-hidden="true"/><small>{vpn?'После восстановления доступного подключения сайт откроется автоматически.':'Как только соединение восстановится, сайт откроется автоматически.'}</small></div>
       </section>
       <footer className="az-maintenance-footer">AutoZar1x · Спасибо за терпение</footer>
     </div>

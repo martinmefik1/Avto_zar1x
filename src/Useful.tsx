@@ -14,7 +14,7 @@ import {
   MapPin,
   Trash2,
   Check,
-} from 'lucide-react'
+} from './BrandIcons.tsx'
 import { fmt, money } from './context.ts'
 import { mediaRoot, pagesBuild } from './runtime.ts'
 type Park = { lat?: number; lon?: number; note: string; at: number; until?: number }

@@ -1,5 +1,5 @@
 import { useEffect, type FormEvent, useState, useRef } from 'react'
-import { ArrowUpRight, BadgeCheck, Camera, Pencil, UserRound, UserRoundPlus, X } from 'lucide-react'
+import { ArrowUpRight, BadgeCheck, Camera, Pencil, UserRound, UserRoundPlus, X } from './BrandIcons.tsx'
 import { reserved } from './aliases.ts'
 import { useApp } from './context.ts'
 import { Actions, Field, number, read } from './EntryForm.tsx'

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { MapPinned, Plus, Search, ArrowUpRight, ThumbsUp, Trash2, MapPin, X } from 'lucide-react'
+import { MapPinned, Plus, Search, ArrowUpRight, ThumbsUp, Trash2, MapPin, X } from './BrandIcons.tsx'
 import { useApp, fmt } from './context.ts'
 import { legal } from './Preferences.tsx'
 import { useSignal } from './signals.ts'

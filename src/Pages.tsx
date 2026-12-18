@@ -13,7 +13,7 @@ import {
   Star,
   Pencil,
   NotebookText,
-} from 'lucide-react'
+} from './BrandIcons.tsx'
 import {
   type Kind,
   type Entry,

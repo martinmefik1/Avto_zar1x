@@ -7,7 +7,7 @@ import {
   Play,
   Volume2,
   VolumeX,
-} from 'lucide-react'
+} from './BrandIcons.tsx'
 import { Help } from './Support.tsx'
 import { mediaRoot } from './runtime.ts'
 import './intro.css'

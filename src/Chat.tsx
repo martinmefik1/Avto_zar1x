@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowLeft, Send, ShieldOff, MessageCircle, Archive, ArchiveRestore, Trash2, Ellipsis } from 'lucide-react'
+import { ArrowLeft, Send, ShieldOff, MessageCircle, Archive, ArchiveRestore, Trash2, Ellipsis } from './BrandIcons.tsx'
 import { useSignal } from './signals.ts'
 import { Avatar, Verified } from './Driver.tsx'
 import { useApp } from './context.ts'

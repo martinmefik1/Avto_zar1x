@@ -13,7 +13,10 @@ import {
   History,
   UserRoundPlus,
   Eye,
-} from 'lucide-react'
+  ThumbsUp,
+  Heart,
+  Flame,
+} from './BrandIcons.tsx'
 import { useApp } from './context.ts'
 import { demoId } from '../shared/model.ts'
 import { Actions, Field, read } from './EntryForm.tsx'
@@ -310,7 +313,7 @@ function Editor({ initial, done }: { initial?: Profile | null; done: (s: string)
   )
 }
 
-const reactionOptions = [{key:'like',label:'👍',name:'Нравится'},{key:'heart',label:'❤️',name:'Сердце'},{key:'fire',label:'🔥',name:'Огонь'}] as const
+const reactionOptions = [{key:'like',Icon:ThumbsUp,name:'Нравится'},{key:'heart',Icon:Heart,name:'Сердце'},{key:'fire',Icon:Flame,name:'Огонь'}] as const
 function PostCard({ post, mine, visit, setup, reload }: { post: Post; mine?: string | null; visit: (slug: string) => void; setup: () => boolean; reload: () => void }) {
   const { user, run, busy, toast } = useApp()
   const [reactions, setReactions] = useState<Reactions | undefined>(post.reactions)
@@ -400,7 +403,7 @@ function PostCard({ post, mine, visit, setup, reload }: { post: Post; mine?: str
       <div className="az-post-engagement"><div className="az-reactions">{reactionOptions.map(r => <button key={r.key} aria-label={r.name} aria-pressed={reactions?.mine===r.key} disabled={busy} onClick={() => {
         if (!setup()) return
         void run(async () => setReactions(await call<Reactions>('react',{id:post.id,reaction:r.key})))
-      }}>{r.label} {reactions?.[r.key] || 0}</button>)}</div>
+      }}><r.Icon size={16}/> {reactions?.[r.key] || 0}</button>)}</div>
       <span className="az-post-views" title="Уникальные просмотры с момента запуска счётчика" aria-label={views === undefined ? 'Просмотры пока недоступны' : views + ' уникальных просмотров'}><Eye size={17} aria-hidden="true"/>{views === undefined ? '—' : views.toLocaleString('ru-RU')}</span></div>
       {user ? <Thread post={post} visit={visit} setup={setup} /> : <button className="text-button" onClick={setup}><MessageCircle size={16}/> Комментарии · {post.comments}</button>}
     </> : <strong className={post.reason?'red':'lime'}>{post.reason ? 'Отклонено · '+post.reason : 'На модерации'}</strong>}

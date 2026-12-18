@@ -1,7 +1,7 @@
 import { Verified } from './Driver.tsx'
 import { SupportIdentity } from './Support.tsx'
 import { useEffect, useRef, useState } from 'react'
-import { BellRing, UsersRound, X, Gem, Sparkles } from 'lucide-react'
+import { BellRing, UsersRound, X, Gem, Sparkles } from './BrandIcons.tsx'
 import { useApp } from './context.ts'
 import { schedule, demoId, shift, type Garage } from '../shared/model.ts'
 import { pagesBuild, mediaRoot } from './runtime.ts'
@@ -35,7 +35,7 @@ export function SupportAlert({ notice, close, view }: { notice: Notice; close: (
       {isSupport(notice)&&<small className="az-verified-sender"><Verified size={18}/> Официальная поддержка AutoZar1x</small>}
       <p className="az-event-message" translate="no">{isSupport(notice)?supportText(notice):notice.message}{notice.preview&&<><br/><br/>{notice.preview}</>}</p>
       <small>{new Date(notice.created_at).toLocaleString('ru-RU')}</small>
-      <button className="btn full support-alert-action" onClick={view}>{/^Новое сообщение от @/i.test(notice.message)?'Открыть сообщения':'Открыть уведомления'}</button>
+      <button className="btn full support-alert-action" onClick={view}>{/^Новое сообщение от @/i.test(notice.message)?'Открыть сообщения':/^Поддержка AutoZar1x · Новый ответ в чате поддержки/i.test(notice.message)?'Открыть чат':'Открыть уведомления'}</button>
       <button className="text-button center" onClick={close}>Закрыть</button>
     </div>
   </dialog>

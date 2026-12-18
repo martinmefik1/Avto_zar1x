@@ -1,5 +1,5 @@
 import { SupportIdentity, SupportWarning } from './Support.tsx'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useRef } from 'react'
 import {
   Check,
   ChevronRight,
@@ -20,15 +20,13 @@ import {
   MessageCircle,
   RefreshCw,
   ShieldOff,
-  Plus,
   Inbox,
   Clock3,
   CheckCircle2,
   X,
-  ArrowUpRight,
   Star,
   Send,
-} from 'lucide-react'
+} from './BrandIcons.tsx'
 import { useApp, type Popup } from './context.ts'
 import type { Plan } from '../shared/model.ts'
 import { mediaRoot, pagesBuild } from './runtime.ts'
@@ -266,7 +264,7 @@ export function Docs() {
     </div>
   )
 }
-type SupportTicket={ticket:string;case_code:string;kind:string;state:string;created_at:string;closed_at?:string;rating?:number}
+type SupportTicket={ticket:string;case_code:string;kind:string;state:string;created_at:string;closed_at?:string;rating?:number;web?:boolean}
 type SupportMessage={id:number;direction:'customer'|'operator';body:string;created_at:string}
 function MySupportCases(){
   const [tickets,setTickets]=useState<SupportTicket[]>([])
@@ -277,7 +275,9 @@ function MySupportCases(){
   const [historyLoading,setHistoryLoading]=useState(false)
   const [historyError,setHistoryError]=useState('')
   const [error,setError]=useState('')
-  const [link,setLink]=useState('')
+  const [draft,setDraft]=useState('')
+  const nonce=useRef<{text:string;ticket:string;id:string}|null>(null)
+  const threadRef=useRef<HTMLDivElement>(null)
   const [busy,setBusy]=useState(false)
   const [refresh,setRefresh]=useState(0)
   const [filter,setFilter]=useState<'all'|'active'|'closed'>('all')
@@ -286,6 +286,8 @@ function MySupportCases(){
   const finishedCount=tickets.length-activeCount
   const visible=tickets.filter(t=>filter==='all'||(filter==='active'?activeTicket(t):!activeTicket(t)))
   const current=tickets.find(t=>t.ticket===selected)
+  const activeWeb=tickets.find(t=>t.web&&activeTicket(t))
+  const liveChat=!!current?.web&&activeTicket(current)
   useEffect(()=>{
     let active=true,running=false
     const load=async()=>{
@@ -299,11 +301,10 @@ function MySupportCases(){
       finally{running=false;if(active)setLoading(false)}
     }
     void load()
-    const timer=window.setInterval(()=>{if(!document.hidden)void load()},15000)
+    const timer=window.setInterval(()=>{if(!document.hidden)void load()},7000)
     return()=>{active=false;clearInterval(timer)}
   },[refresh])
   useEffect(()=>{
-    setMessages([])
     setHistoryError('')
     if(!selected){setHistoryLoading(false);return}
     setHistoryLoading(true)
@@ -319,20 +320,30 @@ function MySupportCases(){
       finally{running=false;if(active)setHistoryLoading(false)}
     }
     void load()
-    const timer=window.setInterval(()=>{if(!document.hidden)void load()},15000)
+    const timer=window.setInterval(()=>{if(!document.hidden)void load()},3000)
     return()=>{active=false;clearInterval(timer)}
   },[selected,refresh])
-  useEffect(()=>{
-    if(!link)return
-    const timer=window.setTimeout(()=>setLink(''),10*60*1000)
-    return()=>clearTimeout(timer)
-  },[link])
-  const prepare=async()=>{
+  useEffect(()=>{setMessages([]);setDraft('');nonce.current=null},[selected])
+  useEffect(()=>{const el=threadRef.current;if(el&&el.scrollHeight-el.scrollTop-el.clientHeight<200)el.scrollTop=el.scrollHeight},[messages])
+  const sendMessage=async()=>{
+    const body=draft.trim()
+    if(!body||busy)return
+    const target=liveChat?selected:activeWeb?.ticket||''
+    if(!nonce.current||nonce.current.text!==body||nonce.current.ticket!==target)nonce.current={text:body,ticket:target,id:crypto.randomUUID()}
     setBusy(true);setError('')
-    try{const c=await import('./cloud.ts');const r=await c.social<{token:string}>('supportLink');if(!/^[a-f0-9]{32}$/.test(r.token))throw Error();setLink('https://t.me/AutoZar1xAdminBot?start=support_'+r.token)}
-    catch{setError('Не удалось подготовить ссылку. Проверьте, что профиль сообщества создан.')}
+    try{
+      const c=await import('./cloud.ts')
+      const r=await c.supportCenter<{ticket:string}>('send',{text:body,nonce:nonce.current.id,...(target?{ticket:target}:{})})
+      setDraft('');nonce.current=null;setFilter('all');setSelected(r.ticket);setRefresh(x=>x+1)
+      window.setTimeout(()=>{const el=threadRef.current;if(el)el.scrollTop=el.scrollHeight},200)
+    }catch(e){setError(e instanceof Error?e.message:'Не удалось отправить сообщение. Попробуйте ещё раз.')}
     finally{setBusy(false)}
   }
+  const composer=(first=false)=><form className={'az-web-compose'+(first?' first':'')} onSubmit={e=>{e.preventDefault();void sendMessage()}}>
+    <label className="az-web-input-label" htmlFor="az-support-message">{first?'Опишите вашу проблему':'Ваше сообщение'}</label>
+    <textarea id="az-support-message" value={draft} maxLength={3200} rows={first?3:2} placeholder={first?'Чем можем помочь?':'Напишите сообщение…'} onChange={e=>setDraft(e.target.value)} disabled={busy}/>
+    <div className="az-web-compose-actions"><small>{draft.length}/3200</small><button className="btn primary" type="submit" disabled={busy||!draft.trim()}><Send size={18}/>{busy?'Отправляем…':'Отправить'}</button></div>
+  </form>
   const rate=async(ticket:string,rating:number)=>{
     setBusy(true)
     try{const c=await import('./cloud.ts');await c.supportCenter('rate',{ticket,rating});setRefresh(x=>x+1)}
@@ -348,24 +359,23 @@ function MySupportCases(){
       <div><span className="az-desk-stat-icon active"><Clock3 size={18}/></span><div><small>Активные</small><strong>{loading?'—':activeCount}</strong></div></div>
       <div><span className="az-desk-stat-icon done"><CheckCircle2 size={18}/></span><div><small>Завершённые</small><strong>{loading?'—':finishedCount}</strong></div></div>
     </div>
-    <div className="az-desk-create">
-      <div><strong>Нужна помощь?</strong><p>Начните новый диалог по персональной ссылке, чтобы история сохранилась здесь.</p></div>
-      {link?<a className="btn primary full" href={link} target="_blank" rel="noopener noreferrer"><Send size={17}/> Открыть Telegram <ArrowUpRight size={15}/></a>:<button className="btn primary full" disabled={busy} onClick={()=>void prepare()}><Plus size={19}/>{busy?'Подготавливаем…':'Создать обращение'}</button>}
-      {link&&<small>Персональная ссылка действует 10 минут.</small>}
-    </div>
+    {!liveChat&&<div className="az-desk-create">
+      <div><strong>{activeWeb?'Ваш диалог открыт':'Напишите нам'}</strong><p>{activeWeb?'Продолжите переписку со специалистом прямо здесь.':'Опишите вопрос — специалист получит сообщение и ответит в этом чате.'}</p></div>
+      {loading?<small>Проверяем наличие активных диалогов…</small>:activeWeb?<button className="btn primary full" onClick={()=>{setFilter('all');setSelected(activeWeb.ticket)}}><MessageCircle size={19}/> Открыть чат</button>:composer(true)}
+    </div>}
     {error&&<p role="alert" className="az-desk-error">{error}</p>}
     <div className="az-desk-toolbar"><strong>История обращений</strong><button className="az-desk-refresh" aria-label="Обновить обращения" title="Обновить" onClick={()=>setRefresh(x=>x+1)}><RefreshCw size={17}/></button></div>
     <div className="az-desk-filters" aria-label="Фильтр обращений">
       {([{key:'all',label:'Все'},{key:'active',label:'Активные'},{key:'closed',label:'Завершённые'}] as const).map(item=><button key={item.key} aria-pressed={filter===item.key} onClick={()=>changeFilter(item.key)}>{item.label}</button>)}
     </div>
-    {loading?<div className="az-desk-empty" role="status"><RefreshCw size={24}/><strong>Загружаем историю…</strong></div>:!visible.length?<div className="az-desk-empty"><span><Inbox size={27}/></span><strong>{filter==='all'?'Обращений пока нет':filter==='active'?'Нет активных обращений':'Нет завершённых обращений'}</strong><p>{filter==='all'?'Ваши диалоги с поддержкой будут появляться здесь.':'Выберите другой фильтр, чтобы посмотреть историю.'}</p></div>:<div className="az-desk-list">{visible.map(t=><button key={t.ticket} className="az-desk-ticket" aria-expanded={selected===t.ticket} onClick={()=>setSelected(selected===t.ticket?'':t.ticket)}><span className={'az-desk-ticket-icon '+(activeTicket(t)?'active':'done')}>{activeTicket(t)?<MessageCircle size={19}/>:<CheckCircle2 size={19}/>}</span><span className="az-desk-ticket-info"><strong>{subject(t)}</strong><small>{t.case_code} · {new Date(t.created_at).toLocaleDateString('ru-RU')}</small></span><b className={'az-desk-ticket-state state-'+t.state}>{status(t.state)}</b><ChevronRight size={16} className="az-desk-ticket-chevron"/></button>)}</div>}
+    {loading?<div className="az-desk-empty" role="status"><RefreshCw size={24}/><strong>Загружаем историю…</strong></div>:!visible.length?<div className="az-desk-empty"><span><Inbox size={27}/></span><strong>{filter==='all'?'Обращений пока нет':filter==='active'?'Нет активных обращений':'Нет завершённых обращений'}</strong><p>{filter==='all'?'Ваши диалоги с поддержкой будут появляться здесь.':'Выберите другой фильтр, чтобы посмотреть историю.'}</p></div>:<div className="az-desk-list">{visible.map(t=><button key={t.ticket} className="az-desk-ticket" aria-expanded={selected===t.ticket} onClick={()=>setSelected(selected===t.ticket?'':t.ticket)}><span className={'az-desk-ticket-icon '+(activeTicket(t)?'active':'done')}>{activeTicket(t)?<MessageCircle size={19}/>:<CheckCircle2 size={19}/>}</span><span className="az-desk-ticket-info"><strong>{subject(t)}</strong><small>{t.web?'Чат на сайте':'История'} · {new Date(t.created_at).toLocaleDateString('ru-RU')}</small></span><b className={'az-desk-ticket-state state-'+t.state}>{status(t.state)}</b><ChevronRight size={16} className="az-desk-ticket-chevron"/></button>)}</div>}
     {current&&<div className="az-desk-thread">
-      <div className="az-desk-thread-head"><div><strong>{subject(current)}</strong><small>{current.case_code} · {status(current.state)}</small></div><button className="az-desk-refresh" aria-label="Закрыть переписку" onClick={()=>setSelected('')}><X size={17}/></button></div>
-      <div className="az-desk-messages" aria-label="Переписка с поддержкой">
+      <div className="az-desk-thread-head"><div><strong>{subject(current)}</strong><small>{status(current.state)}</small></div><button className="az-desk-refresh" aria-label="Закрыть переписку" onClick={()=>setSelected('')}><X size={17}/></button></div>
+      <div className="az-desk-messages" ref={threadRef} aria-label="Переписка с поддержкой">
         {historyLoading?<small>Загружаем переписку…</small>:historyError?<p role="alert" className="az-desk-error">{historyError}</p>:messages.length?messages.map(m=><div key={m.id} className={'az-desk-message '+(m.direction==='customer'?'customer':'operator')}><small>{m.direction==='customer'?'Вы':'Официальная поддержка'}</small><p>{m.body}</p><time>{new Date(m.created_at).toLocaleString('ru-RU')}</time></div>):<small>Сообщений пока нет.</small>}
       </div>
       {current.state==='closed'&&(current.rating?<div className="az-desk-rated"><Star size={19} fill="currentColor"/> Ваша оценка: {current.rating} из 5</div>:<div className="az-desk-rating"><strong>Как прошёл диалог?</strong><small>Оцените работу специалиста</small><div>{[1,2,3,4,5].map(n=><button key={n} disabled={busy} onClick={()=>void rate(current.ticket,n)} aria-label={'Оценить на '+n+' из 5'}><Star size={14}/> {n}</button>)}</div></div>)}
-      {activeTicket(current)&&<small className="az-desk-continue"><Send size={15}/> Продолжить диалог можно в Telegram.</small>}
+      {liveChat?composer():activeTicket(current)&&<small className="az-desk-continue"><MessageCircle size={15}/> Это прежний диалог в Telegram. Новые обращения доступны в чате сайта.</small>}
     </div>}
   </section>
 }
@@ -377,8 +387,9 @@ export function SupportPage({ full = false }: { full?: boolean }) {
         <SupportIdentity/>
         <h2>Официальная поддержка AutoZar1x</h2>
         <SupportWarning/>
-        <p>Напишите в Telegram или на почту. Для вопроса по оплате укажите дату, тариф и ID профиля.</p>
-        <Contacts />
+        <p>Напишите в чат на сайте. Для вопроса по оплате укажите дату и тариф. Ответы специалиста и история сохраняются в личном кабинете.</p>
+        <Contacts chat={false}/>
+        {pagesBuild&&!user&&<button className="btn primary full" onClick={()=>open({type:'auth'})}><MessageCircle size={18}/> Войти и написать в чат</button>}
         {pagesBuild&&<button className="btn secondary full" onClick={()=>open({type:'supportReset'})}><KeyRound size={18}/> Сбросить пароль через поддержку</button>}
       </div>
       {pagesBuild&&user&&<MySupportCases key={user.id}/>}

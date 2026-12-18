@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Plus, Trash2, Copy, ScanLine, ClipboardCheck, ArrowUpRight } from 'lucide-react'
+import { Plus, Trash2, Copy, ScanLine, ClipboardCheck, ArrowUpRight } from './BrandIcons.tsx'
 import { compareEstimate } from '../shared/estimate.ts'
 import { money, fmt, useApp, showDate } from './context.ts'
 import { pagesBuild } from './runtime.ts'

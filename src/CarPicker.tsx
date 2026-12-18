@@ -1,6 +1,6 @@
 import { paintLabel } from './paints.ts'
 import { useEffect, useId, useState, useRef } from 'react'
-import { Check, ChevronDown, Search } from 'lucide-react'
+import { Check, ChevronDown, Search } from './BrandIcons.tsx'
 import { Field } from './EntryForm.tsx'
 import { catalog, exact, matches, media, type Makes } from './catalog.ts'
 import { type Car, type CatalogMedia } from '../shared/model.ts'

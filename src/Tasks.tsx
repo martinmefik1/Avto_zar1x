@@ -1,5 +1,5 @@
 import { type FormEvent } from 'react'
-import { CalendarPlus, Check, Pencil } from 'lucide-react'
+import { CalendarPlus, Check, Pencil } from './BrandIcons.tsx'
 import { mileage, taskInfo, uid, type Task } from '../shared/model.ts'
 import { calendar, fmt, money, showDate, useApp } from './context.ts'
 import { Actions, Field, Notes, number, read } from './EntryForm.tsx'

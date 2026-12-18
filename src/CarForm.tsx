@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Camera, X } from 'lucide-react'
+import { Camera, X } from './BrandIcons.tsx'
 import { conditions, demoId, uid, type Car, type Entry } from '../shared/model.ts'
 import { useApp } from './context.ts'
 import { Field, Actions, Notes, number, read } from './EntryForm.tsx'

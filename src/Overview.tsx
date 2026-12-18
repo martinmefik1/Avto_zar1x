@@ -10,7 +10,7 @@ import {
   Wallet,
   Camera,
   Info,
-} from 'lucide-react'
+} from './BrandIcons.tsx'
 import {
   average,
   demoId,

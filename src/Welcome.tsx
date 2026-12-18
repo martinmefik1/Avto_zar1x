@@ -8,7 +8,7 @@ import {
   ClipboardCheck,
   UsersRound,
   MapPinned,
-} from 'lucide-react'
+} from './BrandIcons.tsx'
 import { useApp } from './context.ts'
 
 export const logoPath = 'M10 1h37l-4 8-24 16h20l-4 8H1l4-8L29 9H6zM6 13h13l-9 6H3z'

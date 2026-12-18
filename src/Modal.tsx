@@ -1,6 +1,6 @@
 import { Cookies } from './Preferences.tsx'
 import { useEffect, useRef, type ReactNode } from 'react'
-import { ArrowRight, Bell, CarFront, Check, ChevronRight, Gauge, Pencil, Plus, X } from 'lucide-react'
+import { ArrowRight, Bell, CarFront, Check, ChevronRight, Gauge, Pencil, Plus, X } from './BrandIcons.tsx'
 import { average, conditions, demoId, mileage, mileageHistory, recent, schedule, tanks } from '../shared/model.ts'
 import { fmt, showDate, useApp, type Popup } from './context.ts'
 import { EntryForm } from './EntryForm.tsx'

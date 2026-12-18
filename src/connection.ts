@@ -14,13 +14,13 @@ async function health():Promise<Health>{
     return data
   }finally{clearTimeout(timer)}
 }
-export async function maintenanceStatus(signal:AbortSignal):Promise<boolean>{
-  try{return (await health()).active}catch{
+export async function maintenanceStatus(signal:AbortSignal):Promise<Health>{
+  try{return await health()}catch{
     const response=await fetch(cloudUrl+'/rest/v1/rpc/autozar1x_maintenance_status',{method:'POST',headers:{apikey:publishableKey,'Content-Type':'application/json'},body:'{}',cache:'no-store',credentials:'omit',signal})
     if(!response.ok)throw Error('status')
     const active:unknown=await response.json()
     if(typeof active!=='boolean')throw Error('status')
-    return active
+    return {active,result:'retry'}
   }
 }
 export async function allowed(){

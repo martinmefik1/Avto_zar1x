@@ -1,5 +1,5 @@
 import { Contacts, SupportLink } from './Support.tsx'
-import { ScanLine } from 'lucide-react'
+import { ScanLine } from './BrandIcons.tsx'
 import { SettingsRows, legal } from './Preferences.tsx'
 import { mediaRoot, pagesBuild, closedBeta } from './runtime.ts'
 import { useEffect, useState, type FormEvent } from 'react'
@@ -15,7 +15,7 @@ import {
   Ticket,
   Trash2,
   RefreshCw,
-} from 'lucide-react'
+} from './BrandIcons.tsx'
 import { labelPlan, paidTier, TierIcon } from './Tier.tsx'
 import { demoId, garageSchema, planLimits, planPrice, planFor, type Snapshot } from '../shared/model.ts'
 import { type Forecast, forecast, journalCSV } from '../server/report.ts'
