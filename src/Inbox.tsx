@@ -1,44 +1,39 @@
 import { Verified } from './Driver.tsx'
 import { SupportIdentity } from './Support.tsx'
-import { useEffect, useRef, useState } from 'react'
-import { BellRing, UsersRound, X, Gem, Sparkles } from './BrandIcons.tsx'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
+import { BellRing, UsersRound, X, Gem, ShieldAlert } from './BrandIcons.tsx'
 import { useApp } from './context.ts'
 import { schedule, demoId, shift, type Garage } from '../shared/model.ts'
 import { pagesBuild, mediaRoot } from './runtime.ts'
 type Activation = {tier:'lite'|'go'|'pro';minutes:number;untilMs:number;source:string}
-type Notice = { id: number; message: string; created_at: string; seen: boolean; preview?:string|null; activation?:Activation|null }
+type Notice = { id: number; message: string; created_at: string; seen: boolean; preview?:string|null; activation?:Activation|null; priority?:string; urgent?:boolean }
 const isActivation=(n:Notice):n is Notice & {activation:Activation}=>!!n.activation&&['lite','go','pro'].includes(n.activation.tier)&&Number.isSafeInteger(n.activation.minutes)&&n.activation.minutes>=0&&Number.isSafeInteger(n.activation.untilMs)
 const tierName=(t:Activation['tier'])=>({lite:'Лайт',go:'Go',pro:'Pro'})[t]
 function grantTerm(minutes:number){if(minutes===0)return 'Бессрочно';const d=Math.floor(minutes/1440),h=Math.floor(minutes%1440/60),m=minutes%60;return [d?d+' дн.':'',h?h+' ч.':'',m?m+' мин.':''].filter(Boolean).join(' ')}
 function endDate(ms:number){return ms>=8640000000000000?'Без ограничения срока':new Date(ms).toLocaleString('ru-RU',{dateStyle:'long',timeStyle:'short',timeZone:'Europe/Moscow'})+' МСК'}
-export function ActivationAlert({notice,close}:{notice:Notice & {activation:Activation};close:()=>void}){
- const ref=useRef<HTMLDialogElement>(null);const a=notice.activation
- useEffect(()=>{const d=ref.current;if(!d)return;d.showModal();return()=>{if(d.open)d.close()}},[])
- return <dialog ref={ref} className="support-alert az-activation-alert" aria-labelledby="az-activation-title" onCancel={e=>{e.preventDefault();close()}}><div className="support-alert-body"><div className="support-alert-head"><span className={'az-activation-symbol az-grant-'+a.tier}><Gem size={42} strokeWidth={1.3}/><Sparkles className="az-grant-spark" size={17} strokeWidth={1.5}/></span><button autoFocus className="close" onClick={close} aria-label="Закрыть"><X size={20}/></button></div><small className="az-grant-kicker">AUTOZAR1X · ПОДПИСКА</small><h2 id="az-activation-title">Подписка успешно активирована!</h2><p className="az-grant-description">Вам доступны возможности тарифа {tierName(a.tier)}.</p><dl className="az-grant-details"><div><dt>Тариф</dt><dd>{tierName(a.tier)}</dd></div><div><dt>Выданный срок</dt><dd>{grantTerm(a.minutes)}</dd></div><div><dt>Действует до</dt><dd>{endDate(a.untilMs)}</dd></div><div><dt>Источник</dt><dd>{a.source==='Подписка от администратора'?'Активация от поддержки проекта':a.source}</dd></div></dl><button className="btn primary full" onClick={close}>Отлично!</button></div></dialog>
-}
 const supportPrefix = 'Поддержка AutoZar1x · '
 const isSupport = (notice: Notice) => notice.message.startsWith(supportPrefix)
 const supportText = (notice: Notice) => notice.message.slice(supportPrefix.length)
+export const isChatReply=(notice:Notice)=>/^Поддержка AutoZar1x · Новый ответ в чате поддержки/i.test(notice.message)
+const urgentNotice=(n:Notice)=>n.urgent===true||['high','critical','urgent'].includes(n.priority||'')||/^(?:Поддержка AutoZar1x · )?(?:Срочно|Критическое|Аккаунт заблокирован|Обнаружен подозрительный вход)/i.test(n.message)
 const noticeTitle=(notice:Notice)=>isSupport(notice)?'Сообщение от поддержки':/^Новое сообщение от @/i.test(notice.message)?'Новое личное сообщение':/прокомментировал/i.test(notice.message)?'Новый комментарий':/модераци|публикаци/i.test(notice.message)?'Событие публикации':/вход|устройств|парол|безопасност/i.test(notice.message)?'Безопасность аккаунта':/подписк|промокод|тариф/i.test(notice.message)?'Событие подписки':'Уведомление AutoZar1x'
-export function SupportAlert({ notice, close, view }: { notice: Notice; close: () => void; view: () => void }) {
-  const ref = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
-    const dialog = ref.current
-    if (!dialog) return
-    dialog.showModal()
-    return () => { if (dialog.open) dialog.close() }
-  }, [])
-  return <dialog ref={ref} className="support-alert" aria-labelledby="support-alert-title" onCancel={e => { e.preventDefault(); close() }}>
-    <div className="support-alert-body">
-      <div className="support-alert-head">{isSupport(notice)?<SupportIdentity compact/>:<span className="az-event-symbol"><BellRing size={30}/></span>}<button autoFocus className="close" onClick={close} aria-label="Закрыть"><X size={20} /></button></div>
-      <h2 id="support-alert-title">{noticeTitle(notice)}</h2>
-      {isSupport(notice)&&<small className="az-verified-sender"><Verified size={18}/> Официальная поддержка AutoZar1x</small>}
-      <p className="az-event-message" translate="no">{isSupport(notice)?supportText(notice):notice.message}{notice.preview&&<><br/><br/>{notice.preview}</>}</p>
-      <small>{new Date(notice.created_at).toLocaleString('ru-RU')}</small>
-      <button className="btn full support-alert-action" onClick={view}>{/^Новое сообщение от @/i.test(notice.message)?'Открыть сообщения':/^Поддержка AutoZar1x · Новый ответ в чате поддержки/i.test(notice.message)?'Открыть чат':'Открыть уведомления'}</button>
-      <button className="text-button center" onClick={close}>Закрыть</button>
-    </div>
-  </dialog>
+function useDismissNotice(close:()=>void,urgent:boolean,id:number){
+ const ref=useRef(close);ref.current=close
+ useEffect(()=>{if(urgent)return;const t=window.setTimeout(()=>ref.current(),7500);return()=>clearTimeout(t)},[urgent,id])
+}
+export function NoticeOverlay({children,layer}:{children:ReactNode;layer?:string}){
+ const ref=useRef<HTMLDivElement>(null)
+ useEffect(()=>{const el=ref.current;if(!el)return;const frame=requestAnimationFrame(()=>{try{if(typeof el.showPopover==='function'){if(el.matches(':popover-open'))el.hidePopover();el.showPopover()}}catch{}});return()=>{cancelAnimationFrame(frame);try{if(el.matches(':popover-open'))el.hidePopover()}catch{}}},[layer])
+ return createPortal(<div ref={ref} popover="manual" className="az-notice-overlay" aria-label="Уведомления">{children}</div>,document.body)
+}
+export function ActivationAlert({notice,close}:{notice:Notice & {activation:Activation};close:()=>void}){
+ const a=notice.activation;useDismissNotice(close,false,notice.id)
+ return <article className="az-notice-card activation" role="status"><span className="az-notice-icon"><Gem size={24}/></span><div className="az-notice-text"><strong>Подписка {tierName(a.tier)} активирована</strong><small>{grantTerm(a.minutes)} · {endDate(a.untilMs)}</small></div><button className="az-notice-close" onClick={close} aria-label="Закрыть"><X size={18}/></button></article>
+}
+export function SupportAlert({notice,close,view}:{notice:Notice;close:()=>void;view:()=>void}){
+ const urgent=urgentNotice(notice);useDismissNotice(close,urgent,notice.id)
+ return <article className={'az-notice-card'+(urgent?' urgent':'')} role={urgent?'alert':'status'}><span className="az-notice-icon">{urgent?<ShieldAlert size={24}/>:isSupport(notice)?<SupportIdentity compact/>:<BellRing size={24}/>}</span><button className="az-notice-text" onClick={view}><strong>{urgent?'Срочно · ':''}{noticeTitle(notice)}</strong><small>{isSupport(notice)?supportText(notice):notice.message}</small>{notice.preview&&<small>{notice.preview}</small>}<span>{isChatReply(notice)?'Открыть чат':/^Новое сообщение от @/i.test(notice.message)?'Открыть сообщения':'Подробнее'}</span></button><button className="az-notice-close" onClick={close} aria-label="Закрыть"><X size={18}/></button></article>
 }
 const list = async (before?: number) =>
   (await (await import('./cloud.ts')).social<{ items: Notice[] }>('inbox', { before })).items
@@ -69,12 +64,14 @@ function alertOnDevice(id: string, tag: string, body: string, title = 'AutoZar1x
     /* Mobile browsers can require an installed web app. The inbox always works. */
   }
 }
-export function useUnread() {
+export function useUnread(suppressChat=false) {
   const { user, garage, day } = useApp()
   const id = pagesBuild ? user?.id : null
   const [unread, set] = useState(false)
   const [supportUnread, setSupportUnread] = useState(false)
   const [queue, setQueue] = useState<Notice[]>([])
+  const suppressed=useRef(suppressChat);suppressed.current=suppressChat
+  useEffect(()=>{if(suppressChat)setQueue(old=>old.filter(n=>!isChatReply(n)))},[suppressChat])
   const [queueOwner,setQueueOwner]=useState<string|null>(null)
   useEffect(() => {
     setQueue([])
@@ -102,10 +99,9 @@ export function useUnread() {
         watermark=Math.max(watermark,max)
         localStorage.setItem(marker,String(watermark))
         if(!fresh.length)return
-        const display=fresh.filter(i=>!isActivation(i)||i.activation.untilMs>Date.now())
+        const display=fresh.filter(i=>(!isActivation(i)||i.activation.untilMs>Date.now())&&!(suppressed.current&&isChatReply(i)))
         if(display.length)setQueue(old=>[...old,...display.filter(i=>!old.some(x=>x.id===i.id))])
-        const item=fresh.at(-1)!
-        alertOnDevice(id,'az-event-'+item.id,isSupport(item)?supportText(item):item.message,isSupport(item)?'Сообщение от поддержки':'AutoZar1x · Событие аккаунта')
+        // The foreground already shows a non-blocking notice; background web push is independent.
       } catch {
         /* retry on next refresh */
       }
@@ -144,8 +140,9 @@ export function useUnread() {
     if (id && localStorage.getItem('az-notify-' + id) === 'push')
       void import('./cloud.ts').then(c => c.pushSwitch(true)).catch(() => {})
   }, [id])
-  const first=queueOwner===id?queue[0]:undefined
-  return { unread, supportUnread, support: first&&!isActivation(first)?first:undefined, activation:first&&isActivation(first)?first:undefined, dismissSupport: () => setQueue(old => old.slice(1)) }
+  const items=queueOwner===id?queue.filter(n=>!(suppressChat&&isChatReply(n))):[]
+  const notices=[...items.filter(urgentNotice),...items.filter(n=>!urgentNotice(n)).slice(0,2)]
+  return { unread, supportUnread, notices, isActivation, dismissSupport: (noticeId:number) => setQueue(old=>old.filter(n=>n.id!==noticeId)) }
 }
 export function Inbox() {
   const { user, toast, open, garage } = useApp()

@@ -26,12 +26,16 @@ import {
   X,
   Star,
   Send,
+  ScanLine,
+  Plus,
+  CarFront,
 } from './BrandIcons.tsx'
-import { useApp, type Popup } from './context.ts'
+import { useApp, type Popup, type SupportCategory } from './context.ts'
 import type { Plan } from '../shared/model.ts'
 import { mediaRoot, pagesBuild } from './runtime.ts'
 import { Contacts } from './Support.tsx'
 import { Field } from './EntryForm.tsx'
+import { SupportReset } from './Account.tsx'
 
 const consent = 'az-cookies-v1'
 function readPref(name: string) {
@@ -138,6 +142,7 @@ const settings = [
   ['language', 'Язык', Globe2, '#119dcc'],
   ['backup', 'Данные и резервные копии', HardDrive, '#6582d6'],
   ['support', 'Поддержка', Headphones, '#4698db'],
+  ['organization', 'Об организации', CarFront, '#739b8d'],
   ['legal', 'Документы и cookie', FileText, '#6f7a94'],
 ] as const
 export function SettingsRows() {
@@ -216,10 +221,15 @@ export function Choices({ language = false }: { language?: boolean }) {
     </div>
   )
 }
+export function Organization(){
+ return <section className="az-org stack"><div className="az-org-identity"><img src={mediaRoot+'icon.svg'} width="76" height="76" alt="Логотип AutoZar1x"/><div><h2>AutoZar1x</h2><p>Автомобильный сервис и сообщество</p></div></div><dl className="az-org-details"><div><dt>Исполнитель и оператор сервиса</dt><dd>Шевченко Андрей Евгеньевич</dd></div><div><dt>Правовой статус</dt><dd>Плательщик налога на профессиональный доход (самозанятый)</dd></div><div><dt>ИНН</dt><dd>500124268460</dd></div><div><dt>Адрес для обращений</dt><dd>Россия, Московская область, г. Балашиха, ул. Свердлова, д. 38</dd></div><div><dt>Электронная почта</dt><dd><a href="mailto:autozar1x.support@gmail.com">autozar1x.support@gmail.com</a></dd></div><div><dt>Официальный сайт</dt><dd><a href="https://autozar1x.ru">autozar1x.ru</a></dd></div></dl><div className="settings-sections"><a href={legal('offer')} target="_blank" rel="noreferrer"><FileText size={19}/> Публичная оферта <ChevronRight size={16}/></a><a href={legal('privacy')} target="_blank" rel="noreferrer"><ShieldCheck size={19}/> Политика обработки данных <ChevronRight size={16}/></a></div></section>
+}
 export function Docs() {
+  const {open}=useApp()
   return (
     <div className="stack">
       <div className="settings-sections">
+        <button onClick={()=>open({type:'organization'})}><CarFront size={19}/> Об организации <ChevronRight size={16}/></button>
         {(
           [
             ['offer', 'Публичная оферта'],
@@ -266,7 +276,10 @@ export function Docs() {
 }
 type SupportTicket={ticket:string;case_code:string;kind:string;state:string;created_at:string;closed_at?:string;rating?:number;web?:boolean}
 type SupportMessage={id:number;direction:'customer'|'operator';body:string;created_at:string}
-function MySupportCases(){
+function MySupportCases({initialCategory,onReset}:{initialCategory?:SupportCategory;onReset:()=>void}){
+  const [category,setCategory]=useState<Exclude<SupportCategory,'reset'>|''>(initialCategory==='support'||initialCategory==='vag'?initialCategory:'')
+  const [creating,setCreating]=useState(!!initialCategory)
+  const [ratingDraft,setRatingDraft]=useState('')
   const [tickets,setTickets]=useState<SupportTicket[]>([])
   const [availability,setAvailability]=useState('')
   const [selected,setSelected]=useState('')
@@ -286,7 +299,7 @@ function MySupportCases(){
   const finishedCount=tickets.length-activeCount
   const visible=tickets.filter(t=>filter==='all'||(filter==='active'?activeTicket(t):!activeTicket(t)))
   const current=tickets.find(t=>t.ticket===selected)
-  const activeWeb=tickets.find(t=>t.web&&activeTicket(t))
+  const matching=tickets.find(t=>t.web&&activeTicket(t)&&t.kind===category)
   const liveChat=!!current?.web&&activeTicket(current)
   useEffect(()=>{
     let active=true,running=false
@@ -323,25 +336,25 @@ function MySupportCases(){
     const timer=window.setInterval(()=>{if(!document.hidden)void load()},3000)
     return()=>{active=false;clearInterval(timer)}
   },[selected,refresh])
-  useEffect(()=>{setMessages([]);setDraft('');nonce.current=null},[selected])
+  useEffect(()=>{setMessages([]);setDraft('');setRatingDraft('');nonce.current=null},[selected])
   useEffect(()=>{const el=threadRef.current;if(el&&el.scrollHeight-el.scrollTop-el.clientHeight<200)el.scrollTop=el.scrollHeight},[messages])
   const sendMessage=async()=>{
     const body=draft.trim()
     if(!body||busy)return
-    const target=liveChat?selected:activeWeb?.ticket||''
+    const target=liveChat?selected:matching?.ticket||''
     if(!nonce.current||nonce.current.text!==body||nonce.current.ticket!==target)nonce.current={text:body,ticket:target,id:crypto.randomUUID()}
     setBusy(true);setError('')
     try{
       const c=await import('./cloud.ts')
-      const r=await c.supportCenter<{ticket:string}>('send',{text:body,nonce:nonce.current.id,...(target?{ticket:target}:{})})
-      setDraft('');nonce.current=null;setFilter('all');setSelected(r.ticket);setRefresh(x=>x+1)
+      const r=await c.supportCenter<{ticket:string}>('send',{text:body,kind:category||'support',nonce:nonce.current.id,...(target?{ticket:target}:{})})
+      setDraft('');nonce.current=null;setCreating(false);setFilter('all');setSelected(r.ticket);setRefresh(x=>x+1)
       window.setTimeout(()=>{const el=threadRef.current;if(el)el.scrollTop=el.scrollHeight},200)
     }catch(e){setError(e instanceof Error?e.message:'Не удалось отправить сообщение. Попробуйте ещё раз.')}
     finally{setBusy(false)}
   }
   const composer=(first=false)=><form className={'az-web-compose'+(first?' first':'')} onSubmit={e=>{e.preventDefault();void sendMessage()}}>
-    <label className="az-web-input-label" htmlFor="az-support-message">{first?'Опишите вашу проблему':'Ваше сообщение'}</label>
-    <textarea id="az-support-message" value={draft} maxLength={3200} rows={first?3:2} placeholder={first?'Чем можем помочь?':'Напишите сообщение…'} onChange={e=>setDraft(e.target.value)} disabled={busy}/>
+    <label className="az-web-input-label" htmlFor="az-support-message">{first?(category==='vag'?'Марка, модель, год и симптомы':'Опишите вашу проблему'):'Ваше сообщение'}</label>
+    <textarea id="az-support-message" value={draft} maxLength={3200} rows={first?3:2} placeholder={first?(category==='vag'?'Например: Škoda Octavia, 2016, проверка DSG':'Чем можем помочь?'):'Напишите сообщение…'} onChange={e=>setDraft(e.target.value)} disabled={busy}/>
     <div className="az-web-compose-actions"><small>{draft.length}/3200</small><button className="btn primary" type="submit" disabled={busy||!draft.trim()}><Send size={18}/>{busy?'Отправляем…':'Отправить'}</button></div>
   </form>
   const rate=async(ticket:string,rating:number)=>{
@@ -351,7 +364,7 @@ function MySupportCases(){
     finally{setBusy(false)}
   }
   const status=(s:string)=>s==='pending'?'Ожидает специалиста':s==='accepted'?'В работе':s==='closed'?'Завершено':'Отклонено'
-  const subject=(t:SupportTicket)=>t.kind==='vag'?'Ремонт и диагностика':t.kind==='pass'?'Восстановление доступа':'Поддержка AutoZar1x'
+  const subject=(t:SupportTicket)=>t.kind==='vag'?'Ремонт и диагностика':t.kind==='reset'?'Восстановление доступа':'Поддержка AutoZar1x'
   const changeFilter=(value:typeof filter)=>{setFilter(value);setSelected('')}
   return <section className="az-support-center az-desk-v2">
     <div className="az-desk-heading"><div className="az-desk-title"><span className="az-desk-title-icon"><Headphones size={24}/></span><div><h3>Мои обращения</h3><small>Центр поддержки AutoZar1x</small></div></div><span className={'az-desk-status '+(availability==='online'?'online':'')}><i/>{availability==='online'?'Онлайн':availability==='break'?'Перерыв':availability==='offline'?'Офлайн':'Проверка…'}</span></div>
@@ -359,40 +372,43 @@ function MySupportCases(){
       <div><span className="az-desk-stat-icon active"><Clock3 size={18}/></span><div><small>Активные</small><strong>{loading?'—':activeCount}</strong></div></div>
       <div><span className="az-desk-stat-icon done"><CheckCircle2 size={18}/></span><div><small>Завершённые</small><strong>{loading?'—':finishedCount}</strong></div></div>
     </div>
-    {!liveChat&&<div className="az-desk-create">
-      <div><strong>{activeWeb?'Ваш диалог открыт':'Напишите нам'}</strong><p>{activeWeb?'Продолжите переписку со специалистом прямо здесь.':'Опишите вопрос — специалист получит сообщение и ответит в этом чате.'}</p></div>
-      {loading?<small>Проверяем наличие активных диалогов…</small>:activeWeb?<button className="btn primary full" onClick={()=>{setFilter('all');setSelected(activeWeb.ticket)}}><MessageCircle size={19}/> Открыть чат</button>:composer(true)}
-    </div>}
+    <div className="az-desk-create">
+      {!creating?<button className="btn primary full" disabled={loading||busy} onClick={()=>{setSelected('');setCategory('');setCreating(true)}}><Plus size={19}/> Создать обращение</button>:<>
+      <div className="az-category-heading"><strong>{category?'Новое обращение':'Выберите категорию'}</strong><button className="az-desk-refresh" aria-label="Отменить создание" onClick={()=>{setCreating(false);setCategory('');setDraft('')}}><X size={18}/></button></div>
+      {!category?<div className="az-support-categories">{([{id:'support',name:'Обычное обращение',hint:'Вопросы по сайту и аккаунту',Icon:MessageCircle},{id:'reset',name:'Сброс пароля',hint:'Защищённое восстановление доступа',Icon:KeyRound},{id:'vag',name:'Запись на диагностику',hint:'Volkswagen, Audi, Škoda, SEAT',Icon:ScanLine}] as const).map(item=><button key={item.id} className={'az-support-category '+item.id} onClick={()=>{if(item.id==='reset')onReset();else setCategory(item.id)}}><span><item.Icon size={23}/></span><div><strong>{item.name}</strong><small>{item.hint}</small></div><ChevronRight size={17}/></button>)}</div>:<><button className="text-button" onClick={()=>{setCategory('');setDraft('')}}>‹ Изменить категорию · {category==='vag'?'Диагностика':'Обычное обращение'}</button>{matching?<button className="btn primary full" onClick={()=>{setCreating(false);setFilter('all');setSelected(matching.ticket)}}><MessageCircle size={19}/> Продолжить активный диалог</button>:composer(true)}</>}
+      </>}
+    </div>
     {error&&<p role="alert" className="az-desk-error">{error}</p>}
     <div className="az-desk-toolbar"><strong>История обращений</strong><button className="az-desk-refresh" aria-label="Обновить обращения" title="Обновить" onClick={()=>setRefresh(x=>x+1)}><RefreshCw size={17}/></button></div>
     <div className="az-desk-filters" aria-label="Фильтр обращений">
       {([{key:'all',label:'Все'},{key:'active',label:'Активные'},{key:'closed',label:'Завершённые'}] as const).map(item=><button key={item.key} aria-pressed={filter===item.key} onClick={()=>changeFilter(item.key)}>{item.label}</button>)}
     </div>
-    {loading?<div className="az-desk-empty" role="status"><RefreshCw size={24}/><strong>Загружаем историю…</strong></div>:!visible.length?<div className="az-desk-empty"><span><Inbox size={27}/></span><strong>{filter==='all'?'Обращений пока нет':filter==='active'?'Нет активных обращений':'Нет завершённых обращений'}</strong><p>{filter==='all'?'Ваши диалоги с поддержкой будут появляться здесь.':'Выберите другой фильтр, чтобы посмотреть историю.'}</p></div>:<div className="az-desk-list">{visible.map(t=><button key={t.ticket} className="az-desk-ticket" aria-expanded={selected===t.ticket} onClick={()=>setSelected(selected===t.ticket?'':t.ticket)}><span className={'az-desk-ticket-icon '+(activeTicket(t)?'active':'done')}>{activeTicket(t)?<MessageCircle size={19}/>:<CheckCircle2 size={19}/>}</span><span className="az-desk-ticket-info"><strong>{subject(t)}</strong><small>{t.web?'Чат на сайте':'История'} · {new Date(t.created_at).toLocaleDateString('ru-RU')}</small></span><b className={'az-desk-ticket-state state-'+t.state}>{status(t.state)}</b><ChevronRight size={16} className="az-desk-ticket-chevron"/></button>)}</div>}
+    {loading?<div className="az-desk-empty" role="status"><RefreshCw size={24}/><strong>Загружаем историю…</strong></div>:!visible.length?<div className="az-desk-empty"><span><Inbox size={27}/></span><strong>{filter==='all'?'Обращений пока нет':filter==='active'?'Нет активных обращений':'Нет завершённых обращений'}</strong><p>{filter==='all'?'Ваши диалоги с поддержкой будут появляться здесь.':'Выберите другой фильтр, чтобы посмотреть историю.'}</p></div>:<div className="az-desk-list">{visible.map(t=><button key={t.ticket} className="az-desk-ticket" aria-expanded={selected===t.ticket} onClick={()=>{setCreating(false);setCategory('');setSelected(selected===t.ticket?'':t.ticket)}}><span className={'az-desk-ticket-icon '+(activeTicket(t)?'active':'done')}>{activeTicket(t)?<MessageCircle size={19}/>:<CheckCircle2 size={19}/>}</span><span className="az-desk-ticket-info"><strong>{subject(t)}</strong><small>{t.web?'Чат на сайте':'История'} · {new Date(t.created_at).toLocaleDateString('ru-RU')}</small></span><b className={'az-desk-ticket-state state-'+t.state}>{status(t.state)}</b><ChevronRight size={16} className="az-desk-ticket-chevron"/></button>)}</div>}
     {current&&<div className="az-desk-thread">
       <div className="az-desk-thread-head"><div><strong>{subject(current)}</strong><small>{status(current.state)}</small></div><button className="az-desk-refresh" aria-label="Закрыть переписку" onClick={()=>setSelected('')}><X size={17}/></button></div>
       <div className="az-desk-messages" ref={threadRef} aria-label="Переписка с поддержкой">
         {historyLoading?<small>Загружаем переписку…</small>:historyError?<p role="alert" className="az-desk-error">{historyError}</p>:messages.length?messages.map(m=><div key={m.id} className={'az-desk-message '+(m.direction==='customer'?'customer':'operator')}><small>{m.direction==='customer'?'Вы':'Официальная поддержка'}</small><p>{m.body}</p><time>{new Date(m.created_at).toLocaleString('ru-RU')}</time></div>):<small>Сообщений пока нет.</small>}
       </div>
-      {current.state==='closed'&&(current.rating?<div className="az-desk-rated"><Star size={19} fill="currentColor"/> Ваша оценка: {current.rating} из 5</div>:<div className="az-desk-rating"><strong>Как прошёл диалог?</strong><small>Оцените работу специалиста</small><div>{[1,2,3,4,5].map(n=><button key={n} disabled={busy} onClick={()=>void rate(current.ticket,n)} aria-label={'Оценить на '+n+' из 5'}><Star size={14}/> {n}</button>)}</div></div>)}
+      {current.state==='closed'&&(current.rating?<div className="az-desk-rated"><Star size={19} fill="currentColor"/> Ваша оценка: {current.rating} из 5</div>:<div className="az-desk-rating"><strong>Как прошёл диалог?</strong><small>Напишите одну цифру от 1 до 5</small><form className="az-rating-input" onSubmit={e=>{e.preventDefault();if(/^[1-5]$/.test(ratingDraft))void rate(current.ticket,Number(ratingDraft))}}><input aria-label="Оценка от 1 до 5" inputMode="numeric" maxLength={1} placeholder="1–5" value={ratingDraft} onChange={e=>setRatingDraft(e.target.value.replace(/[^1-5]/g,''))}/><button type="submit" className="btn primary" disabled={busy||!ratingDraft}><Send size={16}/> Отправить</button></form></div>)}
       {liveChat?composer():activeTicket(current)&&<small className="az-desk-continue"><MessageCircle size={15}/> Это прежний диалог в Telegram. Новые обращения доступны в чате сайта.</small>}
     </div>}
   </section>
 }
-export function SupportPage({ full = false }: { full?: boolean }) {
+export function SupportPage({full=false,initialCategory}:{full?:boolean;initialCategory?:SupportCategory}) {
   const { open, user } = useApp()
+  const [resetMode,setResetMode]=useState(initialCategory==='reset')
+  if(resetMode)return <div className="az-support-recovery"><button className="text-button" onClick={()=>setResetMode(false)}>‹ Все обращения</button><SupportReset/></div>
   return (
     <div className={'support-screen stack' + (full ? ' full-support' : '')}>
-      <div className="support-feature">
+      <div className="az-support-sidebar"><div className="support-feature">
         <SupportIdentity/>
         <h2>Официальная поддержка AutoZar1x</h2>
         <SupportWarning/>
         <p>Напишите в чат на сайте. Для вопроса по оплате укажите дату и тариф. Ответы специалиста и история сохраняются в личном кабинете.</p>
         <Contacts chat={false}/>
         {pagesBuild&&!user&&<button className="btn primary full" onClick={()=>open({type:'auth'})}><MessageCircle size={18}/> Войти и написать в чат</button>}
-        {pagesBuild&&<button className="btn secondary full" onClick={()=>open({type:'supportReset'})}><KeyRound size={18}/> Сбросить пароль через поддержку</button>}
+        {pagesBuild&&<button className="btn secondary full" onClick={()=>setResetMode(true)}><KeyRound size={18}/> Сбросить пароль через поддержку</button>}
       </div>
-      {pagesBuild&&user&&<MySupportCases key={user.id}/>}
       <div className="faq">
         <h3>Частые вопросы</h3>
         {[
@@ -426,9 +442,8 @@ export function SupportPage({ full = false }: { full?: boolean }) {
           Документы и cookie <ChevronRight size={17} />
         </button>
       </div>
-      <small>
-        Не отправляйте пароли, данные карты, кодовые слова и резервные коды. ИНН 500124268460
-      </small>
+      <small>Не отправляйте пароли, данные карты, кодовые слова и резервные коды.</small></div>
+      {pagesBuild&&user&&<MySupportCases key={user.id} initialCategory={initialCategory} onReset={()=>setResetMode(true)}/>}
     </div>
   )
 }
@@ -686,7 +701,7 @@ export function Security({ devices = false }: { devices?: boolean }) {
         Для восстановления забытого пароля выйдите из аккаунта и выберите «Забыли пароль?». Если потеряли
         оба способа восстановления, напишите в поддержку.
       </p>
-      {pagesBuild&&<button className="btn secondary full" onClick={()=>open({type:'supportReset'})}><KeyRound size={18}/> Сбросить пароль через поддержку</button>}
+      {pagesBuild&&<button className="btn secondary full" onClick={()=>open({type:'support',category:'reset'})}><KeyRound size={18}/> Сбросить пароль через поддержку</button>}
       <button className="text-button" onClick={() => open({ type: 'support' })}>
         Связаться с поддержкой
       </button>

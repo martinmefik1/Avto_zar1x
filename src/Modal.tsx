@@ -8,7 +8,7 @@ import { CarForm } from './CarForm.tsx'
 import { TaskDetails, TaskForm } from './Tasks.tsx'
 import { Empty, Row, TaskRow } from './components.tsx'
 import { DriverForm } from './Driver.tsx'
-import { Security, Privacy, Docs, SupportPage, Choices } from './Preferences.tsx'
+import { Security, Privacy, Docs, SupportPage, Choices, Organization } from './Preferences.tsx'
 import { Auth, Pro, Profile, Report, Recovery, Backups, SupportReset } from './Account.tsx'
 import { Estimate } from './Estimate.tsx'
 import { Help } from './Support.tsx'
@@ -24,15 +24,17 @@ function content(m: Popup): [string, ReactNode] {
     case 'privacy':
       return ['Конфиденциальность', <Privacy />]
     case 'support':
-      return ['Поддержка', <SupportPage />]
+      return ['Поддержка', <SupportPage initialCategory={m.category}/>]
     case 'supportReset':
-      return ['Сброс пароля', <SupportReset />]
+      return ['Поддержка · восстановление доступа', <SupportReset />]
     case 'language':
       return ['Язык', <Choices language />]
     case 'appearance':
       return ['Оформление', <Choices />]
     case 'backup':
       return ['Данные и резервные копии', <Backups />]
+    case 'organization':
+      return ['Об организации', <Organization />]
     case 'legal':
       return ['Документы и cookie', <Docs />]
     case 'estimate':

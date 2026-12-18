@@ -30,14 +30,16 @@ export const pages = {
   socialSupport: 'Поддержка',
 }
 export type Page = keyof typeof pages
+export type SupportCategory = 'support'|'reset'|'vag'
 export type Popup =
+  | {type:'support';category?:SupportCategory}
   | {
       type:
         | 'community'
         | 'security'
         | 'privacy'
-        | 'support'
         | 'supportReset'
+        | 'organization'
         | 'legal'
         | 'devices'
         | 'backup'

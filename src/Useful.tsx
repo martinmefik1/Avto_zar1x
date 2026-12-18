@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import {
+import { CreatorMark, 
   Fuel,
   ArrowUpRight,
   ScanLine,
@@ -14,8 +14,8 @@ import {
   MapPin,
   Trash2,
   Check,
-} from './BrandIcons.tsx'
-import { fmt, money } from './context.ts'
+ } from './BrandIcons.tsx'
+import { fmt, money, useApp } from './context.ts'
 import { mediaRoot, pagesBuild } from './runtime.ts'
 type Park = { lat?: number; lon?: number; note: string; at: number; until?: number }
 const parkKey = 'az-parking-v1'
@@ -185,6 +185,7 @@ function Calc({ kind }: { kind: 'fuel' | 'time' }) {
   )
 }
 export function Useful() {
+  const {open}=useApp()
   return (
     <div className="use-grid">
       <article className="card vag">
@@ -192,21 +193,14 @@ export function Useful() {
           <div className="tool-author">
             <ScanLine size={17} />{' '}
             <a href={pagesBuild ? '#community/zar1x' : 'https://youtube.com/@zarix_pro'}>Zar1x</a>{' '}
-            <span className="owner-mark">OWNER</span>
+            <span className="owner-mark az-owner-symbol" title="Создатель AutoZar1x" aria-label="Создатель AutoZar1x"><CreatorMark size={18}/></span>
           </div>
           <h2>Диагностика VAG</h2>
           <p>
             По вопросам диагностики Volkswagen, Audi, Škoda и SEAT обращайтесь ко мне. Укажите модель,
             год и симптомы.
           </p>
-          <a
-            className="btn primary"
-            href="https://t.me/AutoZar1xAdminBot?start=vag"
-            target="_blank"
-            rel="noreferrer"
-          >
-            Написать Zar1x <ArrowUpRight size={17} />
-          </a>
+          <button type="button" className="btn primary" onClick={()=>open({type:'support',category:'vag'})}>Записаться на диагностику <ArrowUpRight size={17}/></button>
         </div>
         <img src={mediaRoot + 'vag.webp'} alt="Audi RS 6" />
       </article>

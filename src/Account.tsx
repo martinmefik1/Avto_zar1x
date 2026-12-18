@@ -1,8 +1,8 @@
-import { Contacts, SupportLink } from './Support.tsx'
-import { ScanLine } from './BrandIcons.tsx'
+import { Contacts } from './Support.tsx'
+import { CreatorMark,  ScanLine  } from './BrandIcons.tsx'
 import { SettingsRows, legal } from './Preferences.tsx'
 import { mediaRoot, pagesBuild, closedBeta } from './runtime.ts'
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useState, useRef, type FormEvent } from 'react'
 import {
   Play,
   Check,
@@ -15,6 +15,8 @@ import {
   Ticket,
   Trash2,
   RefreshCw,
+  Send,
+  KeyRound,
 } from './BrandIcons.tsx'
 import { labelPlan, paidTier, TierIcon } from './Tier.tsx'
 import { demoId, garageSchema, planLimits, planPrice, planFor, type Snapshot } from '../shared/model.ts'
@@ -284,7 +286,7 @@ export function Auth({
           {reset ? 'Вспомнил пароль' : 'Забыли пароль?'}
         </button>
       )}
-      {pagesBuild&&!register&&<button className="text-button center" onClick={()=>open({type:'supportReset'})}>Сбросить пароль через поддержку</button>}
+      {pagesBuild&&!register&&<button className="text-button center" onClick={()=>open({type:'support',category:'reset'})}>Сбросить пароль через поддержку</button>}
     </>
   )
 }
@@ -603,7 +605,7 @@ export function Pro({ tier }: { tier?: 'Lite' | 'Go' | 'Pro' }) {
             <Check size={18} />
             {user.owner ? (
               <>
-                <span className="owner-mark">OWNER</span> Бессрочный доступ
+                <span className="owner-mark az-owner-symbol" title="Создатель AutoZar1x" aria-label="Создатель AutoZar1x"><CreatorMark size={18}/></span> Бессрочный доступ
               </>
             ) : (
               <>
@@ -709,7 +711,7 @@ export function Pro({ tier }: { tier?: 'Lite' | 'Go' | 'Pro' }) {
         </div>
       )}
       <div className="stack">
-        <div className="az-subscription-support"><strong>Подписка и пробный период</strong><p>Временно для покупки подписки или получения пробного периода обращайтесь в поддержку в Telegram. Оплата по СБП в разработке.</p><SupportLink className="btn secondary full">Написать в Telegram <ArrowRight size={17}/></SupportLink></div>
+        <div className="az-subscription-support"><strong>Подписка и пробный период</strong><p>Временно для покупки подписки или получения пробного периода обращайтесь в чат поддержки на сайте. Оплата по СБП в разработке.</p><button className="btn secondary full" onClick={()=>open({type:'support',category:'support'})}>Написать в поддержку <ArrowRight size={17}/></button></div>
         {!user ? (
           <>
             <p className="hint">
@@ -777,7 +779,7 @@ export function Pro({ tier }: { tier?: 'Lite' | 'Go' | 'Pro' }) {
             ) : (
               <small>Оплата по СБП в разработке. Пока подписку можно активировать по промокоду.</small>
             )}
-            <small>Разовый платёж за {annual ? 365 : 30} дней без автопродления. ИНН 500124268460</small>
+            <small>Разовый платёж за {annual ? 365 : 30} дней без автопродления.</small>
             {(pagesBuild || user.price) && (
               <button className="text-button center" disabled={busy} onClick={() => update('check')}>
                 <RefreshCw size={15} />
@@ -853,7 +855,7 @@ export function Report() {
   )
 }
 
-type SupportResetState = {email:string;ticket:string;browser:string;expires:number;step:'verify'|'code'}
+type SupportResetState = {email:string;ticket:string;browser:string;expires:number;step:'verify'|'code';web?:boolean}
 const supportResetStorage='az-support-reset-v1'
 function restoreSupportReset():SupportResetState|null {
   try {
@@ -868,7 +870,7 @@ function randomHex(bytes:number) {
   return Array.from(crypto.getRandomValues(new Uint8Array(bytes)),n=>n.toString(16).padStart(2,'0')).join('')
 }
 export function SupportReset(){
-  const {run,busy,toast,garage,account,open}=useApp()
+  const {run,busy,toast,garage,account,open,user}=useApp()
   const [request,setRequest]=useState<SupportResetState|null>(restoreSupportReset)
   const [email,setEmail]=useState(request?.email||'')
   const [checkedCode,setCheckedCode]=useState('')
@@ -881,9 +883,19 @@ export function SupportReset(){
     }catch{}
   }
   const telegram='https://t.me/AutoZar1xAdminBot'
+  const [draft,setDraft]=useState('')
+  const [chat,setChat]=useState<{rows:{id:number;body:string;direction:string;created_at:string}[];state:string;rating?:number;code?:string}>({rows:[],state:'new'})
+  const [chatError,setChatError]=useState('')
+  const nonce=useRef<{text:string;id:string}|null>(null)
+  const chatRef=useRef<HTMLDivElement>(null)
+  const [rating,setRating]=useState('')
+  useEffect(()=>{if(!request?.web)return;let live=true,running=false;const poll=async()=>{if(running||document.hidden)return;running=true;try{const c=await import('./cloud.ts');const next=await c.supportResetChat<typeof chat>(request.email,request.ticket,request.browser,'history');if(live){setChat(next);setChatError('')}}catch(e){if(live)setChatError(e instanceof Error?e.message:'Не удалось загрузить чат')}finally{running=false}};void poll();const t=setInterval(poll,3500);return()=>{live=false;clearInterval(t)}},[request])
+  useEffect(()=>{const el=chatRef.current;if(el&&el.scrollHeight-el.scrollTop-el.clientHeight<180)el.scrollTop=el.scrollHeight},[chat.rows])
+  const sendChat=async(r:SupportResetState,body:string)=>{if(!nonce.current||nonce.current.text!==body)nonce.current={text:body,id:crypto.randomUUID()};const c=await import('./cloud.ts');await c.supportResetChat(r.email,r.ticket,r.browser,'send',{text:body,nonce:nonce.current.id});nonce.current=null;setDraft('');setChat(await c.supportResetChat<typeof chat>(r.email,r.ticket,r.browser,'history'))}
+
   return <div className="stack support-reset">
-    <div className="support-feature"><h2>Восстановление доступа</h2><p>Выберите удобный способ восстановления. Кодовое слово и код из Telegram — независимые варианты.</p><small>Если запрос был создан на старом адресе GitHub, создайте новый запрос здесь. Код привязан к браузеру и адресу сайта.</small></div>
-    <div className="auth-tabs az-reset-method"><button type="button" aria-pressed={method==='telegram'} disabled={busy} onClick={()=>{setMethod('telegram');setCheckedCode('')}}>Код из Telegram</button><button type="button" aria-pressed={method==='word'} disabled={busy} onClick={()=>{setMethod('word');setCheckedCode('')}}>Кодовое слово</button></div>
+    <div className="support-feature"><h2>Восстановление доступа</h2><p>Выберите удобный способ восстановления. Кодовое слово и защищённый чат поддержки — независимые варианты.</p><small>Одноразовый код привязан к этому браузеру и адресу сайта.</small></div>
+    <div className="auth-tabs az-reset-method"><button type="button" aria-pressed={method==='telegram'} disabled={busy} onClick={()=>{setMethod('telegram');setCheckedCode('')}}>Чат поддержки</button><button type="button" aria-pressed={method==='word'} disabled={busy} onClick={()=>{setMethod('word');setCheckedCode('')}}>Кодовое слово</button></div>
     {method==='word'?<form key="word" className="stack" onSubmit={e=>{e.preventDefault();const fd=new FormData(e.currentTarget),password=String(fd.get('password')),word=String(fd.get('word')||'').trim();if(password!==fd.get('repeat'))return toast('Пароли не совпадают.');void run(async()=>{
       const result=await (await import('./cloud.ts')).signIn(false,email.trim().toLowerCase(),password,garage,undefined,word)
       remember(null)
@@ -903,14 +915,14 @@ export function SupportReset(){
     </form>:!request ? <form className="stack" onSubmit={e=>{e.preventDefault();void run(async()=>{
       const address=email.trim().toLowerCase(), browser=randomHex(32)
       const ticket=await (await import('./cloud.ts')).supportResetCreate(address,browser)
-      const next:SupportResetState={email:address,ticket,browser,expires:Date.now()+24*60*60*1000,step:'verify'}
+      const next:SupportResetState={email:address,ticket,browser,expires:Date.now()+24*60*60*1000,step:'verify',web:true}
       remember(next)
-      window.location.assign('https://t.me/AutoZar1xAdminBot?start=reset_'+ticket)
+      await sendChat(next,draft.trim())
     })}}>
       <Field title="Электронная почта"><input type="email" value={email} onChange={e=>setEmail(e.target.value)} required maxLength={240} autoComplete="email" placeholder="name@example.com"/></Field>
-      <button className="btn primary full" disabled={busy}>Создать обращение и перейти в Telegram</button>
+      <Field title="Опишите проблему"><textarea value={draft} onChange={e=>setDraft(e.target.value)} maxLength={900} required placeholder="Что случилось с доступом?" rows={3}/></Field><button className="btn primary full" disabled={busy||!draft.trim()}><Send size={18}/> Создать обращение</button>
     </form>:<>
-      <div className="card stack az-reset-status"><b>Обращение на восстановление</b><small>Оператор задаст вопросы в Telegram. После проверки он отправит одноразовый код на 5 минут.</small><button type="button" className="btn secondary full" disabled={busy} onClick={()=>{setEmail(request.email);remember(null)}}>Создать новое обращение на восстановление</button><a className="btn secondary full" href={telegram} target="_blank" rel="noopener noreferrer">Открыть диалог в Telegram</a><small>Если в боте несколько обращений, выберите нужное в разделе «Мои обращения».</small></div>
+      {request.web?<div className="az-recovery-chat"><div className="az-desk-thread-head"><div><strong>Официальная поддержка</strong><small>{chat.state==='accepted'?'Специалист на связи':chat.state==='closed'?'Завершено':chat.state==='rejected'?'Отклонено':'Ожидает специалиста'}</small></div><KeyRound size={22}/></div><div className="az-desk-messages" ref={chatRef} aria-live="polite">{chat.rows.length?chat.rows.map(m=><div key={m.id} className={'az-desk-message '+m.direction}><small>{m.direction==='customer'?'Вы':'Поддержка'}</small><p>{m.body}</p><time>{new Date(m.created_at).toLocaleString('ru-RU')}</time></div>):<small>Опишите проблему, чтобы специалист получил обращение.</small>}</div>{chatError&&<p role="alert" className="az-desk-error">{chatError}</p>}{!['closed','rejected'].includes(chat.state)&&<form className="az-web-compose" onSubmit={e=>{e.preventDefault();if(draft.trim())void run(()=>sendChat(request,draft.trim()))}}><textarea aria-label="Сообщение поддержке" value={draft} rows={2} maxLength={1200} onChange={e=>setDraft(e.target.value)} placeholder="Напишите сообщение…" required/><div className="az-web-compose-actions"><small>{draft.length}/1200</small><button className="btn primary" disabled={busy||!draft.trim()}><Send size={17}/> Отправить</button></div></form>}{chat.state==='closed'&&!chat.rating&&<form className="az-web-compose" onSubmit={e=>{e.preventDefault();void run(async()=>{const c=await import('./cloud.ts');await c.supportResetChat(request.email,request.ticket,request.browser,'rate',{rating});setChat(old=>({...old,rating:Number(rating)}))})}}><label>Оцените поддержку цифрой от 1 до 5</label><div className="az-rating-input"><input inputMode="numeric" maxLength={1} value={rating} onChange={e=>setRating(e.target.value.replace(/[^1-5]/g,''))} placeholder="1–5"/><button className="btn primary" disabled={!rating||busy}>Отправить</button></div></form>}{chat.code&&<div className="az-web-reset-code"><strong>Одноразовый код · действует 5 минут</strong><code>{chat.code}</code><button className="btn secondary full" onClick={()=>void navigator.clipboard.writeText(chat.code||'').then(()=>toast('Код скопирован')).catch(()=>toast('Скопируйте код вручную'))}>Копировать код</button></div>}<button type="button" className="text-button" onClick={()=>{setEmail(request.email);setDraft('');setChat({rows:[],state:'new'});nonce.current=null;remember(null)}}>Создать новый запрос</button></div>:<div className="card stack az-reset-status"><b>Обращение на восстановление</b><small>Оператор задаст вопросы в Telegram. После проверки он отправит одноразовый код на 5 минут.</small><button type="button" className="btn secondary full" disabled={busy} onClick={()=>{setEmail(request.email);remember(null)}}>Создать новое обращение на восстановление</button><a className="btn secondary full" href={telegram} target="_blank" rel="noopener noreferrer">Открыть диалог в Telegram</a><small>Если в боте несколько обращений, выберите нужное в разделе «Мои обращения».</small></div>}
       {!checkedCode?<form className="stack" onSubmit={e=>{e.preventDefault();const fd=new FormData(e.currentTarget),code=String(fd.get('code')||'').toLowerCase().replace(/[-\s]/g,'');void run(async()=>{
         if(request.expires<=Date.now()){remember(null);toast('Запрос истёк. Создайте новый.');return}
         const cloud=await import('./cloud.ts')
@@ -918,7 +930,7 @@ export function SupportReset(){
         setCheckedCode(code);toast('Код принят. Придумайте новый пароль.')
       })}}>
         <h3>Введите код от поддержки</h3>
-        <Field title="Одноразовый код"><input name="code" autoComplete="one-time-code" autoCapitalize="none" spellCheck={false} required maxLength={60} placeholder="Код из Telegram"/></Field>
+        <Field title="Одноразовый код"><input name="code" autoComplete="one-time-code" autoCapitalize="none" spellCheck={false} required maxLength={60} placeholder="Код от поддержки"/></Field>
         <small>Код выдаётся оператором после проверки личности. Кодовое слово в этом варианте не требуется.</small>
         <button className="btn primary full" disabled={busy}>Проверить код</button>
       </form>:<form className="stack" onSubmit={e=>{e.preventDefault();const fd=new FormData(e.currentTarget),password=String(fd.get('password'));if(password!==fd.get('repeat'))return toast('Пароли не совпадают.');void run(async()=>{
@@ -941,6 +953,6 @@ export function SupportReset(){
       </form>}
     </>}
     <small>Никогда не сообщайте пароль, кодовое слово или резервный код даже поддержке. Старый пароль восстановить невозможно.</small>
-    <button className="text-button" onClick={()=>open({type:'auth'})}>Вернуться ко входу</button>
+    {!user&&<button className="text-button" onClick={()=>open({type:'auth'})}>Вернуться ко входу</button>}
   </div>
 }

@@ -1,5 +1,5 @@
 import { useEffect, type FormEvent, useState, useRef } from 'react'
-import { ArrowUpRight, BadgeCheck, Camera, Pencil, UserRound, UserRoundPlus, X } from './BrandIcons.tsx'
+import { ArrowUpRight, BadgeCheck, CreatorMark, DeveloperMark, VideoMark, Camera, Pencil, UserRound, UserRoundPlus, X } from './BrandIcons.tsx'
 import { reserved } from './aliases.ts'
 import { useApp } from './context.ts'
 import { Actions, Field, number, read } from './EntryForm.tsx'
@@ -52,7 +52,7 @@ export function Verified({size=20}:{size?:number}) {
  function toggle(){const a=anchor.current;if(!a)return;const r=a.getBoundingClientRect();setPos(old=>old?null:{left:Math.max(8,Math.min(innerWidth-254,r.left+r.width/2-120)),top:r.bottom+82>innerHeight?r.top-74:r.bottom+8,host:a.closest('dialog')||document.body})}
  return <span ref={anchor} role="button" tabIndex={0} className="az-verify-trigger" data-verified="true" aria-label="Официальный аккаунт AutoZar1x" aria-expanded={!!pos} onClick={e=>{e.preventDefault();e.stopPropagation();toggle()}} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();toggle()}}}><BadgeCheck size={size} className="az-verified" aria-hidden="true"/>{pos&&createPortal(<div ref={tip} role="status" className="az-verify-pop" style={{left:pos.left,top:Math.max(8,pos.top)}} onClick={e=>e.stopPropagation()}><b>Официальный аккаунт AutoZar1x</b><small>Проверенный аккаунт проекта</small></div>,pos.host)}</span>
 }
-export function CreatorBadges(){return <div className="az-creator-badges"><span className="az-badge-creator">Создатель AutoZar1x</span><span className="az-badge-dev">Разработчик</span><span className="az-badge-youtube">Ютубер</span></div>}
+export function CreatorBadges(){return <div className="az-creator-badges"><span className="az-badge-creator"><CreatorMark size={17}/> Создатель AutoZar1x</span><span className="az-badge-dev"><DeveloperMark size={17}/> Разработчик</span><span className="az-badge-youtube"><VideoMark size={17}/> Ютубер</span></div>}
 export function ProfileSummary() {
   const {
     garage: { profile },

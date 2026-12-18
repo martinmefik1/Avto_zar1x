@@ -25,7 +25,7 @@ export function Support() {
     <aside className="support-box">
       <SupportIdentity/><strong>Официальная поддержка AutoZar1x</strong><SupportWarning/>
       <Contacts />
-      <small>ИНН 500124268460</small>
+      
     </aside>
   )
 }

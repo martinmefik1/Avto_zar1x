@@ -52,7 +52,7 @@ import './style.css'
 import './plans.css'
 import './premium.css'
 import { Contacts } from './Support.tsx'
-import { NotificationPrompt, SupportAlert, ActivationAlert, useUnread } from './Inbox.tsx'
+import { NotificationPrompt, SupportAlert, ActivationAlert, NoticeOverlay, useUnread, isChatReply } from './Inbox.tsx'
 import { allowed, ping, maintenanceStatus } from './connection.ts'
 import { Cookies, SupportPage, setAppearanceTier, MfaPrompt } from './Preferences.tsx'
 
@@ -154,7 +154,7 @@ function DesktopNav({ page, social }: { page: Page; social: boolean }) {
     </nav>
   </aside>
 }
-function Header({ page, exitDemo }: { page: Page | 'welcome'; exitDemo: () => void }) {
+function Header({ page, exitDemo, overlay, transient, dismissTransient }: { page: Page | 'welcome'; exitDemo: () => void; overlay?:string;transient:string;dismissTransient:()=>void }) {
   const {
     open,
     go,
@@ -167,7 +167,7 @@ function Header({ page, exitDemo }: { page: Page | 'welcome'; exitDemo: () => vo
   const name = profile?.name ?? user?.name
   const social=socialPages.includes(page as Page)
   useChannelStatus(page==='channel')
-  const { unread, supportUnread, support, activation, dismissSupport } = useUnread()
+  const { unread, supportUnread, notices, isActivation, dismissSupport } = useUnread(page==='support'||page==='socialSupport'||overlay==='support'||overlay==='supportReset')
   const alert = car && (schedule(car, day).some((s) => s.soon) || car.condition !== 'ok')
   return (
     <header className={(social?'az-social-header':'az-auto-header')+(page!=='welcome'?' az-desktop-chrome':'')}>
@@ -259,8 +259,7 @@ function Header({ page, exitDemo }: { page: Page | 'welcome'; exitDemo: () => vo
           })}
         </div>
       </div>}
-      {activation && <ActivationAlert key={activation.id} notice={activation} close={dismissSupport}/>}
-      {support && <SupportAlert key={support.id} notice={support} close={dismissSupport} view={() => { dismissSupport(); if(/^Поддержка AutoZar1x · Новый ответ в чате поддержки/i.test(support.message))go(social?'socialSupport':'support');else if(/^Новое сообщение от @/i.test(support.message))go('messages');else open({ type: 'bell' }) }} />}
+      {(!!notices.length||!!transient)&&<NoticeOverlay layer={overlay}>{notices.map(notice=>isActivation(notice)?<ActivationAlert key={notice.id} notice={notice} close={()=>dismissSupport(notice.id)}/>:<SupportAlert key={notice.id} notice={notice} close={()=>dismissSupport(notice.id)} view={()=>{dismissSupport(notice.id);if(isChatReply(notice))go(social?'socialSupport':'support');else if(/^Новое сообщение от @/i.test(notice.message))go('messages');else open({type:'bell'})}}/>)}{transient&&<article className="az-notice-card local" role="status"><span className="az-notice-icon"><Bell size={22}/></span><div className="az-notice-text"><strong>{transient}</strong></div><button className="az-notice-close" aria-label="Закрыть" onClick={dismissTransient}><X size={18}/></button></article>}</NoticeOverlay>}
     </header>
   )
 }
@@ -358,7 +357,7 @@ function App() {
   function toast(s: string) {
     clearTimeout(timeout.current)
     setMessage(s)
-    timeout.current = window.setTimeout(() => setMessage(''), 4600)
+    timeout.current = window.setTimeout(() => setMessage(''), 5000)
   }
   function open(m: Popup | null) {
     if (lock.current && m == null) return
@@ -413,7 +412,7 @@ function App() {
         if (new URLSearchParams(location.search).has('recover')) {
           history.replaceState(null, '', location.pathname + location.hash)
           setIntro(null)
-          setPopup({type:'supportReset'})
+          setPopup({type:'support',category:'reset'})
         }
         if (new URLSearchParams(location.search).has('inbox') && data) {
           history.replaceState(null, '', location.pathname + location.hash)
@@ -794,7 +793,7 @@ function App() {
           <Contacts />
         </main>
       ) : <>
-      <Header page={current} exitDemo={exitDemo} />
+      <Header page={current} exitDemo={exitDemo} overlay={popup?.type} transient={msg} dismissTransient={()=>setMessage('')}/>
       <div className={'az-app-layout'+(current!=='welcome'?' az-desktop-layout':'')}>
       {current!=='welcome'&&<DesktopNav page={current} social={social}/>}
       <main
@@ -837,7 +836,7 @@ function App() {
           <button className="docs-link" onClick={() => open({ type: 'legal' })}>
             Документы и cookie
           </button>
-          <span className="tax">ИНН 500124268460</span>
+          <button className="docs-link" onClick={()=>open({type:'organization'})}>Об организации</button>
           <Contacts />
           {car && <AboutVideo />}
           {car && (
@@ -860,20 +859,8 @@ function App() {
       </>}
       {!popup && !intro && <Cookies />}
       {!popup && !intro && <NotificationPrompt />}
-      {popup ? (
-        <Modal key={popup.type} popup={popup} message={msg} />
-      ) : (
-        msg && (
-          <div
-            role="status"
-            className={
-              msg === 'С возвращением!' || msg === 'Добро пожаловать!' ? 'welcome-toast' : 'toast'
-            }
-          >
-            {msg}
-          </div>
-        )
-      )}
+      {popup&&<Modal key={popup.type+(popup.type==='support'?':'+(popup.category||''):'')} popup={popup} message="" />}
+      {closedBeta&&pagesBuild&&!user&&msg&&<NoticeOverlay layer={popup?.type}><article className="az-notice-card local" role="status"><span className="az-notice-icon"><Bell size={22}/></span><div className="az-notice-text"><strong>{msg}</strong></div><button className="az-notice-close" aria-label="Закрыть" onClick={()=>setMessage('')}><X size={18}/></button></article></NoticeOverlay>}
       {intro === 'replay' && <Intro replay finish={() => setIntro(null)} />}
     </Store.Provider>
   )

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { MapPinned, Plus, Search, ArrowUpRight, ThumbsUp, Trash2, MapPin, X } from './BrandIcons.tsx'
+import { CreatorMark,  MapPinned, Plus, Search, ArrowUpRight, ThumbsUp, Trash2, MapPin, X  } from './BrandIcons.tsx'
 import { useApp, fmt } from './context.ts'
 import { legal } from './Preferences.tsx'
 import { useSignal } from './signals.ts'
@@ -232,7 +232,7 @@ export default function Places() {
                     {p.city}, {p.address} <ArrowUpRight size={17} />
                   </a>
                   <a href={'#community/' + p.slug} translate="no">
-                    @{p.slug} {p.owner && <span className="owner-mark">OWNER</span>}
+                    @{p.slug} {p.owner && <span className="owner-mark az-owner-symbol" title="Создатель AutoZar1x" aria-label="Создатель AutoZar1x"><CreatorMark size={18}/></span>}
                   </a>
                   <div>
                     <button
