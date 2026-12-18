@@ -903,6 +903,9 @@ function MaintenanceGate() {
   const [checking, setChecking] = useState(false)
   const [lastChecked, setLastChecked] = useState('')
   const [remaining,setRemaining]=useState(5)
+ const [staffControl,setStaffControl]=useState(false),[staffOpen,setStaffOpen]=useState(location.hash==='#staff')
+ const staffClicks=useRef({count:0,time:0})
+ function staffLogo(){const now=Date.now();staffClicks.current={count:now-staffClicks.current.time<1800?staffClicks.current.count+1:1,time:now};if(staffClicks.current.count>=5){staffClicks.current.count=0;setStaffOpen(true)}}
   const nextAt=useRef(Date.now()+5000)
   const waiting = useRef(false)
   const refresh = useRef<() => void>(() => {})
@@ -925,6 +928,7 @@ function MaintenanceGate() {
         if (health.active && health.result!=='vpn' && await (await import('./cloud.ts')).maintenanceOwner()) {
           if(disposed)return;waiting.current=false;try{sessionStorage.removeItem('az-maintenance-waiting')}catch{};setRestored(false);setMode('open')
         } else if (health.active) {
+          const control=health.result!=='vpn'&&await (await import('./cloud.ts')).maintenanceStaffControl();if(disposed)return;setStaffControl(control);if(location.hash==='#staff')setStaffOpen(true)
           waiting.current = true
           try { sessionStorage.setItem('az-maintenance-waiting','1') } catch {}
           setRestored(false)
@@ -997,11 +1001,12 @@ function MaintenanceGate() {
     </aside>}
   </>
   if (mode === 'checking') return <div className="splash" role="status">Проверяем доступность AutoZar1x…</div>
+  if(mode==='closed'&&staffControl&&staffOpen)return <main className="frame az-staff-maintenance"><Suspense fallback={<p>Открываем STAFF…</p>}><StaffMenu restricted onExit={()=>{history.replaceState(null,'','#overview');setStaffOpen(false)}}/></Suspense></main>
   const closed = mode === 'closed'
   const vpn = mode === 'vpn'
   return <main className="az-maintenance-screen" aria-live="polite">
     <div className="az-maintenance-wrap">
-      <div className="az-maintenance-brand"><img src={mediaRoot + 'icon-192.png?v=4'} width="42" height="42" alt="" /><span>AutoZar1x<small>Ваш автомобиль. В одном месте.</small></span></div>
+      <div className="az-maintenance-brand" onClick={staffLogo}><img src={mediaRoot + 'icon-192.png?v=4'} width="42" height="42" alt="" /><span>AutoZar1x<small>Ваш автомобиль. В одном месте.</small></span></div>
       <section className="az-maintenance-card">
         <div className="az-maintenance-status"><i />{closed ? 'ВРЕМЕННО НЕДОСТУПЕН' : vpn?'ВХОД ЧЕРЕЗ VPN':'ПРОВЕРКА СОЕДИНЕНИЯ'}</div>
         <div className="az-maintenance-visual" aria-hidden="true"><div className="az-maintenance-orbit"/><div className="az-maintenance-symbol">{vpn?<ShieldAlert size={48}/>:<Wrench size={48}/>}</div><span className="az-maintenance-spark">+</span></div>
