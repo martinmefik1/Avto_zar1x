@@ -289,7 +289,7 @@ function MySupportCases({initialCategory,onReset}:{initialCategory?:SupportCateg
   const [historyError,setHistoryError]=useState('')
   const [error,setError]=useState('')
   const [draft,setDraft]=useState('')
-  const nonce=useRef<{text:string;ticket:string;id:string}|null>(null)
+  const nonce=useRef<{text:string;ticket:string;kind:string;id:string}|null>(null)
   const threadRef=useRef<HTMLDivElement>(null)
   const [busy,setBusy]=useState(false)
   const [refresh,setRefresh]=useState(0)
@@ -342,7 +342,7 @@ function MySupportCases({initialCategory,onReset}:{initialCategory?:SupportCateg
     const body=draft.trim()
     if(!body||busy)return
     const target=liveChat?selected:matching?.ticket||''
-    if(!nonce.current||nonce.current.text!==body||nonce.current.ticket!==target)nonce.current={text:body,ticket:target,id:crypto.randomUUID()}
+    if(!nonce.current||nonce.current.text!==body||nonce.current.ticket!==target||nonce.current.kind!==(category||'support'))nonce.current={text:body,ticket:target,kind:category||'support',id:crypto.randomUUID()}
     setBusy(true);setError('')
     try{
       const c=await import('./cloud.ts')

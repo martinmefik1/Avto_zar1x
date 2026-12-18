@@ -878,7 +878,7 @@ export function SupportReset(){
   const remember=(next:SupportResetState|null)=>{
     setRequest(next)
     try {
-      if(next){sessionStorage.setItem(supportResetStorage,JSON.stringify(next));localStorage.setItem(supportResetStorage,JSON.stringify(next))}
+      if(next){sessionStorage.setItem(supportResetStorage,JSON.stringify(next));if(next.web)localStorage.removeItem(supportResetStorage);else localStorage.setItem(supportResetStorage,JSON.stringify(next))}
       else {sessionStorage.removeItem(supportResetStorage);localStorage.removeItem(supportResetStorage);setCheckedCode('')}
     }catch{}
   }

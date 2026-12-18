@@ -95,7 +95,12 @@ export function useUnread(suppressChat=false) {
         const marker = 'az-seq-' + id
         const max = Math.max(0,...latest.map(i=>i.id))
         if(!initialized){initialized=true;const saved=localStorage.getItem(marker);const previous=saved===null?NaN:Number(saved);watermark=Number.isSafeInteger(previous)&&previous>=0?previous:max}
-        const fresh=latest.filter(i=>i.id>watermark&&!i.seen).sort((a,b)=>a.id-b.id)
+        const urgentKey='az-urgent-'+id
+        let urgency:{pending:number[];closed:number[]}={pending:[],closed:[]}
+        try{const saved=JSON.parse(localStorage.getItem(urgentKey)||'null');if(Array.isArray(saved?.pending)&&Array.isArray(saved?.closed))urgency=saved}catch{}
+        const fresh=latest.filter(i=>urgentNotice(i)?!urgency.closed.includes(i.id)&&(!i.seen||urgency.pending.includes(i.id)):i.id>watermark&&!i.seen).sort((a,b)=>a.id-b.id)
+        const newlyUrgent=fresh.filter(urgentNotice).map(n=>n.id)
+        if(newlyUrgent.length){urgency.pending=[...new Set([...urgency.pending,...newlyUrgent])].slice(-150);try{localStorage.setItem(urgentKey,JSON.stringify(urgency))}catch{}}
         watermark=Math.max(watermark,max)
         localStorage.setItem(marker,String(watermark))
         if(!fresh.length)return
@@ -142,7 +147,7 @@ export function useUnread(suppressChat=false) {
   }, [id])
   const items=queueOwner===id?queue.filter(n=>!(suppressChat&&isChatReply(n))):[]
   const notices=[...items.filter(urgentNotice),...items.filter(n=>!urgentNotice(n)).slice(0,2)]
-  return { unread, supportUnread, notices, isActivation, dismissSupport: (noticeId:number) => setQueue(old=>old.filter(n=>n.id!==noticeId)) }
+  return { unread, supportUnread, notices, isActivation, dismissSupport: (noticeId:number) => {if(id&&items.some(n=>n.id===noticeId&&urgentNotice(n))){try{const key='az-urgent-'+id;const x=JSON.parse(localStorage.getItem(key)||'null')||{pending:[],closed:[]};localStorage.setItem(key,JSON.stringify({pending:(Array.isArray(x.pending)?x.pending:[]).filter((n:number)=>n!==noticeId),closed:[...new Set([...(Array.isArray(x.closed)?x.closed:[]),noticeId])].slice(-250)}))}catch{}}setQueue(old=>old.filter(n=>n.id!==noticeId))} }
 }
 export function Inbox() {
   const { user, toast, open, garage } = useApp()
