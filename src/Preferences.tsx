@@ -20,6 +20,14 @@ import {
   MessageCircle,
   RefreshCw,
   ShieldOff,
+  Plus,
+  Inbox,
+  Clock3,
+  CheckCircle2,
+  X,
+  ArrowUpRight,
+  Star,
+  Send,
 } from 'lucide-react'
 import { useApp, type Popup } from './context.ts'
 import type { Plan } from '../shared/model.ts'
@@ -266,38 +274,99 @@ function MySupportCases(){
   const [selected,setSelected]=useState('')
   const [messages,setMessages]=useState<SupportMessage[]>([])
   const [loading,setLoading]=useState(true)
+  const [historyLoading,setHistoryLoading]=useState(false)
+  const [historyError,setHistoryError]=useState('')
   const [error,setError]=useState('')
   const [link,setLink]=useState('')
   const [busy,setBusy]=useState(false)
   const [refresh,setRefresh]=useState(0)
+  const [filter,setFilter]=useState<'all'|'active'|'closed'>('all')
+  const activeTicket=(t:SupportTicket)=>t.state==='pending'||t.state==='accepted'
+  const activeCount=tickets.filter(activeTicket).length
+  const finishedCount=tickets.length-activeCount
+  const visible=tickets.filter(t=>filter==='all'||(filter==='active'?activeTicket(t):!activeTicket(t)))
+  const current=tickets.find(t=>t.ticket===selected)
   useEffect(()=>{
-    let active=true
-    const load=async()=>{try{const c=await import('./cloud.ts');const result=await c.supportCenter<{rows:SupportTicket[];availability:string}>('list');if(active){setTickets(result.rows||[]);setAvailability(result.availability);setError('')}}catch{if(active)setError('Не удалось загрузить обращения.')}finally{if(active)setLoading(false)}}
-    void load();const timer=window.setInterval(()=>{if(!document.hidden)void load()},15000)
+    let active=true,running=false
+    const load=async()=>{
+      if(running)return
+      running=true
+      try{
+        const c=await import('./cloud.ts')
+        const result=await c.supportCenter<{rows:SupportTicket[];availability:string}>('list')
+        if(active){setTickets(result.rows||[]);setAvailability(result.availability);setError('')}
+      }catch{if(active)setError('Не удалось загрузить обращения.')}
+      finally{running=false;if(active)setLoading(false)}
+    }
+    void load()
+    const timer=window.setInterval(()=>{if(!document.hidden)void load()},15000)
     return()=>{active=false;clearInterval(timer)}
   },[refresh])
   useEffect(()=>{
     setMessages([])
-    if(!selected)return
-    let active=true
-    const load=async()=>{try{const c=await import('./cloud.ts');const r=await c.supportCenter<{rows:SupportMessage[]}>('history',{ticket:selected});if(active)setMessages(r.rows||[])}catch{if(active)setError('Не удалось открыть переписку.')}}
-    void load();const timer=window.setInterval(()=>{if(!document.hidden)void load()},15000)
+    setHistoryError('')
+    if(!selected){setHistoryLoading(false);return}
+    setHistoryLoading(true)
+    let active=true,running=false
+    const load=async()=>{
+      if(running)return
+      running=true
+      try{
+        const c=await import('./cloud.ts')
+        const r=await c.supportCenter<{rows:SupportMessage[]}>('history',{ticket:selected})
+        if(active){setMessages(r.rows||[]);setHistoryError('')}
+      }catch{if(active)setHistoryError('Не удалось открыть переписку.')}
+      finally{running=false;if(active)setHistoryLoading(false)}
+    }
+    void load()
+    const timer=window.setInterval(()=>{if(!document.hidden)void load()},15000)
     return()=>{active=false;clearInterval(timer)}
   },[selected,refresh])
-  const prepare=async()=>{setBusy(true);setError('');try{const c=await import('./cloud.ts');const r=await c.social<{token:string}>('supportLink');if(!/^[a-f0-9]{32}$/.test(r.token))throw Error();setLink('https://t.me/AutoZar1xAdminBot?start=support_'+r.token)}catch{setError('Не удалось подготовить ссылку. Проверьте, что профиль сообщества создан.')}finally{setBusy(false)}}
-  const rate=async(ticket:string,rating:number)=>{setBusy(true);try{const c=await import('./cloud.ts');await c.supportCenter('rate',{ticket,rating});setRefresh(x=>x+1)}catch{setError('Не удалось сохранить оценку.')}finally{setBusy(false)}}
-  const status=(s:string)=>s==='pending'?'Ожидает специалиста':s==='accepted'?'В работе':s==='closed'?'Закрыто':'Отклонено'
-  const current=tickets.find(t=>t.ticket===selected)
-  return <section className="az-support-center">
-    <div className="az-desk-heading"><div><small>ЦЕНТР ПОДДЕРЖКИ</small><h3>Мои обращения</h3></div><span className={'az-desk-status '+(availability==='online'?'online':'')}>{availability==='online'?'● Онлайн':availability==='break'?'● Перерыв':availability==='offline'?'● Офлайн':'Проверка…'}</span></div>
-    <p>Создайте обращение по персональной ссылке, чтобы оно появилось в вашем аккаунте. Ответы специалиста и история будут доступны здесь.</p>
-    {link?<a className="btn primary full" href={link} target="_blank" rel="noopener noreferrer">Открыть официальный Telegram · ссылка на 10 минут</a>:<button className="btn primary full" disabled={busy} onClick={()=>void prepare()}>Создать обращение в Telegram</button>}
+  useEffect(()=>{
+    if(!link)return
+    const timer=window.setTimeout(()=>setLink(''),10*60*1000)
+    return()=>clearTimeout(timer)
+  },[link])
+  const prepare=async()=>{
+    setBusy(true);setError('')
+    try{const c=await import('./cloud.ts');const r=await c.social<{token:string}>('supportLink');if(!/^[a-f0-9]{32}$/.test(r.token))throw Error();setLink('https://t.me/AutoZar1xAdminBot?start=support_'+r.token)}
+    catch{setError('Не удалось подготовить ссылку. Проверьте, что профиль сообщества создан.')}
+    finally{setBusy(false)}
+  }
+  const rate=async(ticket:string,rating:number)=>{
+    setBusy(true)
+    try{const c=await import('./cloud.ts');await c.supportCenter('rate',{ticket,rating});setRefresh(x=>x+1)}
+    catch{setError('Не удалось сохранить оценку.')}
+    finally{setBusy(false)}
+  }
+  const status=(s:string)=>s==='pending'?'Ожидает специалиста':s==='accepted'?'В работе':s==='closed'?'Завершено':'Отклонено'
+  const subject=(t:SupportTicket)=>t.kind==='vag'?'Ремонт и диагностика':t.kind==='pass'?'Восстановление доступа':'Поддержка AutoZar1x'
+  const changeFilter=(value:typeof filter)=>{setFilter(value);setSelected('')}
+  return <section className="az-support-center az-desk-v2">
+    <div className="az-desk-heading"><div className="az-desk-title"><span className="az-desk-title-icon"><Headphones size={24}/></span><div><h3>Мои обращения</h3><small>Центр поддержки AutoZar1x</small></div></div><span className={'az-desk-status '+(availability==='online'?'online':'')}><i/>{availability==='online'?'Онлайн':availability==='break'?'Перерыв':availability==='offline'?'Офлайн':'Проверка…'}</span></div>
+    <div className="az-desk-summary">
+      <div><span className="az-desk-stat-icon active"><Clock3 size={18}/></span><div><small>Активные</small><strong>{loading?'—':activeCount}</strong></div></div>
+      <div><span className="az-desk-stat-icon done"><CheckCircle2 size={18}/></span><div><small>Завершённые</small><strong>{loading?'—':finishedCount}</strong></div></div>
+    </div>
+    <div className="az-desk-create">
+      <div><strong>Нужна помощь?</strong><p>Начните новый диалог по персональной ссылке, чтобы история сохранилась здесь.</p></div>
+      {link?<a className="btn primary full" href={link} target="_blank" rel="noopener noreferrer"><Send size={17}/> Открыть Telegram <ArrowUpRight size={15}/></a>:<button className="btn primary full" disabled={busy} onClick={()=>void prepare()}><Plus size={19}/>{busy?'Подготавливаем…':'Создать обращение'}</button>}
+      {link&&<small>Персональная ссылка действует 10 минут.</small>}
+    </div>
     {error&&<p role="alert" className="az-desk-error">{error}</p>}
-    <div className="az-desk-toolbar"><strong>История заявок</strong><button className="text-button" onClick={()=>setRefresh(x=>x+1)}>Обновить</button></div>
-    {loading?<small>Загрузка…</small>:!tickets.length?<small>Пока нет привязанных к аккаунту обращений.</small>:tickets.map(t=><button key={t.ticket} className="az-desk-ticket" aria-expanded={selected===t.ticket} onClick={()=>setSelected(selected===t.ticket?'':t.ticket)}><span><strong>{t.case_code}</strong><small>{t.kind==='vag'?'Ремонт и диагностика':'Поддержка AutoZar1x'} · {new Date(t.created_at).toLocaleDateString('ru-RU')}</small></span><b>{status(t.state)}</b></button>)}
-    {current&&<div className="az-desk-thread"><h3>{current.case_code} · Переписка</h3>{messages.length?messages.map(m=><div key={m.id} className={'az-desk-message '+(m.direction==='customer'?'customer':'operator')}><small>{m.direction==='customer'?'Вы':'Официальная поддержка'} · {new Date(m.created_at).toLocaleString('ru-RU')}</small><p>{m.body}</p></div>):<small>Сообщений пока нет.</small>}
-    {current.state==='closed'&&(current.rating?<p>Ваша оценка: {current.rating} из 5</p>:<div className="az-desk-rating"><small>Оцените работу поддержки</small><div>{[1,2,3,4,5].map(n=><button key={n} disabled={busy} onClick={()=>void rate(current.ticket,n)} aria-label={'Оценить на '+n+' из 5'}>{n} ★</button>)}</div></div>)}
-    {current.state==='accepted'||current.state==='pending'?<p>Чтобы продолжить диалог, ответьте специалисту в Telegram.</p>:null}</div>}
+    <div className="az-desk-toolbar"><strong>История обращений</strong><button className="az-desk-refresh" aria-label="Обновить обращения" title="Обновить" onClick={()=>setRefresh(x=>x+1)}><RefreshCw size={17}/></button></div>
+    <div className="az-desk-filters" aria-label="Фильтр обращений">
+      {([{key:'all',label:'Все'},{key:'active',label:'Активные'},{key:'closed',label:'Завершённые'}] as const).map(item=><button key={item.key} aria-pressed={filter===item.key} onClick={()=>changeFilter(item.key)}>{item.label}</button>)}
+    </div>
+    {loading?<div className="az-desk-empty" role="status"><RefreshCw size={24}/><strong>Загружаем историю…</strong></div>:!visible.length?<div className="az-desk-empty"><span><Inbox size={27}/></span><strong>{filter==='all'?'Обращений пока нет':filter==='active'?'Нет активных обращений':'Нет завершённых обращений'}</strong><p>{filter==='all'?'Ваши диалоги с поддержкой будут появляться здесь.':'Выберите другой фильтр, чтобы посмотреть историю.'}</p></div>:<div className="az-desk-list">{visible.map(t=><button key={t.ticket} className="az-desk-ticket" aria-expanded={selected===t.ticket} onClick={()=>setSelected(selected===t.ticket?'':t.ticket)}><span className={'az-desk-ticket-icon '+(activeTicket(t)?'active':'done')}>{activeTicket(t)?<MessageCircle size={19}/>:<CheckCircle2 size={19}/>}</span><span className="az-desk-ticket-info"><strong>{subject(t)}</strong><small>{t.case_code} · {new Date(t.created_at).toLocaleDateString('ru-RU')}</small></span><b className={'az-desk-ticket-state state-'+t.state}>{status(t.state)}</b><ChevronRight size={16} className="az-desk-ticket-chevron"/></button>)}</div>}
+    {current&&<div className="az-desk-thread">
+      <div className="az-desk-thread-head"><div><strong>{subject(current)}</strong><small>{current.case_code} · {status(current.state)}</small></div><button className="az-desk-refresh" aria-label="Закрыть переписку" onClick={()=>setSelected('')}><X size={17}/></button></div>
+      <div className="az-desk-messages" aria-label="Переписка с поддержкой">
+        {historyLoading?<small>Загружаем переписку…</small>:historyError?<p role="alert" className="az-desk-error">{historyError}</p>:messages.length?messages.map(m=><div key={m.id} className={'az-desk-message '+(m.direction==='customer'?'customer':'operator')}><small>{m.direction==='customer'?'Вы':'Официальная поддержка'}</small><p>{m.body}</p><time>{new Date(m.created_at).toLocaleString('ru-RU')}</time></div>):<small>Сообщений пока нет.</small>}
+      </div>
+      {current.state==='closed'&&(current.rating?<div className="az-desk-rated"><Star size={19} fill="currentColor"/> Ваша оценка: {current.rating} из 5</div>:<div className="az-desk-rating"><strong>Как прошёл диалог?</strong><small>Оцените работу специалиста</small><div>{[1,2,3,4,5].map(n=><button key={n} disabled={busy} onClick={()=>void rate(current.ticket,n)} aria-label={'Оценить на '+n+' из 5'}><Star size={14}/> {n}</button>)}</div></div>)}
+      {activeTicket(current)&&<small className="az-desk-continue"><Send size={15}/> Продолжить диалог можно в Telegram.</small>}
+    </div>}
   </section>
 }
 export function SupportPage({ full = false }: { full?: boolean }) {

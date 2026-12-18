@@ -12,6 +12,7 @@ import {
   Pin,
   History,
   UserRoundPlus,
+  Eye,
 } from 'lucide-react'
 import { useApp } from './context.ts'
 import { demoId } from '../shared/model.ts'
@@ -26,7 +27,7 @@ import { mediaRoot } from './runtime.ts'
 type Custom = { background?:string|null; theme?: string; status?: string; subtitle?: string; cover?: string | null }
 type Profile = Person & { bio: string; cars: { name: string; past: boolean }[]; customization?: Custom; followers?:number; following?:number; isFollowing?:boolean; publishedCount?:number; yearMember?:boolean }
 type Reaction = 'like' | 'heart' | 'fire'
-type Reactions = Record<Reaction, number> & { mine?: Reaction }
+type Reactions = Record<Reaction, number> & { mine?: Reaction; views?: number }
 type Post = Person & {
   id: number
   display_no?: number
@@ -313,13 +314,77 @@ const reactionOptions = [{key:'like',label:'👍',name:'Нравится'},{key:
 function PostCard({ post, mine, visit, setup, reload }: { post: Post; mine?: string | null; visit: (slug: string) => void; setup: () => boolean; reload: () => void }) {
   const { user, run, busy, toast } = useApp()
   const [reactions, setReactions] = useState<Reactions | undefined>(post.reactions)
+  const [views, setViews] = useState<number | undefined>(post.reactions?.views)
+  const viewAnchor = useRef<HTMLElement>(null)
   const [confirm, setConfirm] = useState(false)
   const [editing,setEditing]=useState(false)
   const [history,setHistory]=useState<Revision[]|null>(null)
   const repair=!post.kind||post.kind==='repair'
   const canEdit=!!user && (post.slug===mine || (post.kind==='news'&&!!user.owner))
   useEffect(() => setReactions(post.reactions), [post.reactions])
-  return <article className={'story az-post'+(post.pinned_at?' az-pinned-post':'')}>
+  useEffect(() => {
+    const n = post.reactions?.views
+    if (typeof n === 'number') setViews(v => Math.max(v ?? 0, n))
+  }, [post.reactions?.views])
+  useEffect(() => {
+    const anchor = viewAnchor.current
+    if (!user || post.state !== 'approved' || !anchor) return
+    let live = true, visible = false, counted = false, pending = false, attempts = 0
+    let timer: number | undefined
+    const stop = () => { if (timer !== undefined) window.clearTimeout(timer); timer = undefined }
+    const schedule = (delay = 800) => {
+      stop()
+      if (!live || !visible || document.hidden || counted || pending || attempts >= 3) return
+      timer = window.setTimeout(async () => {
+        timer = undefined
+        if (!live || !visible || document.hidden || counted || pending) return
+        const rect = anchor.getBoundingClientRect()
+        const pixels = Math.max(0, Math.min(rect.bottom, window.innerHeight) - Math.max(rect.top, 0))
+        if (pixels < Math.min(120, rect.height / 2) || document.querySelector('dialog[open]')) { schedule(1200); return }
+        pending = true
+        attempts++
+        try {
+          const result = await (await import('./cloud.ts')).experience<{views:number}>('viewPost', {id: post.id})
+          if (typeof result.views !== 'number') throw Error('view')
+          counted = true
+          if (live) setViews(v => Math.max(v ?? 0, result.views))
+        } catch {
+          // A transient network problem should not interrupt the feed.
+        } finally {
+          pending = false
+          if (!counted) schedule(2500)
+        }
+      }, delay)
+    }
+    const observer = typeof IntersectionObserver !== 'undefined' ? new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting
+      schedule()
+    }, {threshold: 0}) : null
+    const fallback = () => {
+      const r = anchor.getBoundingClientRect()
+      const height = Math.max(0, Math.min(r.bottom, window.innerHeight) - Math.max(r.top, 0))
+      visible = height > 0 && r.height > 0
+      if (!counted && timer === undefined) schedule()
+      if (!visible) stop()
+    }
+    observer?.observe(anchor)
+    if (!observer) {
+      window.addEventListener('scroll', fallback, {passive:true})
+      window.addEventListener('resize', fallback)
+      fallback()
+    }
+    const resume = () => schedule()
+    document.addEventListener('visibilitychange', resume)
+    return () => {
+      live = false
+      stop()
+      observer?.disconnect()
+      window.removeEventListener('scroll', fallback)
+      window.removeEventListener('resize', fallback)
+      document.removeEventListener('visibilitychange', resume)
+    }
+  }, [user?.id, post.id, post.state])
+  return <article ref={viewAnchor} className={'story az-post'+(post.pinned_at?' az-pinned-post':'')}>
     <div className="az-post-head"><button className="slug" onClick={() => visit(post.slug)}><Identity person={post.kind==='news'?{...post,avatar:post.avatar||mediaRoot+'icon-192.png'}:post} /></button><small>№{postNumber(post)}<br />{stamp(post.created_at)}</small></div>
     {post.owner && <span className="az-official"><Verified size={18}/> {post.kind==='news'?'Официальная новость':'Официальная публикация'}</span>}
     {post.pinned_at&&<span className="az-pin-label"><Pin size={15}/> Закреплённая новость</span>}
@@ -332,10 +397,11 @@ function PostCard({ post, mine, visit, setup, reload }: { post: Post; mine?: str
     {(!post.kind || post.kind === 'repair') && <><b>Решение</b><p className="az-post-text" translate="no">{post.solution}</p></>}
     {!!post.photos?.length && <div className="az-post-photos">{post.photos.map((src,i) => <img src={src} key={i} alt={'Фото ' + (i+1)} loading="lazy" />)}</div>}
     {post.state === 'approved' ? <>
-      <div className="az-reactions">{reactionOptions.map(r => <button key={r.key} aria-label={r.name} aria-pressed={reactions?.mine===r.key} disabled={busy} onClick={() => {
+      <div className="az-post-engagement"><div className="az-reactions">{reactionOptions.map(r => <button key={r.key} aria-label={r.name} aria-pressed={reactions?.mine===r.key} disabled={busy} onClick={() => {
         if (!setup()) return
         void run(async () => setReactions(await call<Reactions>('react',{id:post.id,reaction:r.key})))
       }}>{r.label} {reactions?.[r.key] || 0}</button>)}</div>
+      <span className="az-post-views" title="Уникальные просмотры с момента запуска счётчика" aria-label={views === undefined ? 'Просмотры пока недоступны' : views + ' уникальных просмотров'}><Eye size={17} aria-hidden="true"/>{views === undefined ? '—' : views.toLocaleString('ru-RU')}</span></div>
       {user ? <Thread post={post} visit={visit} setup={setup} /> : <button className="text-button" onClick={setup}><MessageCircle size={16}/> Комментарии · {post.comments}</button>}
     </> : <strong className={post.reason?'red':'lime'}>{post.reason ? 'Отклонено · '+post.reason : 'На модерации'}</strong>}
     {canEdit&&<div className="az-post-tools"><button className="text-button" onClick={()=>setEditing(v=>!v)}><Pencil size={15}/> {editing?'Отменить правку':'Редактировать'}</button>{post.kind==='news'&&user?.owner&&<button className="text-button" disabled={busy} onClick={()=>void run(async()=>{await call('pinNews',{id:post.id,pinned:!post.pinned_at});toast(post.pinned_at?'Новость откреплена':'Новость закреплена');reload()})}><Pin size={15}/> {post.pinned_at?'Открепить':'Закрепить'}</button>}</div>}
@@ -504,7 +570,7 @@ export function Community({feedOnly=false,newsOnly=false,channelOnly=false,start
       <button className="text-button" onClick={()=>newsOnly||feedOnly?switchTo('feed'):own()}>← Назад</button><Composer news={newsOnly} done={()=>newsOnly||feedOnly?switchTo('feed'):own()}/>
     </>:<>
       {mode==='profile'&&profile&&<ProfileCard key={profile.slug} profile={profile} mine={mine} write={write} edit={()=>show('edit')} customize={()=>show('custom')} message={()=>{go('messages');location.hash='#messages/'+profile.slug}} reload={()=>void load(target,undefined,search,true)} visit={visit}/>}
-      {mode==='feed'&&<><div className="az-feed-head"><div><h3>{channelOnly?'Публикации канала':newsOnly?'От создателя':'Публикации водителей'}</h3><small>{newsOnly?'Обновления, объявления и жизнь проекта':'Все опубликованные записи, включая ваши. Старые материалы доступны ниже.'}</small></div>{(!newsOnly||user?.owner)&&<button className="btn primary" onClick={write}><Plus size={17}/>{newsOnly?'Новость':'Пост'}</button>}</div>
+      {mode==='feed'&&<><div className="az-feed-head"><div><h3>{channelOnly?'Новости и публикации':newsOnly?'От создателя':'Публикации водителей'}</h3><small>{channelOnly?'Последние новости проекта':newsOnly?'Обновления, объявления и жизнь проекта':'Все опубликованные записи, включая ваши. Старые материалы доступны ниже.'}</small></div>{(!newsOnly||user?.owner)&&<button className="btn primary" onClick={write}><Plus size={17}/>{newsOnly?'Новость':'Пост'}</button>}</div>
       {!newsOnly&&<label className="az-feed-filter"><input type="checkbox" checked={followingOnly} onChange={e=>{const v=e.target.checked;setFollowingOnly(v);void load(undefined,undefined,search,false,v)}}/> Только мои подписки</label>}
       {!newsOnly&&<form className="line-form" onSubmit={e=>{e.preventDefault();setSearch(query);void load(undefined,undefined,query)}}><input placeholder="Название, текст, автор или номер" aria-label="Поиск постов" value={query} onChange={e=>setQuery(e.target.value)}/><button className="btn secondary" aria-label="Найти пост"><Search size={18}/></button></form>}</>}
       {mode==='profile'&&<><h3>{target===mine?'Мои публикации':'Публикации водителя'}</h3><form className="line-form" onSubmit={e=>{e.preventDefault();setSearch(query);void load(target,undefined,query)}}><input placeholder="Поиск в публикациях профиля" aria-label="Поиск в публикациях профиля" value={query} onChange={e=>setQuery(e.target.value)}/><button className="btn secondary" aria-label="Найти пост"><Search size={18}/></button></form></>}

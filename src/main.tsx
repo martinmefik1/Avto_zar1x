@@ -105,7 +105,20 @@ function useChannelStatus(read=false){
  },[user?.id,read]);return state
 }
 function SocialNav({page}:{page:Page}){const {go}=useApp();const items:Page[]=['searchId','feed','messages','channel','updates','socialProfile'];return <nav className="az-social-bottom" aria-label="Навигация сообщества">{items.map(p=>{const Icon=icons[p];return <button key={p} aria-current={page===p||p==='feed'&&page==='community'?'page':undefined} onClick={()=>go(p)}><Icon size={22}/><span>{p==='searchId'?'Поиск ID':p==='channel'?'Канал':p==='updates'?'Обновления':p==='socialProfile'?'Профиль':pages[p]}</span></button>})}</nav>}
-function ChannelHead(){const {user,run,toast,busy}=useApp();const state=useChannelStatus(true);const [muted,setMuted]=useState(false);useEffect(()=>{if(state)setMuted(state.muted)},[state]);return <section className="az-channel-head"><div className="az-channel-identity"><img src={mediaRoot+'icon.svg'} alt="AutoZar1x"/><div><h2>AutoZar1x <Verified size={20}/></h2><p>Официальный канал · новости проекта</p></div></div><p>Все участники AutoZar1x автоматически получают доступ к каналу. Его можно читать в любое время. Уведомления можно отключить.</p>{user&&<button className="btn secondary full" disabled={busy||!state} onClick={()=>void run(async()=>{const s=await (await import('./cloud.ts')).experience<ChannelState>('channelMute',{muted:!muted});setMuted(s.muted);window.dispatchEvent(new Event('az-channel-change'));toast(s.muted?'Уведомления канала выключены':'Уведомления канала включены')})}>{muted?<BellOff size={18}/>:<Bell size={18}/>} {muted?'Включить уведомления':'Выключить уведомления'}</button>}</section>}
+function ChannelHead() {
+  const {user,run,toast,busy}=useApp()
+  const state=useChannelStatus(true)
+  const [muted,setMuted]=useState(false)
+  useEffect(()=>{if(state)setMuted(state.muted)},[state])
+  return <section className="az-channel-head az-official-channel-head">
+    <div className="az-channel-cover"><div className="az-channel-cover-line"/><div className="az-channel-logo"><img src={mediaRoot+'icon.svg'} alt="AutoZar1x"/></div><span className="az-channel-official"><Verified size={15}/> Официальный канал</span></div>
+    <div className="az-channel-info">
+      <div className="az-channel-identity"><div><h2>AutoZar1x <Verified size={21}/></h2><p>Новости проекта, релизы и объявления.</p></div></div>
+      <div className="az-channel-membership"><Radio size={18}/><div><strong>{user?'Вы подписаны':'Канал AutoZar1x'}</strong><small>{user?'Подписка включена для всех участников':'Официальные публикации'}</small></div></div>
+      {user&&<button className="btn secondary full az-channel-mute" aria-pressed={muted} disabled={busy||!state} onClick={()=>void run(async()=>{const s=await (await import('./cloud.ts')).experience<ChannelState>('channelMute',{muted:!muted});setMuted(s.muted);window.dispatchEvent(new Event('az-channel-change'));toast(s.muted?'Уведомления канала выключены':'Уведомления канала включены')})}>{muted?<BellOff size={18}/>:<Bell size={18}/>} {muted?'Включить уведомления':'Выключить уведомления'}</button>}
+    </div>
+  </section>
+}
 function UpdateCenter(){return <section className="az-release stack"><div className="az-channel-head"><History size={30}/><h2>История обновлений AutoZar1x</h2><p>Все заметные изменения сайта, новые возможности и исправления.</p></div>{siteReleases.map(release=><article className="story az-release-entry" key={release.id}><small>{release.date} · {release.category}</small><h3>{release.title}</h3><ul>{release.changes.map(change=><li key={change}>{change}</li>)}</ul></article>)}<article className="story"><small>В планах</small><h3>Дальнейшее развитие</h3><p>Повышение стабильности, проверка платёжной системы и новые автомобильные инструменты.</p></article></section>}
 
 const desktopColors: Partial<Record<Page, string>> = {
@@ -782,7 +795,7 @@ function App() {
       <div className={'az-app-layout'+(current!=='welcome'?' az-desktop-layout':'')}>
       {current!=='welcome'&&<DesktopNav page={current} social={social}/>}
       <main
-        className={social?'frame hub-page az-social-space':hub.includes(current as Page) ? 'frame hub-page' : car ? 'frame' : 'frame start-page'}
+        className={social?'frame hub-page az-social-space'+(page==='channel'?' az-channel-page':''):hub.includes(current as Page) ? 'frame hub-page' : car ? 'frame' : 'frame start-page'}
         key={current + car?.id + filter}
       >
         {!social&&user&&<MfaPrompt/>}
