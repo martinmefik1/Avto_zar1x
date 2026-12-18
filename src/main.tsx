@@ -18,6 +18,7 @@ import {
   BookOpen,
   CarFront,
   ChevronDown,
+  ChevronRight,
   MapPinned,
   LayoutGrid,
   LogOut,
@@ -107,6 +108,36 @@ function SocialNav({page}:{page:Page}){const {go}=useApp();const items:Page[]=['
 function ChannelHead(){const {user,run,toast,busy}=useApp();const state=useChannelStatus(true);const [muted,setMuted]=useState(false);useEffect(()=>{if(state)setMuted(state.muted)},[state]);return <section className="az-channel-head"><div className="az-channel-identity"><img src={mediaRoot+'icon.svg'} alt="AutoZar1x"/><div><h2>AutoZar1x <Verified size={20}/></h2><p>Официальный канал · новости проекта</p></div></div><p>Все участники AutoZar1x автоматически получают доступ к каналу. Его можно читать в любое время. Уведомления можно отключить.</p>{user&&<button className="btn secondary full" disabled={busy||!state} onClick={()=>void run(async()=>{const s=await (await import('./cloud.ts')).experience<ChannelState>('channelMute',{muted:!muted});setMuted(s.muted);window.dispatchEvent(new Event('az-channel-change'));toast(s.muted?'Уведомления канала выключены':'Уведомления канала включены')})}>{muted?<BellOff size={18}/>:<Bell size={18}/>} {muted?'Включить уведомления':'Выключить уведомления'}</button>}</section>}
 function UpdateCenter(){return <section className="az-release stack"><div className="az-channel-head"><History size={30}/><h2>История обновлений AutoZar1x</h2><p>Все заметные изменения сайта, новые возможности и исправления.</p></div>{siteReleases.map(release=><article className="story az-release-entry" key={release.id}><small>{release.date} · {release.category}</small><h3>{release.title}</h3><ul>{release.changes.map(change=><li key={change}>{change}</li>)}</ul></article>)}<article className="story"><small>В планах</small><h3>Дальнейшее развитие</h3><p>Повышение стабильности, проверка платёжной системы и новые автомобильные инструменты.</p></article></section>}
 
+const desktopColors: Partial<Record<Page, string>> = {
+  overview: '#a3e76f', journal: '#78bfff', costs: '#b99cff', service: '#ffbf70', garage: '#57d5d1',
+  places: '#78bfff', useful: '#f2cf74', support: '#ff9298',
+  searchId: '#78bfff', feed: '#b99cff', messages: '#a3e76f', channel: '#57d5d1', updates: '#ffbf70', socialProfile: '#ff9298',
+}
+function DesktopNav({ page, social }: { page: Page; social: boolean }) {
+  const { car, go } = useApp()
+  const primary: Page[] = social
+    ? ['searchId', 'feed', 'messages', 'channel', 'updates', 'socialProfile']
+    : car ? routes.filter(id => !hub.includes(id)) : ['overview']
+  const secondary = social ? [] : hub.filter(id => !socialPages.includes(id))
+  const row = (id: Page) => {
+    const Icon = icons[id]
+    const active = page === id || (id === 'feed' && page === 'community')
+    return (
+      <a key={id} href={'#' + id} aria-current={active ? 'page' : undefined}
+        onClick={e => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault(); go(id) }}>
+        <span className="az-nav-icon" style={{ color: desktopColors[id] || 'var(--lime)' }}><Icon size={19} /></span>
+        <span>{id === 'updates' ? 'Обновления' : pages[id]}</span>
+        <ChevronRight className="az-nav-chevron" size={15} aria-hidden="true" />
+      </a>
+    )
+  }
+  return <aside className="az-desktop-sidebar">
+    <nav aria-label={social ? 'Разделы сообщества' : 'Разделы автомобиля'}>
+      <div className="az-desktop-nav-group">{primary.map(row)}</div>
+      {!!secondary.length && <div className="az-desktop-nav-group">{secondary.map(row)}</div>}
+    </nav>
+  </aside>
+}
 function Header({ page, exitDemo }: { page: Page | 'welcome'; exitDemo: () => void }) {
   const {
     open,
@@ -123,7 +154,7 @@ function Header({ page, exitDemo }: { page: Page | 'welcome'; exitDemo: () => vo
   const { unread, supportUnread, support, activation, dismissSupport } = useUnread()
   const alert = car && (schedule(car, day).some((s) => s.soon) || car.condition !== 'ok')
   return (
-    <header className={social?'az-social-header':'az-auto-header'}>
+    <header className={(social?'az-social-header':'az-auto-header')+(page!=='welcome'?' az-desktop-chrome':'')}>
       <div className="frame top">
         <button className="wordmark" aria-label="AutoZar1x" onClick={() => go(social?'channel':'overview')}>
           <svg viewBox="0 0 47 34" aria-hidden="true">
@@ -714,7 +745,7 @@ function App() {
         change: (c, m) => save({ ...garage, cars: garage.cars.map((i) => (i.id === c.id ? c : i)) }, m),
       }}
     >
-      {!popup&&intro!=='replay'&&<GlobalBanner />}
+      <GlobalBanner />
       <svg width="0" height="0" className="photo-defs" aria-hidden="true">
         <defs>
           <filter
@@ -748,6 +779,8 @@ function App() {
         </main>
       ) : <>
       <Header page={current} exitDemo={exitDemo} />
+      <div className={'az-app-layout'+(current!=='welcome'?' az-desktop-layout':'')}>
+      {current!=='welcome'&&<DesktopNav page={current} social={social}/>}
       <main
         className={social?'frame hub-page az-social-space':hub.includes(current as Page) ? 'frame hub-page' : car ? 'frame' : 'frame start-page'}
         key={current + car?.id + filter}
@@ -805,6 +838,7 @@ function App() {
           )}
         </footer>}
       </main>
+      </div>
       {social&&<SocialNav page={page}/>}
 
       </>}
@@ -919,6 +953,21 @@ function MaintenanceGate() {
       ;(window as Window & { azBoot?: () => boolean }).azBoot?.()
     }
   }, [mode])
+  // A recovery notice is transient and must not survive indefinitely in a background tab.
+  useEffect(() => {
+    if (!restored) return
+    const until = Date.now() + 5000
+    const dismiss = () => setRestored(false)
+    const resume = () => { if (Date.now() >= until) dismiss() }
+    const timer = window.setTimeout(dismiss, 5000)
+    document.addEventListener('visibilitychange', resume)
+    window.addEventListener('pageshow', resume)
+    return () => {
+      clearTimeout(timer)
+      document.removeEventListener('visibilitychange', resume)
+      window.removeEventListener('pageshow', resume)
+    }
+  }, [restored])
   if (mode === 'open') return <>
     <BannerProvider><SiteGuard><App /></SiteGuard></BannerProvider>
     {restored && <aside className="az-restored-notice" role="status">

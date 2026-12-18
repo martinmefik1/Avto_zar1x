@@ -1521,9 +1521,9 @@ dialog .dialog-inner>.dialog-title,dialog .panel-title.dialog-title{background:t
 
 /* Global owner announcement: fixed above navigation, readable by guests, no dismiss control. */
 #root{padding-top:var(--az-banner-height,0px)}
-#root header{top:var(--az-banner-height,0px)}
+#root > :is(.az-auto-header,.az-social-header){top:var(--az-banner-height,0px)}
 .az-global-banner{box-sizing:border-box;background:#ffd84d;color:#292000;border-bottom:1px solid #d6ab28;font-family:inherit;text-align:left;overflow-wrap:anywhere;white-space:pre-wrap;line-height:1.35;font-size:13px;font-weight:600;box-shadow:0 3px 14px #0002}
-.az-global-banner-fixed{position:fixed;inset:0 0 auto;z-index:2147483640;padding-top:env(safe-area-inset-top,0px);max-height:40dvh;overflow-y:auto;overscroll-behavior:contain}
+.az-global-banner-fixed{position:fixed;inset:0 0 auto;z-index:100;padding-top:env(safe-area-inset-top,0px);max-height:40dvh;overflow-y:auto;overscroll-behavior:contain}
 .az-global-banner-content{display:flex;align-items:flex-start;gap:10px;width:min(100%,1180px);margin:0 auto;padding:10px max(16px,env(safe-area-inset-right,0px)) 10px max(16px,env(safe-area-inset-left,0px));box-sizing:border-box}
 .az-global-banner-content>svg{flex:none;margin-top:1px}
 .az-global-banner-content>div{min-width:0}
@@ -1553,13 +1553,10 @@ dialog .dialog-inner>.dialog-title,dialog .panel-title.dialog-title{background:t
 
 /* Owner badge stays at the bottom-left of the header avatar. */
 .account-wrap .rank-pin.rank-owner{top:auto!important;bottom:-3px!important;left:-3px!important;right:auto!important;width:16px!important;height:16px!important}
-.az-global-banner-fixed{display:block!important;visibility:visible!important;opacity:1!important;position:fixed!important;top:0!important;left:0!important;right:0!important;width:100%!important;z-index:2147483640!important;box-sizing:border-box}
+.az-global-banner-fixed{display:block!important;visibility:visible!important;opacity:1!important;position:fixed!important;top:0!important;left:0!important;right:0!important;width:100%!important;z-index:100!important;box-sizing:border-box}
 #root:has(.az-global-banner-fixed)>.az-auto-header{top:var(--az-banner-height,0px)!important}
 
-/* Public banner belongs to page chrome, never to dialogs or editing forms. */
-#root:has(dialog[open]) .az-global-banner-fixed,#root:has(.az-fullscreen-editor) .az-global-banner-fixed,#root:has(.az-edit-post) .az-global-banner-fixed{display:none!important}
-#root:has(dialog[open]),#root:has(.az-fullscreen-editor),#root:has(.az-edit-post){padding-top:0!important}
-#root:has(dialog[open]) header,#root:has(.az-fullscreen-editor) header,#root:has(.az-edit-post) header{top:0!important}
+/* Keep page chrome in place while native modal backdrops blur it. */
 
 
 /* Installed iOS: the fixed announcement already includes the status-bar inset.
@@ -1575,7 +1572,7 @@ html[data-installed='true'] body {
 html[data-installed='true'] #root > .az-global-banner-fixed {
   background: linear-gradient(to bottom, #0b0d0f 0, #0b0d0f var(--app-safe-top), #ffd84d var(--app-safe-top), #ffd84d 100%);
 }
-html[data-installed='true'] #root:has(> .az-global-banner-fixed):not(:has(dialog[open], .az-fullscreen-editor, .az-edit-post)) > :is(.az-auto-header, .az-social-header) {
+html[data-installed='true'] #root:has(> .az-global-banner-fixed) > :is(.az-auto-header, .az-social-header) {
   padding-top: 0;
   top: var(--az-banner-height, 0px) !important;
 }
@@ -1636,7 +1633,7 @@ html[data-installed='true'] dialog:not(.intro-overlay):not(.signal) {
 .az-maintenance-hint svg{color:#c3ef9b;margin-top:2px}
 .az-maintenance-hint small{font-size:11px;color:#a8b8a1;line-height:1.55}
 .az-maintenance-footer{padding:0!important;margin:0!important;min-height:0!important;color:#899789;font-size:11px;display:block;text-align:center;border:0!important}
-.az-restored-notice{position:fixed;z-index:2147483645;left:50%;transform:translateX(-50%);bottom:calc(92px + env(safe-area-inset-bottom,0px));width:min(440px,calc(100% - 24px));display:flex;align-items:center;gap:12px;background:#202d22;border:1px solid #a6ee7155;border-radius:20px;box-shadow:0 16px 55px #0008;padding:15px;color:#f4faef}
+.az-restored-notice{position:fixed;z-index:95;left:50%;transform:translateX(-50%);bottom:calc(92px + env(safe-area-inset-bottom,0px));width:min(440px,calc(100% - 24px));display:flex;align-items:center;gap:12px;background:#202d22;border:1px solid #a6ee7155;border-radius:20px;box-shadow:0 16px 55px #0008;padding:15px;color:#f4faef}
 .az-restored-icon{display:grid;place-items:center;width:38px;height:38px;flex:none;border-radius:13px;background:#a9f66a20;color:#baff70;font-size:24px}
 .az-restored-notice>div{flex:1;min-width:0}
 .az-restored-notice strong{font-size:14px;color:#d4ffb4}
@@ -1661,3 +1658,136 @@ html[data-installed='true'] dialog:not(.intro-overlay):not(.signal) {
 .az-desk-message p{margin-top:4px;white-space:pre-wrap}
 .az-desk-rating{display:grid;gap:8px}.az-desk-rating>div{display:flex;flex-wrap:wrap;gap:6px}.az-desk-rating button{padding:9px 12px;border:1px solid #baff5040;border-radius:10px;color:#d0fc9e}
 .az-desk-error{color:#ff9595}
+
+
+/* Desktop navigation uses the same grouped, coloured icon rows as account settings. */
+.az-desktop-sidebar { display: none; }
+/* Retain the banner and its measured spacing even under native modal backdrops. */
+dialog::backdrop { -webkit-backdrop-filter: blur(7px); backdrop-filter: blur(7px); }
+.az-restored-notice { box-sizing: border-box; }
+.az-restored-notice button { display: grid; place-items: center; border-radius: 10px; }
+.az-restored-notice button:hover { color: #fff; background: #ffffff12; }
+
+@media (min-width: 1024px) {
+  :root { scrollbar-gutter: stable; --az-desktop-header: 72px; }
+  #root > header .top { height: var(--az-desktop-header); }
+  .frame { width: min(100% - 56px, 1640px); }
+  .az-global-banner-content { width: min(100% - 56px, 1640px); justify-content: flex-start; }
+  .az-desktop-chrome .top nav,
+  .az-desktop-chrome .hub-wrap,
+  .az-social-bottom { display: none !important; }
+  .az-app-layout.az-desktop-layout {
+    width: min(100% - 56px, 1640px);
+    margin-inline: auto;
+    display: grid;
+    grid-template-columns: clamp(202px, 16.5vw, 252px) minmax(0, 1fr);
+    align-items: start;
+    gap: clamp(20px, 2.2vw, 38px);
+  }
+  .az-desktop-sidebar {
+    display: block;
+    position: sticky;
+    top: calc(var(--az-banner-height, 0px) + var(--az-desktop-header) + 22px);
+    max-height: calc(100vh - var(--az-banner-height, 0px) - var(--az-desktop-header) - 44px);
+    max-height: calc(100dvh - var(--az-banner-height, 0px) - var(--az-desktop-header) - 44px);
+    margin-block: 22px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    border-radius: 16px;
+    align-self: start;
+  }
+  .az-desktop-sidebar nav { display: grid; gap: 14px; }
+  .az-desktop-nav-group {
+    display: grid;
+    border: 1px solid #ffffff20;
+    border-radius: 16px;
+    overflow: hidden;
+    background: linear-gradient(145deg, #23272d, #191c21);
+  }
+  .az-desktop-nav-group a {
+    display: grid;
+    grid-template-columns: 34px minmax(0, 1fr) 15px;
+    align-items: center;
+    gap: 10px;
+    min-height: 58px;
+    padding: 10px 12px;
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 600;
+    text-align: left;
+    line-height: 1.3;
+  }
+  .az-desktop-nav-group a + a { border-top: 1px solid #ffffff12; }
+  .az-desktop-nav-group a > span:nth-child(2) { min-width: 0; overflow-wrap: anywhere; }
+  .az-nav-icon {
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    background: color-mix(in srgb, currentColor 17%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 19%, transparent);
+  }
+  .az-nav-chevron { color: #9ca4ae; }
+  .az-desktop-nav-group a:hover { background: #ffffff0d; }
+  .az-desktop-nav-group a[aria-current='page'] {
+    background: #baff5013;
+    color: var(--lime);
+    box-shadow: inset 3px 0 var(--lime);
+  }
+  .az-desktop-nav-group a[aria-current='page'] .az-nav-chevron { color: var(--lime); }
+  .az-desktop-nav-group a:focus-visible { outline-offset: -3px; }
+  .az-desktop-layout > main.frame {
+    width: 100%;
+    min-width: 0;
+    margin: 0;
+    padding-top: 22px;
+    padding-bottom: 40px;
+  }
+  .az-desktop-layout > main.frame.az-social-space {
+    padding-bottom: 40px !important;
+    min-height: calc(100svh - var(--az-banner-height, 0px) - var(--az-desktop-header));
+  }
+  .az-desktop-layout .hub-heading,
+  .az-desktop-layout .hub-page .community,
+  .az-desktop-layout .join-hub {
+    width: min(100%, 960px);
+    margin-inline: auto;
+  }
+  .az-desktop-layout .az-social-space .az-channel-head,
+  .az-desktop-layout .az-social-space .az-release { width: min(100%, 960px); margin-inline: auto; }
+  .az-desktop-layout .hero-body { min-width: 0; max-width: 62%; padding-inline: clamp(20px, 2.2vw, 40px); }
+  .az-desktop-layout .hero h1 { font-size: clamp(32px, 3.4vw, 58px); }
+  .az-desktop-layout .hero .actions { flex-wrap: wrap; }
+  .az-desktop-layout .specs { flex-wrap: wrap; gap: 8px 12px; }
+  .az-desktop-layout .metric { padding: clamp(15px, 1.5vw, 24px); }
+  .az-desktop-layout .metric-name { font-size: clamp(12px, 1.15vw, 15px); }
+  .az-desktop-layout .metric-value { font-size: clamp(24px, 2.2vw, 37px); }
+  .start-page .stage { min-height: clamp(420px, calc(100svh - var(--az-banner-height, 0px) - 280px), 720px); }
+  .start-page .welcome-copy { margin-block: 42px; }
+  .start-page .features { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .start-page .features > button { grid-template-columns: 42px minmax(0, 1fr) 18px; align-items: center; gap: 12px; padding: 18px; }
+  .start-page .features > button > svg:first-child { width: 42px; height: 42px; padding: 10px; border-radius: 12px; background: #baff5019; color: #baff70; }
+  .start-page .features > button:nth-child(2) > svg:first-child { background: #78bfff22; color: #78bfff; }
+  .start-page .features > button:nth-child(3) > svg:first-child { background: #b99cff22; color: #b99cff; }
+  .start-page .features > button > svg:last-child { position: static; margin: 0; }
+  .start-page .features > button > span { min-width: 0; overflow-wrap: anywhere; }
+  .az-restored-notice { left: auto; right: 24px; bottom: 24px; transform: none; width: min(400px, calc(100% - 48px)); }
+  body:has(.az-social-bottom) .cookie-float { bottom: 16px !important; }
+  dialog:not(.intro-overlay):not(.signal) { max-height: min(90dvh, 1020px); max-width: calc(100vw - 48px); }
+}
+@media (min-width: 1024px) and (max-width: 1290px) {
+  .az-app-layout.az-desktop-layout { width: calc(100% - 40px); grid-template-columns: 208px minmax(0, 1fr); gap: 20px; }
+  .az-desktop-layout .hero-body { max-width: 75%; }
+  .az-desktop-layout .hero h1 { font-size: clamp(30px, 3vw, 42px); }
+  .az-desktop-layout .metrics { gap: 10px; }
+  .az-desktop-layout .spark { opacity: .38; width: 22%; }
+  .az-desktop-layout .lists { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .az-desktop-layout .garage-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .az-desktop-layout .cost-layout { grid-template-columns: minmax(0, 1fr); }
+}
+/* Medium windows retain the mobile navigation without squeezing desktop links. */
+@media (min-width: 851px) and (max-width: 1023px) {
+  .az-auto-header .top:has(nav) { flex-wrap: wrap; height: auto; padding-block: 10px; }
+  .az-auto-header .top nav { order: 3; flex: 1 0 100%; height: 43px; justify-content: space-between; gap: 12px; }
+}
