@@ -389,7 +389,7 @@ function PostCard({ post, mine, visit, setup, reload }: { post: Post; mine?: str
   }, [user?.id, post.id, post.state])
   return <article ref={viewAnchor} className={'story az-post'+(post.pinned_at?' az-pinned-post':'')}>
     <div className="az-post-head"><button className="slug" onClick={() => visit(post.slug)}><Identity person={post.kind==='news'?{...post,avatar:post.avatar||mediaRoot+'icon-192.png'}:post} /></button><small>№{postNumber(post)}<br />{stamp(post.created_at)}</small></div>
-    {post.owner && <span className="az-official"><Verified size={18}/> {post.kind==='news'?'Официальная новость':'Официальная публикация'}</span>}
+    {post.owner && <span className="az-official"><Verified size={18} kind={post.kind==='news'?'news':'account'}/> {post.kind==='news'?'Официальная новость AutoZar1x':'Официальная публикация'}</span>}
     {post.pinned_at&&<span className="az-pin-label"><Pin size={15}/> Закреплённая новость</span>}
     <h3 translate="no">{post.title}</h3>
     {post.updated_at&&<div className="az-edited"><small>Изменено {stamp(post.updated_at)}</small><button className="text-button" onClick={()=>{if(!setup())return;if(history!==null)setHistory(null);else void run(async()=>setHistory((await call<{items:Revision[]}>('postHistory',{id:post.id})).items))}}><History size={15}/> {history!==null?'Свернуть историю':'История изменений'}</button></div>}
@@ -567,8 +567,8 @@ export function Community({feedOnly=false,newsOnly=false,channelOnly=false,start
     {failure&&<p role="alert">{failure} <button className="text-button" onClick={()=>load(target)}>Повторить</button></p>}
     {mode==='chat'?<Chat to={chat} choose={talk}/>:mode==='search'?<>
       <form className="line-form" onSubmit={e=>{e.preventDefault();void run(async()=>setPeople((await call<{users:Person[]}>('search',{slug:query.trim().replace(/^@/,'')})).users))}}><input aria-label="Поиск водителей" placeholder="Поиск водителей по ID" value={query} onChange={e=>setQuery(e.target.value)} required maxLength={25}/><button className="btn primary" aria-label="Найти"><Search size={18}/></button></form>
-      <button className="tool-row az-creator" onClick={()=>visit('zar1x')}><span><b>Открыть профиль создателя</b><small>AutoZar1x</small></span><ArrowRight size={18}/></button>
-      {people?.map(p=><button key={p.slug} className="tool-row" onClick={()=>visit(p.slug)}><Identity person={p}/><ArrowRight size={17}/></button>)}{people?.length===0&&<p>Ничего не найдено.</p>}
+      <button className="tool-row az-creator az-search-result" onClick={()=>visit('zar1x')}><span><b>Открыть профиль создателя</b><small>AutoZar1x</small></span><ArrowRight size={18}/></button>
+      {people?.map(p=><button key={p.slug} className="tool-row az-search-result" onClick={()=>visit(p.slug)}><Identity person={p}/><ArrowRight size={17}/></button>)}{people?.length===0&&<p>Ничего не найдено.</p>}
     </>:mode==='edit'?<Editor initial={profile?.slug===mine?profile:null} done={visit}/>:mode==='custom'&&profile?<Customize profile={profile} done={()=>visit(profile.slug)}/>:mode==='post'?<>
       <button className="text-button" onClick={()=>newsOnly||feedOnly?switchTo('feed'):own()}>← Назад</button><Composer news={newsOnly} done={()=>newsOnly||feedOnly?switchTo('feed'):own()}/>
     </>:<>

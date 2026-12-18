@@ -62,14 +62,15 @@ import { siteReleases } from './releases.ts'
 import { labelPlan, paidTier, TierIcon } from './Tier.tsx'
 import { activated } from './Account.tsx'
 
+const StaffMenu = lazy(() => import('./StaffMenu.tsx'))
 const Places = lazy(() => import('./Places.tsx'))
 const Community = lazy(() => import('./Community.tsx').then((m) => ({ default: m.Community })))
 const Useful = lazy(() => import('./Useful.tsx').then((m) => ({ default: m.Useful })))
 const key = 'autozar1x-guest-v1'
 const routes = Object.keys(pages) as Page[]
 const hub: Page[] = pagesBuild
-  ? ['news', 'searchId', 'feed', 'community', 'messages', 'socialProfile', 'channel', 'updates', 'socialSupport', 'places', 'useful', 'support']
-  : ['useful', 'support']
+  ? ['news', 'searchId', 'feed', 'community', 'messages', 'socialProfile', 'channel', 'updates', 'socialSupport', 'places', 'useful', 'support', 'staff']
+  : ['useful', 'support', 'staff']
 const socialPages:Page[]=['news','searchId','feed','community','messages','socialProfile','channel','updates','socialSupport']
 const icons = {
   searchId: Search,
@@ -83,6 +84,7 @@ const icons = {
   places: MapPinned,
   useful: Compass,
   support: Headphones,
+  staff: ShieldAlert,
   socialSupport: Headphones,
   overview: LayoutGrid,
   journal: BookOpen,
@@ -122,7 +124,7 @@ function ChannelHead() {
     </div>
   </section>
 }
-function UpdateCenter(){return <section className="az-release stack"><div className="az-channel-head"><History size={30}/><h2>История обновлений AutoZar1x</h2><p>Все заметные изменения сайта, новые возможности и исправления.</p></div>{siteReleases.map(release=><article className="story az-release-entry" key={release.id}><small>{release.date} · {release.category}</small><h3>{release.title}</h3><ul>{release.changes.map(change=><li key={change}>{change}</li>)}</ul></article>)}<article className="story"><small>В планах</small><h3>Дальнейшее развитие</h3><p>Повышение стабильности, проверка платёжной системы и новые автомобильные инструменты.</p></article></section>}
+function UpdateCenter(){return <section className="az-release stack"><div className="az-channel-head"><History size={30}/><h2>История обновлений AutoZar1x</h2><p>Все заметные изменения сайта, новые возможности и исправления.</p></div>{siteReleases.map(release=><article className="story az-release-entry" key={release.id}><small>{release.date} · {release.category}</small><h3>{release.title}</h3><ul>{release.changes.map(change=><li key={change}>{change}</li>)}</ul></article>)}</section>}
 
 const desktopColors: Partial<Record<Page, string>> = {
   overview: '#a3e76f', journal: '#78bfff', costs: '#b99cff', service: '#ffbf70', garage: '#57d5d1',
@@ -134,7 +136,7 @@ function DesktopNav({ page, social }: { page: Page; social: boolean }) {
   const primary: Page[] = social
     ? ['searchId', 'feed', 'messages', 'channel', 'updates', 'socialProfile', 'socialSupport']
     : car ? routes.filter(id => !hub.includes(id)) : ['overview']
-  const secondary = social ? [] : hub.filter(id => !socialPages.includes(id))
+  const secondary = social ? [] : hub.filter(id => id!=='staff'&&!socialPages.includes(id))
   const row = (id: Page) => {
     const Icon = icons[id]
     const active = page === id || (id === 'feed' && page === 'community')
@@ -164,6 +166,8 @@ function Header({ page, exitDemo, overlay, transient, dismissTransient }: { page
     day,
     garage: { profile },
   } = useApp()
+  const taps=useRef({count:0,time:0})
+  function logoClick(){const now=Date.now();taps.current={count:now-taps.current.time<1800?taps.current.count+1:1,time:now};if(taps.current.count>=5){taps.current.count=0;go('staff')}else if(page!=='staff')go(social?'channel':'overview')}
   const name = profile?.name ?? user?.name
   const social=socialPages.includes(page as Page)
   useChannelStatus(page==='channel')
@@ -172,7 +176,7 @@ function Header({ page, exitDemo, overlay, transient, dismissTransient }: { page
   return (
     <header className={(social?'az-social-header':'az-auto-header')+(page!=='welcome'?' az-desktop-chrome':'')}>
       <div className="frame top">
-        <button className="wordmark" aria-label="AutoZar1x" onClick={() => go(social?'channel':'overview')}>
+        <button className="wordmark" aria-label="AutoZar1x" onClick={logoClick}>
           <svg viewBox="0 0 47 34" aria-hidden="true">
             <path fill="currentColor" d={logoPath} />
           </svg>
@@ -202,6 +206,7 @@ function Header({ page, exitDemo, overlay, transient, dismissTransient }: { page
           </nav>
         )}
         <div className="utilities">
+          {user&&!(!social&&car?.id===demoId)&&<button className="pro az-subscription-trigger" onClick={()=>open({type:'pro'})}><Wallet size={16}/> <span>Подписка</span></button>}
           {(car || user) && (
             <button className="bell" aria-label="Уведомления" onClick={() => open({ type: 'bell' })}>
               <Bell size={22} />
@@ -213,7 +218,7 @@ function Header({ page, exitDemo, overlay, transient, dismissTransient }: { page
               <LogOut size={16} />
               Выйти из демо
             </button>
-          ) : !social && (!user || (plan === 'Free' && !user.owner)) ? (
+          ) : !social && !user ? (
             <button className="pro" onClick={() => open({ type: 'pro' })}>
               Тарифы
             </button>
@@ -240,7 +245,7 @@ function Header({ page, exitDemo, overlay, transient, dismissTransient }: { page
       </div>
       {!social&&<div className="hub-wrap">
         <div className="frame hub" role="navigation" aria-label="Разделы сайта">
-          {hub.filter(id=>!socialPages.includes(id)).map((id) => {
+          {hub.filter(id=>id!=='staff'&&!socialPages.includes(id)).map((id) => {
             const Icon = icons[id]
             return (
               <a
@@ -597,7 +602,7 @@ function App() {
   }, [denied])
   function go(p: Page, f?: Kind | 'important') {
     if (lock.current) return
-    if (!user && socialPages.includes(p)) { open({type:'auth'}); return }
+    if (!user && (socialPages.includes(p)||p==='staff')) { open({type:'auth'}); return }
     setFilter(f)
     setPopup(null)
     setPage(p)
@@ -679,7 +684,7 @@ function App() {
     if (id === garage.selected || (await save({ ...garage, selected: id }, 'Автомобиль выбран')))
       go('overview')
   }
-  const current = !user && socialPages.includes(page) ? 'welcome' : car || hub.includes(page) ? page : 'welcome'
+  const current = !user && (socialPages.includes(page)||page==='staff') ? 'welcome' : car || hub.includes(page) ? page : 'welcome'
   const social=socialPages.includes(current as Page)
   if (denied)
     return (
@@ -794,20 +799,20 @@ function App() {
         </main>
       ) : <>
       <Header page={current} exitDemo={exitDemo} overlay={popup?.type} transient={msg} dismissTransient={()=>setMessage('')}/>
-      <div className={'az-app-layout'+(current!=='welcome'?' az-desktop-layout':'')}>
-      {current!=='welcome'&&<DesktopNav page={current} social={social}/>}
+      <div className={'az-app-layout'+(current==='staff'?' az-staff-layout':current!=='welcome'?' az-desktop-layout':'')}>
+      {current!=='welcome'&&current!=='staff'&&<DesktopNav page={current} social={social}/>}
       <main
         className={social?'frame hub-page az-social-space'+(page==='channel'?' az-channel-page':''):hub.includes(current as Page) ? 'frame hub-page' : car ? 'frame' : 'frame start-page'}
         key={current + car?.id + filter}
       >
-        {!social&&user&&<MfaPrompt/>}
+        {!social&&user&&current!=='staff'&&<MfaPrompt/>}
         {hub.includes(current as Page) ? (
           <>
             <div className="hub-heading">
               <h1>{page === 'feed' ? 'Лента публикаций' : pages[page]}</h1>
             </div>
             <Suspense fallback={<p role="status">Открываем раздел…</p>}>
-              {page === 'places' ? (
+              {page==='staff'?<StaffMenu/>:page === 'places' ? (
                 <Places />
               ) : page === 'useful' ? (
                 <Useful />
@@ -831,7 +836,7 @@ function App() {
         ) : (
           <GaragePage />
         )}
-        {!social&&<footer>
+        {!social&&current!=='staff'&&<footer>
           <Creator />
           <button className="docs-link" onClick={() => open({ type: 'legal' })}>
             Документы и cookie
@@ -897,6 +902,8 @@ function MaintenanceGate() {
   const [restored, setRestored] = useState(false)
   const [checking, setChecking] = useState(false)
   const [lastChecked, setLastChecked] = useState('')
+  const [remaining,setRemaining]=useState(5)
+  const nextAt=useRef(Date.now()+5000)
   const waiting = useRef(false)
   const refresh = useRef<() => void>(() => {})
   useEffect(() => {
@@ -908,13 +915,16 @@ function MaintenanceGate() {
       if (disposed || busy) return
       busy = true
       setChecking(true)
+      nextAt.current=Date.now()+5000;setRemaining(5)
       controller = new AbortController()
       const timer = window.setTimeout(() => controller?.abort(), 12000)
       try {
         const health = await maintenanceStatus(controller.signal)
         if (disposed) return
         setLastChecked(new Date().toLocaleTimeString('ru-RU', {hour:'2-digit', minute:'2-digit', second:'2-digit'}))
-        if (health.active) {
+        if (health.active && health.result!=='vpn' && await (await import('./cloud.ts')).maintenanceOwner()) {
+          if(disposed)return;waiting.current=false;try{sessionStorage.removeItem('az-maintenance-waiting')}catch{};setRestored(false);setMode('open')
+        } else if (health.active) {
           waiting.current = true
           try { sessionStorage.setItem('az-maintenance-waiting','1') } catch {}
           setRestored(false)
@@ -944,6 +954,7 @@ function MaintenanceGate() {
     refresh.current = () => void check()
     void check()
     const poll = window.setInterval(resume, 5000)
+    const countdown=window.setInterval(()=>setRemaining(Math.max(0,Math.ceil((nextAt.current-Date.now())/1000))),200)
     document.addEventListener('visibilitychange', resume)
     window.addEventListener('pageshow', resume)
     window.addEventListener('online', resume)
@@ -951,6 +962,7 @@ function MaintenanceGate() {
       disposed = true
       controller?.abort()
       clearInterval(poll)
+      clearInterval(countdown)
       document.removeEventListener('visibilitychange', resume)
       window.removeEventListener('pageshow', resume)
       window.removeEventListener('online', resume)
@@ -995,7 +1007,7 @@ function MaintenanceGate() {
         <div className="az-maintenance-visual" aria-hidden="true"><div className="az-maintenance-orbit"/><div className="az-maintenance-symbol">{vpn?<ShieldAlert size={48}/>:<Wrench size={48}/>}</div><span className="az-maintenance-spark">+</span></div>
         <h1>{closed ? 'Становимся лучше' : vpn?'Вход через VPN':'Проверяем соединение'}</h1>
         <p>{closed ? 'Ведутся технические работы или обновление, пожалуйста попробуйте зайти позже.' : vpn?'Система обнаружила подключение через VPN, прокси или сеть за пределами региона доступа. Отключите VPN и повторите проверку.':'Не удалось связаться с сервером. Если VPN включён, отключите его. Повторяем проверку автоматически.'}</p>
-        <div className="az-maintenance-live"><div><i/><span>Автоматическая проверка</span><strong>5 сек.</strong></div><small>{lastChecked ? 'Последняя проверка: '+lastChecked : 'Ожидаем ответа сервера'}</small></div>
+        <div className="az-maintenance-live"><div><i/><span>Автоматическая проверка</span><strong>{remaining} сек.</strong></div><small>{lastChecked ? 'Последняя проверка: '+lastChecked : 'Ожидаем ответа сервера'}</small></div>
         <button className="btn primary" disabled={checking} onClick={() => refresh.current()}>{checking ? 'Проверяем…' : 'Проверить доступность'} <ChevronDown size={18} aria-hidden="true"/></button>
         <div className="az-maintenance-hint"><Bell size={18} aria-hidden="true"/><small>{vpn?'После восстановления доступного подключения сайт откроется автоматически.':'Как только соединение восстановится, сайт откроется автоматически.'}</small></div>
       </section>

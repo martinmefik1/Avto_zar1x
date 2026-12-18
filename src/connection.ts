@@ -26,7 +26,7 @@ export async function maintenanceStatus(signal:AbortSignal):Promise<Health>{
 export async function allowed(){
   if(!pagesBuild)return
   let data:{result:string}|undefined
-  try{const h=await health();if(h.active)throw Error('Технические работы');if(h.result!=='retry')data=h}catch(e){if(e instanceof Error&&e.message==='Технические работы')throw e}
+  try{const h=await health();if(h.active){if(h.result==='vpn')throw Error('Отключите VPN');if(await (await import('./cloud.ts')).maintenanceOwner())return;throw Error('Технические работы');}if(h.result!=='retry')data=h}catch(e){if(e instanceof Error&&(e.message==='Технические работы'||e.message==='Отключите VPN'))throw e}
   if(!data){
     const controller=new AbortController()
     const timer=window.setTimeout(()=>controller.abort(),10000)

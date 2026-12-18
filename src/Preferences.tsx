@@ -354,7 +354,7 @@ function MySupportCases({initialCategory,onReset}:{initialCategory?:SupportCateg
   }
   const composer=(first=false)=><form className={'az-web-compose'+(first?' first':'')} onSubmit={e=>{e.preventDefault();void sendMessage()}}>
     <label className="az-web-input-label" htmlFor="az-support-message">{first?(category==='vag'?'Марка, модель, год и симптомы':'Опишите вашу проблему'):'Ваше сообщение'}</label>
-    <textarea id="az-support-message" value={draft} maxLength={3200} rows={first?3:2} placeholder={first?(category==='vag'?'Например: Škoda Octavia, 2016, проверка DSG':'Чем можем помочь?'):'Напишите сообщение…'} onChange={e=>setDraft(e.target.value)} disabled={busy}/>
+    <textarea id="az-support-message" onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();if(!busy&&draft.trim())e.currentTarget.form?.requestSubmit()}}} value={draft} maxLength={3200} rows={first?3:2} placeholder={first?(category==='vag'?'Например: Škoda Octavia, 2016, проверка DSG':'Чем можем помочь?'):'Напишите сообщение…'} onChange={e=>setDraft(e.target.value)} disabled={busy}/>
     <div className="az-web-compose-actions"><small>{draft.length}/3200</small><button className="btn primary" type="submit" disabled={busy||!draft.trim()}><Send size={18}/>{busy?'Отправляем…':'Отправить'}</button></div>
   </form>
   const rate=async(ticket:string,rating:number)=>{

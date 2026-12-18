@@ -527,6 +527,7 @@ export function until(ms: number) {
 export function activated(tier: string, ms: number) {
   return 'Подписка ' + tier + ' активирована ' + until(ms)
 }
+function AnimatedPrice({amount}:{amount:number}){const [value,setValue]=useState(amount);const previous=useRef(amount);useEffect(()=>{const from=previous.current;if(window.matchMedia('(prefers-reduced-motion: reduce)').matches||document.documentElement.dataset.motion==='off'){previous.current=amount;setValue(amount);return}let frame=0;const start=performance.now();const tick=(now:number)=>{const t=Math.min(1,(now-start)/320);const next=Math.round(from+(amount-from)*(1-Math.pow(1-t,3)));previous.current=next;setValue(next);if(t<1)frame=requestAnimationFrame(tick)};frame=requestAnimationFrame(tick);return()=>cancelAnimationFrame(frame)},[amount]);return <span className="az-price-value">{money(value)}</span>}
 export function Pro({ tier }: { tier?: 'Lite' | 'Go' | 'Pro' }) {
   const { user, plan, pro, car, run, account, open, toast, busy } = useApp()
   const [selected, select] = useState(tier ?? (plan === 'Free' ? 'Pro' : plan))
@@ -645,9 +646,7 @@ export function Pro({ tier }: { tier?: 'Lite' | 'Go' | 'Pro' }) {
               {labelPlan(t)}
             </b>
             <span>
-              {money(
-                annual ? planPrice[t] * 10 : t === 'Pro' && user?.price ? user.price : planPrice[t],
-              )}{' '}
+              <AnimatedPrice amount={annual ? planPrice[t]*10 : t==='Pro'&&user?.price?user.price:planPrice[t]}/>{' '}
               <small>{annual ? '/ год' : '/ мес.'}</small>
             </span>
           </button>
@@ -711,7 +710,6 @@ export function Pro({ tier }: { tier?: 'Lite' | 'Go' | 'Pro' }) {
         </div>
       )}
       <div className="stack">
-        <div className="az-subscription-support"><strong>Подписка и пробный период</strong><p>Временно для покупки подписки или получения пробного периода обращайтесь в чат поддержки на сайте. Оплата по СБП в разработке.</p><button className="btn secondary full" onClick={()=>open({type:'support',category:'support'})}>Написать в поддержку <ArrowRight size={17}/></button></div>
         {!user ? (
           <>
             <p className="hint">
@@ -769,7 +767,7 @@ export function Pro({ tier }: { tier?: 'Lite' | 'Go' | 'Pro' }) {
                 </label>
                 <button className="btn primary" disabled={busy || !accept} onClick={() => update('pay')}>
                   {sbp.test ? 'Тестовая оплата картой' : 'Оплатить по СБП'} ·{' '}
-                  {money(planPrice[selected] * (annual ? 10 : 1))}
+                  <AnimatedPrice amount={planPrice[selected]*(annual?10:1)}/>
                 </button>
               </>
             ) : !pagesBuild && user.price && selected === 'Pro' ? (
@@ -777,7 +775,7 @@ export function Pro({ tier }: { tier?: 'Lite' | 'Go' | 'Pro' }) {
                 Оплатить на 30 дней за {money(user.price)}
               </button>
             ) : (
-              <small>Оплата по СБП в разработке. Пока подписку можно активировать по промокоду.</small>
+              <small>Оплата по СБП временно недоступна. Можно активировать промокод.</small>
             )}
             <small>Разовый платёж за {annual ? 365 : 30} дней без автопродления.</small>
             {(pagesBuild || user.price) && (
@@ -920,9 +918,9 @@ export function SupportReset(){
       await sendChat(next,draft.trim())
     })}}>
       <Field title="Электронная почта"><input type="email" value={email} onChange={e=>setEmail(e.target.value)} required maxLength={240} autoComplete="email" placeholder="name@example.com"/></Field>
-      <Field title="Опишите проблему"><textarea value={draft} onChange={e=>setDraft(e.target.value)} maxLength={900} required placeholder="Что случилось с доступом?" rows={3}/></Field><button className="btn primary full" disabled={busy||!draft.trim()}><Send size={18}/> Создать обращение</button>
+      <Field title="Опишите проблему"><textarea onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();if(!busy&&draft.trim())e.currentTarget.form?.requestSubmit()}}} value={draft} onChange={e=>setDraft(e.target.value)} maxLength={900} required placeholder="Что случилось с доступом?" rows={3}/></Field><button className="btn primary full" disabled={busy||!draft.trim()}><Send size={18}/> Создать обращение</button>
     </form>:<>
-      {request.web?<div className="az-recovery-chat"><div className="az-desk-thread-head"><div><strong>Официальная поддержка</strong><small>{chat.state==='accepted'?'Специалист на связи':chat.state==='closed'?'Завершено':chat.state==='rejected'?'Отклонено':'Ожидает специалиста'}</small></div><KeyRound size={22}/></div><div className="az-desk-messages" ref={chatRef} aria-live="polite">{chat.rows.length?chat.rows.map(m=><div key={m.id} className={'az-desk-message '+m.direction}><small>{m.direction==='customer'?'Вы':'Поддержка'}</small><p>{m.body}</p><time>{new Date(m.created_at).toLocaleString('ru-RU')}</time></div>):<small>Опишите проблему, чтобы специалист получил обращение.</small>}</div>{chatError&&<p role="alert" className="az-desk-error">{chatError}</p>}{!['closed','rejected'].includes(chat.state)&&<form className="az-web-compose" onSubmit={e=>{e.preventDefault();if(draft.trim())void run(()=>sendChat(request,draft.trim()))}}><textarea aria-label="Сообщение поддержке" value={draft} rows={2} maxLength={1200} onChange={e=>setDraft(e.target.value)} placeholder="Напишите сообщение…" required/><div className="az-web-compose-actions"><small>{draft.length}/1200</small><button className="btn primary" disabled={busy||!draft.trim()}><Send size={17}/> Отправить</button></div></form>}{chat.state==='closed'&&!chat.rating&&<form className="az-web-compose" onSubmit={e=>{e.preventDefault();void run(async()=>{const c=await import('./cloud.ts');await c.supportResetChat(request.email,request.ticket,request.browser,'rate',{rating});setChat(old=>({...old,rating:Number(rating)}))})}}><label>Оцените поддержку цифрой от 1 до 5</label><div className="az-rating-input"><input inputMode="numeric" maxLength={1} value={rating} onChange={e=>setRating(e.target.value.replace(/[^1-5]/g,''))} placeholder="1–5"/><button className="btn primary" disabled={!rating||busy}>Отправить</button></div></form>}{chat.code&&<div className="az-web-reset-code"><strong>Одноразовый код · действует 5 минут</strong><code>{chat.code}</code><button className="btn secondary full" onClick={()=>void navigator.clipboard.writeText(chat.code||'').then(()=>toast('Код скопирован')).catch(()=>toast('Скопируйте код вручную'))}>Копировать код</button></div>}<button type="button" className="text-button" onClick={()=>{setEmail(request.email);setDraft('');setChat({rows:[],state:'new'});nonce.current=null;remember(null)}}>Создать новый запрос</button></div>:<div className="card stack az-reset-status"><b>Обращение на восстановление</b><small>Оператор задаст вопросы в Telegram. После проверки он отправит одноразовый код на 5 минут.</small><button type="button" className="btn secondary full" disabled={busy} onClick={()=>{setEmail(request.email);remember(null)}}>Создать новое обращение на восстановление</button><a className="btn secondary full" href={telegram} target="_blank" rel="noopener noreferrer">Открыть диалог в Telegram</a><small>Если в боте несколько обращений, выберите нужное в разделе «Мои обращения».</small></div>}
+      {request.web?<div className="az-recovery-chat"><div className="az-desk-thread-head"><div><strong>Официальная поддержка</strong><small>{chat.state==='accepted'?'Специалист на связи':chat.state==='closed'?'Завершено':chat.state==='rejected'?'Отклонено':'Ожидает специалиста'}</small></div><KeyRound size={22}/></div><div className="az-desk-messages" ref={chatRef} aria-live="polite">{chat.rows.length?chat.rows.map(m=><div key={m.id} className={'az-desk-message '+m.direction}><small>{m.direction==='customer'?'Вы':'Поддержка'}</small><p>{m.body}</p><time>{new Date(m.created_at).toLocaleString('ru-RU')}</time></div>):<small>Опишите проблему, чтобы специалист получил обращение.</small>}</div>{chatError&&<p role="alert" className="az-desk-error">{chatError}</p>}{!['closed','rejected'].includes(chat.state)&&<form className="az-web-compose" onSubmit={e=>{e.preventDefault();if(draft.trim())void run(()=>sendChat(request,draft.trim()))}}><textarea onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();if(!busy&&draft.trim())e.currentTarget.form?.requestSubmit()}}} aria-label="Сообщение поддержке" value={draft} rows={2} maxLength={1200} onChange={e=>setDraft(e.target.value)} placeholder="Напишите сообщение…" required/><div className="az-web-compose-actions"><small>{draft.length}/1200</small><button className="btn primary" disabled={busy||!draft.trim()}><Send size={17}/> Отправить</button></div></form>}{chat.state==='closed'&&!chat.rating&&<form className="az-web-compose" onSubmit={e=>{e.preventDefault();void run(async()=>{const c=await import('./cloud.ts');await c.supportResetChat(request.email,request.ticket,request.browser,'rate',{rating});setChat(old=>({...old,rating:Number(rating)}))})}}><label>Оцените поддержку цифрой от 1 до 5</label><div className="az-rating-input"><input inputMode="numeric" maxLength={1} value={rating} onChange={e=>setRating(e.target.value.replace(/[^1-5]/g,''))} placeholder="1–5"/><button className="btn primary" disabled={!rating||busy}>Отправить</button></div></form>}{chat.code&&<div className="az-web-reset-code"><strong>Одноразовый код · действует 5 минут</strong><code>{chat.code}</code><button className="btn secondary full" onClick={()=>void navigator.clipboard.writeText(chat.code||'').then(()=>toast('Код скопирован')).catch(()=>toast('Скопируйте код вручную'))}>Копировать код</button></div>}<button type="button" className="text-button" onClick={()=>{setEmail(request.email);setDraft('');setChat({rows:[],state:'new'});nonce.current=null;remember(null)}}>Создать новый запрос</button></div>:<div className="card stack az-reset-status"><b>Обращение на восстановление</b><small>Оператор задаст вопросы в Telegram. После проверки он отправит одноразовый код на 5 минут.</small><button type="button" className="btn secondary full" disabled={busy} onClick={()=>{setEmail(request.email);remember(null)}}>Создать новое обращение на восстановление</button><a className="btn secondary full" href={telegram} target="_blank" rel="noopener noreferrer">Открыть диалог в Telegram</a><small>Если в боте несколько обращений, выберите нужное в разделе «Мои обращения».</small></div>}
       {!checkedCode?<form className="stack" onSubmit={e=>{e.preventDefault();const fd=new FormData(e.currentTarget),code=String(fd.get('code')||'').toLowerCase().replace(/[-\s]/g,'');void run(async()=>{
         if(request.expires<=Date.now()){remember(null);toast('Запрос истёк. Создайте новый.');return}
         const cloud=await import('./cloud.ts')

@@ -28,6 +28,7 @@ export const pages = {
   useful: 'Полезное',
   support: 'Поддержка',
   socialSupport: 'Поддержка',
+  staff: 'STAFF MENU',
 }
 export type Page = keyof typeof pages
 export type SupportCategory = 'support'|'reset'|'vag'
