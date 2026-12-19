@@ -1,3 +1,4 @@
+import {BadgeCheck as SupportBadge} from './BrandIcons.tsx'
 import { SupportIdentity, SupportWarning } from './Support.tsx'
 import { useEffect, useState, useRef } from 'react'
 import {
@@ -35,7 +36,7 @@ import type { Plan } from '../shared/model.ts'
 import { mediaRoot, pagesBuild } from './runtime.ts'
 import { Contacts } from './Support.tsx'
 import { Field } from './EntryForm.tsx'
-import { SupportReset } from './Account.tsx'
+import { SupportReset,restoreSupportReset } from './Account.tsx'
 
 const consent = 'az-cookies-v1'
 function readPref(name: string) {
@@ -387,7 +388,7 @@ function MySupportCases({initialCategory,onReset}:{initialCategory?:SupportCateg
     {current&&<div className="az-desk-thread">
       <div className="az-desk-thread-head"><div><strong>{subject(current)}</strong><small>{status(current.state)}</small></div><button className="az-desk-refresh" aria-label="Закрыть переписку" onClick={()=>setSelected('')}><X size={17}/></button></div>
       <div className="az-desk-messages" ref={threadRef} aria-label="Переписка с поддержкой">
-        {historyLoading?<small>Загружаем переписку…</small>:historyError?<p role="alert" className="az-desk-error">{historyError}</p>:messages.length?messages.map(m=><div key={m.id} className={'az-desk-message '+(m.direction==='customer'?'customer':'operator')}><small>{m.direction==='customer'?'Вы':'Официальная поддержка'}</small><p>{m.body}</p><time>{new Date(m.created_at).toLocaleString('ru-RU')}</time></div>):<small>Сообщений пока нет.</small>}
+        {historyLoading?<small>Загружаем переписку…</small>:historyError?<p role="alert" className="az-desk-error">{historyError}</p>:messages.length?messages.map(m=><div key={m.id} className={'az-desk-message '+(m.direction==='customer'?'customer':'operator')}><small>{m.direction==='customer'?'Вы':<span className="az-verified-line">Поддержка <SupportBadge size={15}/></span>}</small><p>{m.body}</p><time>{new Date(m.created_at).toLocaleString('ru-RU')}</time></div>):<small>Сообщений пока нет.</small>}
       </div>
       {current.state==='closed'&&(current.rating?<div className="az-desk-rated"><Star size={19} fill="currentColor"/> Ваша оценка: {current.rating} из 5</div>:<div className="az-desk-rating"><strong>Как прошёл диалог?</strong><small>Напишите одну цифру от 1 до 5</small><form className="az-rating-input" onSubmit={e=>{e.preventDefault();if(/^[1-5]$/.test(ratingDraft))void rate(current.ticket,Number(ratingDraft))}}><input aria-label="Оценка от 1 до 5" inputMode="numeric" maxLength={1} placeholder="1–5" value={ratingDraft} onChange={e=>setRatingDraft(e.target.value.replace(/[^1-5]/g,''))}/><button type="submit" className="btn primary" disabled={busy||!ratingDraft}><Send size={16}/> Отправить</button></form></div>)}
       {liveChat?composer():activeTicket(current)&&<small className="az-desk-continue"><MessageCircle size={15}/> Это прежний диалог в Telegram. Новые обращения доступны в чате сайта.</small>}
@@ -401,6 +402,7 @@ export function SupportPage({full=false,initialCategory}:{full?:boolean;initialC
   return (
     <div className={'support-screen stack' + (full ? ' full-support' : '')}>
       <div className="az-support-sidebar"><div className="support-feature">
+        {restoreSupportReset()?.web&&<button className="btn primary full" onClick={()=>setResetMode(true)}>Вернуться в чат восстановления</button>}
         <SupportIdentity/>
         <h2>Официальная поддержка AutoZar1x</h2>
         <SupportWarning/>

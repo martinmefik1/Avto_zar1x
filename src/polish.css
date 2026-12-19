@@ -2210,3 +2210,32 @@ body .az-studio{position:fixed;inset:0;z-index:100000;box-sizing:border-box;heig
  .az-app-layout .cost-layout .row.entry{padding-block:8px;min-height:58px}
  .az-app-layout .cost-layout .budget-card{margin-top:8px}
 }
+.az-verified-line{display:inline-flex;gap:4px;align-items:center;color:#a6e5ff;font-weight:650}
+.az-verified-line svg{color:#69d2ff;filter:drop-shadow(0 0 5px #53bfff75)}
+body .az-studio{background:radial-gradient(ellipse at 0 20%,#2d4d47,transparent 58%),linear-gradient(120deg,#1c292f,#232d43);padding-inline:clamp(10px,1.45vw,32px)}
+.az-studio .az-rail,.az-studio .az-queue>.az-staff-card,.az-studio .az-work .az-staff-card{background:linear-gradient(145deg,#293949f5,#202d3cf0);border-color:#bcd9ee2e;box-shadow:0 6px 24px #10192a20}
+.az-studio .az-queue .az-staff-messages{background:linear-gradient(145deg,#273b4b,#273446);border:1px solid #9ed5ff20;justify-content:flex-start}
+.az-studio .az-queue .az-staff-message{margin:0;line-height:1.45;background:#33475d;border-radius:16px 16px 16px 5px}
+.az-studio .az-queue .az-staff-message:not(.customer){background:#354f49;border-radius:16px 16px 5px 16px}
+.az-studio .az-staff-case small{min-width:0}
+.az-studio .az-staff-case{grid-template-columns:minmax(0,1fr)}
+.az-studio .az-rail nav button[aria-pressed=true]{background:linear-gradient(120deg,#c7ff70,#96e2a2);color:#16332c}
+.az-studio .az-rail nav button{min-height:clamp(25px,3.8dvh,42px);padding-block:3px}
+.az-studio .az-rail nav small{color:#adc9d9;padding-block:5px}
+.az-studio .az-staff-head .btn.az-exit{background:#ae3048;color:#fff4f5;border:1px solid #ff8395;border-radius:12px;box-shadow:0 4px 18px #ee506526}
+.az-studio .az-staff-head .btn.az-exit:hover{background:#d23b52}
+.az-studio .az-nda{width:min(640px,100%);margin:auto;background:#243745;line-height:1.65;padding:clamp(16px,3vw,34px)}
+.az-studio .az-nda small{color:#ceff8d}
+.az-studio summary{cursor:pointer}
+.az-studio .az-work details p{line-height:1.6;overflow-wrap:anywhere}
+.az-promo-state.active,.az-promo-state.used{color:#a7f5bd}
+.az-promo-state.revoked{color:#ffa5a8}
+.az-promo-state.expired{color:#ffcb78}
+.az-recovery-chat .az-web-reset-code{background:#243e38;border:1px solid #bbf88688;border-radius:16px;margin:10px;box-shadow:0 4px 26px #96e6911a}
+.az-web-reset-code code{font-family:monospace;font-size:16px}
+.az-studio .az-work .az-staff-log small{overflow-wrap:anywhere}
+@media(min-width:1024px){
+ .az-app-layout:is([data-view=channel],[data-view=feed],[data-view=socialProfile],[data-view=community],[data-view=updates]) .az-community{align-content:start}
+ .az-desktop-layout[data-view=channel] .az-channel-feed{gap:18px}
+ .az-desktop-layout .az-pin-group .az-pinned-heading{margin-top:8px}
+}
