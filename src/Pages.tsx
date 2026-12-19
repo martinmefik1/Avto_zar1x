@@ -1,3 +1,4 @@
+import {Batch} from './Desktop.tsx'
 import { Tools } from './Estimate.tsx'
 import { useState } from 'react'
 import { BudgetCard, PlanningTools } from './Planning.tsx'
@@ -45,9 +46,9 @@ function FilteredList({ items }: { items: Entry[] }) {
   const [size, setSize] = useState(25)
   return (
     <>
-      {items.slice(0, size).map((e) => (
+      <Batch group={items[0]?.id+':'+items.length} size={3}>{items.slice(0, size).map((e) => (
         <Row e={e} key={e.id} expanded />
-      ))}
+      ))}</Batch>
       {size < items.length && (
         <button className="btn secondary full" onClick={() => setSize(size + 25)}>
           Показать ещё
@@ -246,9 +247,9 @@ export function Service() {
           <PanelTitle title="План обслуживания" />
           <div className="az-service-summary"><div><small>Текущий пробег</small><b>{fmt(mileage(car))} км</b></div><div><small>Бюджет работ по плану</small><b>{money(items.reduce((sum,s)=>sum+s.task.budget,0))}</b></div></div>
           <div className="az-service-tabs">{(['all','late','soon','later'] as const).map(k=><button key={k} aria-pressed={taskFilter===k} onClick={()=>setTaskFilter(k)}>{k==='all'?'Все':k==='late'?'Просрочено':k==='soon'?'Скоро':'Позже'} <b>{k==='all'?items.length:groups[k].length}</b></button>)}</div>
-          {visible.map((s) => (
+          <Batch group={taskFilter} size={2}>{visible.map((s) => (
             <TaskRow key={s.task.id} s={s} expanded />
-          ))}
+          ))}</Batch>
           {!visible.length && <Empty>{items.length?'В этой категории работ нет':'Добавьте напоминание по дате или пробегу'}</Empty>}
           <p className="hint">
             <CalendarClock size={18} />
@@ -278,7 +279,7 @@ export function GaragePage() {
         </button>
       </PageTitle>
       <div className="garage-grid">
-        {garage.cars.map((c) => {
+        <Batch size={2}>{garage.cars.map((c) => {
           const last = c.entries.slice().sort(recent)[0]
           return (
             <section className="card garage-car" key={c.id}>
@@ -362,7 +363,7 @@ export function GaragePage() {
             </section>
           )
         })}
-        <button className="new-car card" onClick={newCar}>
+        </Batch><button className="new-car card" onClick={newCar}>
           <CarFront size={44} />
           <h2>Добавить автомобиль</h2>
           <span>Начните вести свой бортжурнал</span>

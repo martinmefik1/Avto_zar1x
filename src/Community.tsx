@@ -1,3 +1,4 @@
+import {Batch} from './Desktop.tsx'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import {
   CarFront,
@@ -547,18 +548,18 @@ export function Community({feedOnly=false,newsOnly=false,channelOnly=false,start
   }
   function visit(slug:string){
     if(newsOnly){go('community');location.hash='#community/'+slug;return}
-    setTarget(slug);setSearch('');setQuery('');show('profile');void load(slug,undefined,'');window.scrollTo(0,0)
+    setTarget(slug);setSearch('');setQuery('');show('profile');void load(slug,undefined,'');document.querySelector('.az-app-layout>main')?.scrollTo(0,0);window.scrollTo(0,0)
   }
   function own(){
     if(mine)visit(mine);else if(user){if(loading){toast('Загружаем профиль…');return}show('edit')}else open({type:'auth'})
   }
   function switchTo(next:'feed'|'search'|'chat'){
-    seq.current++;show(next);setTarget(undefined);setError('');setQuery('');setSearch('');if(next==='chat')talk(undefined);if(next==='feed'||!mine)void load(undefined,undefined,'');window.scrollTo(0,0)
+    seq.current++;show(next);setTarget(undefined);setError('');setQuery('');setSearch('');if(next==='chat')talk(undefined);if(next==='feed'||!mine)void load(undefined,undefined,'');document.querySelector('.az-app-layout>main')?.scrollTo(0,0);window.scrollTo(0,0)
   }
   function write(){
     if(!setup())return
     if(newsOnly){show('post');return}
-    void run(async()=>{const q=await call<{count:number;tier:string}>('quota');if(q.count>=quota[q.tier as keyof typeof quota]){toast('Лимит публикаций исчерпан. Удаление постов не возвращает лимит.');return}show('post');window.scrollTo(0,0)})
+    void run(async()=>{const q=await call<{count:number;tier:string}>('quota');if(q.count>=quota[q.tier as keyof typeof quota]){toast('Лимит публикаций исчерпан. Удаление постов не возвращает лимит.');return}show('post');document.querySelector('.az-app-layout>main')?.scrollTo(0,0);window.scrollTo(0,0)})
   }
   if(!user&&!newsOnly)return <div className="stack blank join-hub"><UsersRound size={32} className="lime"/><h3>Сообщество AutoZar1x</h3><p>Общайтесь с водителями, ищите публикации и делитесь опытом.</p><button className="btn primary" onClick={()=>open({type:'auth'})}>Войти</button><button className="btn secondary" onClick={()=>open({type:'auth',register:true})}>Создать аккаунт</button></div>
   return <div className={"community stack az-community"+(channelOnly?" az-channel-feed":"")+(['post','edit','custom'].includes(mode)?" az-fullscreen-editor":"")}>
@@ -577,9 +578,10 @@ export function Community({feedOnly=false,newsOnly=false,channelOnly=false,start
       {!newsOnly&&<label className="az-feed-filter"><input type="checkbox" checked={followingOnly} onChange={e=>{const v=e.target.checked;setFollowingOnly(v);void load(undefined,undefined,search,false,v)}}/> Только мои подписки</label>}
       {!newsOnly&&<form className="line-form" onSubmit={e=>{e.preventDefault();setSearch(query);void load(undefined,undefined,query)}}><input placeholder="Название, текст, автор или номер" aria-label="Поиск постов" value={query} onChange={e=>setQuery(e.target.value)}/><button className="btn secondary" aria-label="Найти пост"><Search size={18}/></button></form>}</>}
       {mode==='profile'&&<><h3>{target===mine?'Мои публикации':'Публикации водителя'}</h3><form className="line-form" onSubmit={e=>{e.preventDefault();setSearch(query);void load(target,undefined,query)}}><input placeholder="Поиск в публикациях профиля" aria-label="Поиск в публикациях профиля" value={query} onChange={e=>setQuery(e.target.value)}/><button className="btn secondary" aria-label="Найти пост"><Search size={18}/></button></form></>}
-      {!loading&&(newsOnly||mode==='profile'&&!!profile)&&!!feed?.pinned?.length&&<div className="az-pinned-heading"><Pin size={18}/> Закреплено создателем</div>}
-      {!loading&&(newsOnly||mode==='profile'&&!!profile)&&feed?.pinned?.map(p=><PostCard key={'pin-'+p.id} post={p} mine={mine} visit={visit} setup={setup} reload={()=>void load(target,undefined,search,true)}/>)}
+      <Batch size={1} group={[target,mode,search,followingOnly].join(':')}>
+      {!loading&&(newsOnly||mode==='profile'&&!!profile)&&feed?.pinned?.map(p=><div key={'pin-'+p.id} className="az-pin-group"><div className="az-pinned-heading"><Pin size={18}/> Закреплено создателем</div><PostCard post={p} mine={mine} visit={visit} setup={setup} reload={()=>void load(target,undefined,search,true)}/></div>)}
       {!loading&&(!target||profile)&&feed?.posts.filter(p=>!feed.pinned?.some(x=>x.id===p.id)).map(p=><PostCard key={p.id} post={p} mine={mine} visit={visit} setup={setup} reload={()=>void load(target,undefined,search,true)}/>)}
+      </Batch>
       {(loading||!feed)&&!failure&&<p role="status">Загружаем…</p>}
       {!loading&&feed&&!feed.posts.length&&!feed.pinned?.length&&<div className="blank"><MessageCircle/><h3>{search?'Ничего не найдено':newsOnly?'Новостей пока нет':'Публикаций пока нет'}</h3><p>{target===mine?'Создайте свой первый пост.':newsOnly?'Здесь будут официальные новости AutoZar1x.':'Новые публикации появятся здесь.'}</p></div>}
       {more&&!loading&&<button className="btn secondary" onClick={()=>load(target,feed?.posts.at(-1)?.id)}>Показать ещё</button>}

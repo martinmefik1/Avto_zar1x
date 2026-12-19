@@ -1,3 +1,4 @@
+import {DesktopBar} from './Desktop.tsx'
 import { StaffAlerts } from './StaffAlerts.tsx'
 import { createRoot } from 'react-dom/client'
 import { Component, lazy, Suspense, useEffect, useRef, useState } from 'react'
@@ -802,7 +803,7 @@ function App() {
         </main>
       ) : <>
       <Header page={current} exitDemo={exitDemo} overlay={popup?.type} transient={msg} dismissTransient={()=>setMessage('')}/>
-      <div className={'az-app-layout'+(current==='staff'?' az-staff-layout':current!=='welcome'?' az-desktop-layout':'')}>
+      <div data-view={current} className={'az-app-layout'+(current==='staff'?' az-staff-layout':current!=='welcome'?' az-desktop-layout':'')}>
       {current!=='welcome'&&current!=='staff'&&<DesktopNav page={current} social={social}/>}
       <main
         className={social?'frame hub-page az-social-space'+(page==='channel'?' az-channel-page':''):hub.includes(current as Page) ? 'frame hub-page' : car ? 'frame' : 'frame start-page'}
@@ -861,6 +862,7 @@ function App() {
           )}
         </footer>}
       </main>
+      {current!=='staff'&&<DesktopBar key={current+car?.id+filter} page={current} social={!!social}/>}
       </div>
       {social&&<SocialNav page={page}/>}
 

@@ -196,7 +196,7 @@ export function Overview() {
       </section>
       <Metrics />
       <Tools />
-      <div className="lists">
+      <div className="az-overview-more"><div className="lists">
         <section className="card panel">
           <PanelTitle title="Ближайшее ТО" page="service" />
           {tasks.slice(0, 3).map((s) => (
@@ -220,7 +220,7 @@ export function Overview() {
           {!entries.length && <Empty icon={NotebookText}>Здесь появятся записи из журнала</Empty>}
         </section>
       </div>
-      <Assistant />
+      <Assistant /></div>
     </>
   )
 }
