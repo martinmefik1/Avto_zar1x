@@ -862,7 +862,7 @@ function App() {
           )}
         </footer>}
       </main>
-      {current!=='staff'&&<DesktopBar key={current+car?.id+filter} page={current} social={!!social}/>}
+      {current!=='staff'&&<DesktopBar key={'bar-'+current+car?.id+filter} page={current} social={!!social}/>}
       </div>
       {social&&<SocialNav page={page}/>}
 
