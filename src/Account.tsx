@@ -1,3 +1,4 @@
+import {RecoveryTimer} from './RecoveryTimer.tsx'
 import { Contacts } from './Support.tsx'
 import { BadgeCheck, CreatorMark,  ScanLine  } from './BrandIcons.tsx'
 import { SettingsRows, legal } from './Preferences.tsx'
@@ -906,17 +907,43 @@ export function SupportReset(){
   const nonce=useRef<{text:string;id:string}|null>(null)
   const chatRef=useRef<HTMLDivElement>(null)
   const [rating,setRating]=useState('')
-  useEffect(()=>{if(!request?.web)return;let live=true,running=false;const poll=async()=>{if(running||document.hidden)return;running=true;try{const c=await import('./cloud.ts');const next=await c.supportResetChat<typeof chat>(request.email,request.ticket,request.browser,'history');if(live){setChat(next);setChatError('');if(!next.code)setCheckedCode('')}}catch(e){if(live)setChatError(e instanceof Error?e.message:'Не удалось загрузить чат')}finally{running=false}};void poll();const t=setInterval(poll,3500);return()=>{live=false;clearInterval(t)}},[request])
+  const refreshChat=useRef(()=>{})
+  useEffect(()=>{
+    if(!request?.web)return
+    let live=true,running=false,reload=false
+    const poll=async()=>{
+      if(!live||document.hidden)return
+      if(running){reload=true;return}
+      running=true
+      try{
+        const c=await import('./cloud.ts')
+        const next=await c.supportResetChat<typeof chat>(request.email,request.ticket,request.browser,'history')
+        if(live&&!reload){setChat(next);setChatError('')}
+      }catch(e){if(live)setChatError(e instanceof Error?e.message:'Не удалось загрузить чат')}
+      finally{running=false;if(reload){reload=false;void poll()}}
+    }
+    refreshChat.current=poll
+    void poll()
+    document.addEventListener('visibilitychange',poll)
+    const timer=setInterval(()=>{if(!running)void poll()},3500)
+    return()=>{live=false;clearInterval(timer);document.removeEventListener('visibilitychange',poll);refreshChat.current=()=>{}}
+  },[request])
+  useEffect(()=>{
+    if(request?.web&&checkedCode&&checkedCode!==chat.code){
+      setCheckedCode('')
+      toast(chat.code?'Код обновлён. Используйте новый код в чате.':'Код больше не действует. Запросите новый у специалиста.')
+    }
+  },[request,checkedCode,chat.code,toast])
   useEffect(()=>{const el=chatRef.current;if(el&&el.scrollHeight-el.scrollTop-el.clientHeight<180)el.scrollTop=el.scrollHeight},[chat.rows])
   useEffect(()=>{
     if(!chat.validUntil||!chat.code)return
     const timer=setTimeout(()=>{setChat(old=>({...old,code:undefined}));setCheckedCode('')},Math.max(0,Date.parse(chat.validUntil)-Date.now()))
     return()=>clearTimeout(timer)
   },[chat.code,chat.validUntil])
-  const sendChat=async(r:SupportResetState,body:string)=>{if(!nonce.current||nonce.current.text!==body)nonce.current={text:body,id:crypto.randomUUID()};const c=await import('./cloud.ts');await c.supportResetChat(r.email,r.ticket,r.browser,'send',{text:body,nonce:nonce.current.id});nonce.current=null;setDraft('');setChat(await c.supportResetChat<typeof chat>(r.email,r.ticket,r.browser,'history'))}
+  const sendChat=async(r:SupportResetState,body:string)=>{if(!nonce.current||nonce.current.text!==body)nonce.current={text:body,id:crypto.randomUUID()};const c=await import('./cloud.ts');await c.supportResetChat(r.email,r.ticket,r.browser,'send',{text:body,nonce:nonce.current.id});nonce.current=null;setDraft('');refreshChat.current()}
 
   return <div className="stack support-reset">
-    <div className="support-feature"><h2>Восстановление доступа</h2><p>Выберите удобный способ восстановления. Кодовое слово и защищённый чат поддержки — независимые варианты.</p><small>Одноразовый код привязан к этому браузеру и адресу сайта.</small></div>
+    <div className="support-feature"><h2>Восстановление доступа</h2><p>Выберите удобный способ восстановления. Кодовое слово и защищённый чат поддержки — независимые варианты.</p><small>Оставьте эту вкладку открытой. Код появится в этом чате и будет действовать 5 минут.</small></div>
     <div className="auth-tabs az-reset-method"><button type="button" aria-pressed={method==='telegram'} disabled={busy} onClick={()=>{setMethod('telegram');setCheckedCode('')}}>Чат поддержки</button><button type="button" aria-pressed={method==='word'} disabled={busy} onClick={()=>{setMethod('word');setCheckedCode('')}}>Кодовое слово</button></div>
     {method==='word'?<form key="word" className="stack" onSubmit={e=>{e.preventDefault();const fd=new FormData(e.currentTarget),password=String(fd.get('password')),word=String(fd.get('word')||'').trim();if(password!==fd.get('repeat'))return toast('Пароли не совпадают.');void run(async()=>{
       const result=await (await import('./cloud.ts')).signIn(false,email.trim().toLowerCase(),password,garage,undefined,word)
@@ -944,7 +971,7 @@ export function SupportReset(){
       <Field title="Электронная почта"><input type="email" value={email} onChange={e=>setEmail(e.target.value)} required maxLength={240} autoComplete="email" placeholder="name@example.com"/></Field>
       <Field title="Опишите проблему"><textarea onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();if(!busy&&draft.trim())e.currentTarget.form?.requestSubmit()}}} value={draft} onChange={e=>setDraft(e.target.value)} maxLength={900} required placeholder="Что случилось с доступом?" rows={3}/></Field><button className="btn primary full" disabled={busy||!draft.trim()}><Send size={18}/> Создать обращение</button>
     </form>:<>
-      {request.web?<div className="az-recovery-chat"><div className="az-desk-thread-head"><div><strong>Официальная поддержка</strong><small>{chat.state==='accepted'?'Специалист на связи':chat.state==='closed'?'Завершено':chat.state==='rejected'?'Отклонено':'Ожидает специалиста'}</small></div><KeyRound size={22}/></div><div className="az-desk-messages" ref={chatRef} aria-live="polite">{chat.rows.length?chat.rows.map(m=><div key={m.id} className={'az-desk-message '+m.direction}><small>{m.direction==='customer'?'Вы':<span className="az-verified-line">Поддержка <BadgeCheck size={15}/></span>}</small><p>{m.body}</p><time>{new Date(m.created_at).toLocaleString('ru-RU')}</time></div>):<small>Опишите проблему, чтобы специалист получил обращение.</small>}</div>{chat.code&&!checkedCode&&<div ref={codeBox} className="az-web-reset-code" role="status"><strong>Поддержка выдала код · {chat.validUntil?'до '+new Date(chat.validUntil).toLocaleTimeString('ru-RU'):'на 5 минут'}</strong><code>{chat.code}</code><button type="button" className="btn primary" disabled={busy} onClick={()=>{const issued=chat.code;if(issued)void run(async()=>{await (await import('./cloud.ts')).supportResetCheck(request.email,request.ticket,request.browser,issued);setCheckedCode(issued);requestAnimationFrame(()=>document.querySelector('.az-new-pass')?.scrollIntoView({block:'center'}))})}}>Использовать код</button><button type="button" className="text-button" onClick={async()=>{try{await navigator.clipboard.writeText(chat.code||'');toast('Код скопирован')}catch{toast('Выделите код и скопируйте вручную')}}}>Копировать код</button></div>}{chatError&&<p role="alert" className="az-desk-error">{chatError}</p>}{!['closed','rejected'].includes(chat.state)&&<form className="az-web-compose" onSubmit={e=>{e.preventDefault();if(draft.trim())void run(()=>sendChat(request,draft.trim()))}}><textarea onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();if(!busy&&draft.trim())e.currentTarget.form?.requestSubmit()}}} aria-label="Сообщение поддержке" value={draft} rows={2} maxLength={1200} onChange={e=>setDraft(e.target.value)} placeholder="Напишите сообщение…" required/><div className="az-web-compose-actions"><small>{draft.length}/1200</small><button className="btn primary" disabled={busy||!draft.trim()}><Send size={17}/> Отправить</button></div></form>}{chat.state==='closed'&&!chat.rating&&<form className="az-web-compose" onSubmit={e=>{e.preventDefault();void run(async()=>{const c=await import('./cloud.ts');await c.supportResetChat(request.email,request.ticket,request.browser,'rate',{rating});setChat(old=>({...old,rating:Number(rating)}))})}}><label>Оцените поддержку цифрой от 1 до 5</label><div className="az-rating-input"><input inputMode="numeric" maxLength={1} value={rating} onChange={e=>setRating(e.target.value.replace(/[^1-5]/g,''))} placeholder="1–5"/><button className="btn primary" disabled={!rating||busy}>Отправить</button></div></form>}<button type="button" className="text-button" onClick={()=>{setEmail(request.email);setDraft('');setChat({rows:[],state:'new'});nonce.current=null;remember(null)}}>Создать новый запрос</button></div>:<div className="card stack az-reset-status"><b>Обращение на восстановление</b><small>Оператор задаст вопросы в Telegram. После проверки он отправит одноразовый код на 5 минут.</small><button type="button" className="btn secondary full" disabled={busy} onClick={()=>{setEmail(request.email);remember(null)}}>Создать новое обращение на восстановление</button><a className="btn secondary full" href={telegram} target="_blank" rel="noopener noreferrer">Открыть диалог в Telegram</a><small>Если в боте несколько обращений, выберите нужное в разделе «Мои обращения».</small></div>}
+      {request.web?<div className="az-recovery-chat"><div className="az-desk-thread-head"><div><strong>Официальная поддержка</strong><small>{chat.state==='accepted'?'Специалист на связи':chat.state==='closed'?'Завершено':chat.state==='rejected'?'Отклонено':'Ожидает специалиста'}</small></div><button type="button" className="text-button" disabled={busy} onClick={()=>refreshChat.current()}>Обновить</button></div><div className="az-desk-messages" ref={chatRef} aria-live="polite">{chat.rows.length?chat.rows.map(m=><div key={m.id} className={'az-desk-message '+m.direction}><small>{m.direction==='customer'?'Вы':<span className="az-verified-line">Поддержка <BadgeCheck size={15}/></span>}</small><p>{m.body}</p><time>{new Date(m.created_at).toLocaleString('ru-RU')}</time></div>):<small>Опишите проблему, чтобы специалист получил обращение.</small>}</div>{chat.code&&!checkedCode&&<div ref={codeBox} className="az-web-reset-code" role="region" aria-label="Код восстановления"><strong>Поддержка выдала код · {chat.validUntil?<RecoveryTimer until={chat.validUntil}/>:'на 5 минут'}</strong><code>{chat.code}</code><button type="button" className="btn primary" disabled={busy} onClick={()=>{const issued=chat.code;if(issued)void run(async()=>{await (await import('./cloud.ts')).supportResetCheck(request.email,request.ticket,request.browser,issued);setCheckedCode(issued);requestAnimationFrame(()=>document.querySelector('.az-new-pass')?.scrollIntoView({block:'center'}))})}}>Использовать код</button><button type="button" className="text-button" onClick={async()=>{try{await navigator.clipboard.writeText(chat.code||'');toast('Код скопирован')}catch{toast('Выделите код и скопируйте вручную')}}}>Копировать код</button></div>}{chatError&&<p role="alert" className="az-desk-error">{chatError}</p>}{!['closed','rejected'].includes(chat.state)&&<form className="az-web-compose" onSubmit={e=>{e.preventDefault();if(draft.trim())void run(()=>sendChat(request,draft.trim()))}}><textarea onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();if(!busy&&draft.trim())e.currentTarget.form?.requestSubmit()}}} aria-label="Сообщение поддержке" value={draft} rows={2} maxLength={1200} onChange={e=>setDraft(e.target.value)} placeholder="Напишите сообщение…" required/><div className="az-web-compose-actions"><small>{draft.length}/1200</small><button className="btn primary" disabled={busy||!draft.trim()}><Send size={17}/> Отправить</button></div></form>}{chat.state==='closed'&&!chat.rating&&<form className="az-web-compose" onSubmit={e=>{e.preventDefault();void run(async()=>{const c=await import('./cloud.ts');await c.supportResetChat(request.email,request.ticket,request.browser,'rate',{rating});setChat(old=>({...old,rating:Number(rating)}))})}}><label>Оцените поддержку цифрой от 1 до 5</label><div className="az-rating-input"><input inputMode="numeric" maxLength={1} value={rating} onChange={e=>setRating(e.target.value.replace(/[^1-5]/g,''))} placeholder="1–5"/><button className="btn primary" disabled={!rating||busy}>Отправить</button></div></form>}<button type="button" className="text-button" onClick={()=>{setEmail(request.email);setDraft('');setChat({rows:[],state:'new'});nonce.current=null;remember(null)}}>Создать новый запрос</button></div>:<div className="card stack az-reset-status"><b>Обращение на восстановление</b><small>Оператор задаст вопросы в Telegram. После проверки он отправит одноразовый код на 5 минут.</small><button type="button" className="btn secondary full" disabled={busy} onClick={()=>{setEmail(request.email);remember(null)}}>Создать новое обращение на восстановление</button><a className="btn secondary full" href={telegram} target="_blank" rel="noopener noreferrer">Открыть диалог в Telegram</a><small>Если в боте несколько обращений, выберите нужное в разделе «Мои обращения».</small></div>}
       {!checkedCode?<form className="stack" onSubmit={e=>{e.preventDefault();const fd=new FormData(e.currentTarget),code=String(fd.get('code')||'').toLowerCase().replace(/[-\s]/g,'');void run(async()=>{
         if(request.expires<=Date.now()){remember(null);toast('Запрос истёк. Создайте новый.');return}
         const cloud=await import('./cloud.ts')
@@ -977,4 +1004,30 @@ export function SupportReset(){
     <small>Никогда не сообщайте пароль, кодовое слово или резервный код даже поддержке. Старый пароль восстановить невозможно.</small>
     {!user&&<button className="text-button" onClick={()=>open({type:'auth'})}>Вернуться ко входу</button>}
   </div>
+}
+
+export function RecoveryLink({resume}:{resume:()=>void}){
+  const [state,show]=useState('')
+  const [dismissed,dismiss]=useState('')
+  useEffect(()=>{
+    let live=true,running=false
+    const check=async()=>{
+      if(document.hidden||running)return
+      const r=restoreSupportReset()
+      if(!r?.web||document.querySelector('.support-reset')){show('');return}
+      running=true
+      try{
+        const c=await import('./cloud.ts')
+        const data=await c.supportResetChat<{code?:string;state:string}>(r.email,r.ticket,r.browser,'history')
+        if(live&&restoreSupportReset()?.ticket===r.ticket&&!document.querySelector('.support-reset')){
+          show(data.code?'Код готов · Открыть чат':['accepted','pending'].includes(data.state)?'Вернуться в чат восстановления':'')
+        }
+      }catch{if(live)show('')}finally{running=false}
+    }
+    void check()
+    const timer=setInterval(check,8000)
+    document.addEventListener('visibilitychange',check)
+    return()=>{live=false;clearInterval(timer);document.removeEventListener('visibilitychange',check)}
+  },[])
+  return state&&state!==dismissed?<aside className="az-recovery-link"><button onClick={resume}><KeyRound size={17}/>{state}</button><button aria-label="Скрыть" onClick={()=>dismiss(state)}>×</button></aside>:null
 }

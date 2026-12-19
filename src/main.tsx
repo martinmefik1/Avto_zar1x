@@ -62,7 +62,7 @@ import './polish.css'
 import { BannerProvider, GlobalBanner } from './GlobalBanner.tsx'
 import { siteReleases } from './releases.ts'
 import { labelPlan, paidTier, TierIcon } from './Tier.tsx'
-import { activated } from './Account.tsx'
+import { activated,RecoveryLink } from './Account.tsx'
 
 const StaffMenu = lazy(() => import('./StaffMenu.tsx'))
 const Places = lazy(() => import('./Places.tsx'))
@@ -769,6 +769,7 @@ function App() {
       }}
     >
       <GlobalBanner />
+      {pagesBuild&&!popup&&!intro&&!user&&page!=='support'&&<RecoveryLink resume={()=>open({type:'support',category:'reset'})}/>} 
       {pagesBuild&&user?.id&&<StaffAlerts key={user.id} uid={user.id} open={ticket=>{if(user.id&&!lock.current){setIncoming({uid:user.id,ticket});go('staff')}}}/>} 
       <svg width="0" height="0" className="photo-defs" aria-hidden="true">
         <defs>
