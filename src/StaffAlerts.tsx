@@ -55,7 +55,7 @@ export function StaffAlerts({uid,open}:{uid:string;open:(id:string)=>void}){
        const key='az.offer.'+uid
        let seen=false
        try{seen=sessionStorage.getItem(key)===result.pending.assignment;sessionStorage.setItem(key,result.pending.assignment)}catch{}
-       if(!seen){notify(result.pending);if(ctx?.state==='running')ping(true);else waiting=true}
+       if(!seen&&!document.querySelector('.az-nda')){notify(result.pending);if(ctx?.state==='running')ping(true);else waiting=true}
      }else{notify(null);waiting=false}
      eligible=['helper','admin','manager','owner'].includes(result.role)
      if(!eligible){next=Date.now()+30000;return}
@@ -89,7 +89,7 @@ export function StaffAlerts({uid,open}:{uid:string;open:(id:string)=>void}){
   return()=>{stopped=true;clearInterval(timer);window.removeEventListener('click',activate);window.removeEventListener('keydown',activate);window.removeEventListener('az-role',refresh);document.removeEventListener('visibilitychange',check)}
  },[uid])
  useEffect(()=>{if(alert){const timer=setTimeout(()=>show(null),10500);return()=>clearTimeout(timer)}},[alert])
- if(offer)return createPortal(<aside className="az-incoming" role="status"><BellRing size={22}/><button onClick={()=>{notify(null);open('')}}><strong>Вас назначили в STAFF</strong><small>{titles[offer.role]} · Открыть соглашение →</small></button><button aria-label="Закрыть" onClick={()=>notify(null)}><X size={18}/></button></aside>,document.body)
+ if(offer)return createPortal(<aside className="az-incoming" role="status"><BellRing size={22}/><button onClick={()=>{notify(null);window.dispatchEvent(new Event('az-offer'));open('')}}><strong>Вас назначили в STAFF</strong><small>{titles[offer.role]} · Открыть соглашение →</small></button><button aria-label="Закрыть" onClick={()=>notify(null)}><X size={18}/></button></aside>,document.body)
  if(!alert)return null
  const {item,total}=alert
  return createPortal(<aside className="az-incoming" role="status"><BellRing size={22}/><button onClick={()=>{open(item.ticket);show(null)}}><strong>{total>1?'Новых обращений · '+total:'Новое обращение'}</strong><small>{item.kind==='reset'?'Сброс пароля':item.kind==='vag'?'Диагностика':'Поддержка'} · {item.case_code||item.case_no} · Открыть →</small></button><button aria-label="Закрыть уведомление" onClick={()=>show(null)}><X size={18}/></button></aside>,document.querySelector('dialog[open]')||document.body)

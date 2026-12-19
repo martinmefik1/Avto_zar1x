@@ -895,10 +895,11 @@ export function SupportReset(){
     ack.current=receipt
     void import('./cloud.ts').then(c=>c.supportResetChat(request.email,request.ticket,request.browser,'history',{nonce:receipt})).catch(()=>{ack.current=''})
    }
-   const observer=new IntersectionObserver(entries=>{if(entries[0]?.isIntersecting)send()},{threshold:.45})
+   let visible=false
+   const observer=new IntersectionObserver(entries=>{visible=(entries[0]?.intersectionRatio||0)>=.45;if(visible)send()},{threshold:[0,.45]})
    observer.observe(el)
    el.scrollIntoView({block:'center'})
-   const timer=setInterval(()=>{if(ack.current!==receipt&&el.getBoundingClientRect().top>0)send()},5000)
+   const timer=setInterval(()=>{if(visible)send()},3500)
    return()=>{observer.disconnect();clearInterval(timer)}
   },[chat.code,chat.receipt,method,checkedCode,request])
   const [chatError,setChatError]=useState('')
