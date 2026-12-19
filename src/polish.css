@@ -2197,3 +2197,16 @@ body .az-studio{position:fixed;inset:0;z-index:100000;box-sizing:border-box;heig
  #root .az-app-layout:has([data-panel="1"]) .full-support .az-support-sidebar>small{grid-row:2}
  #root .az-app-layout:has(.az-support-recovery) .az-screen-bar>button[aria-pressed]:nth-child(2){display:none}
 }
+
+@media screen and (min-width:1024px){
+ .az-app-layout.az-desktop-layout .lists.cost-layout{grid-template-columns:minmax(345px,1fr) minmax(0,1.26fr)}
+ .az-app-layout .cost-layout .donut{--diameter:clamp(124px,18vh,172px);margin:8px auto}
+ .az-app-layout .cost-layout .donut>div{inset:10px;gap:3px}
+ .az-app-layout .cost-layout .donut strong{font-size:clamp(15px,2vh,20px)}
+ .az-app-layout .cost-layout .donut small{font-size:11px}
+ .az-app-layout .cost-layout .breakdown{min-height:40px;padding:5px 0;gap:8px}
+ .az-app-layout .cost-layout .breakdown .tile{width:28px;height:28px}
+ .az-app-layout .cost-layout .panel-title{margin-bottom:5px}
+ .az-app-layout .cost-layout .row.entry{padding-block:8px;min-height:58px}
+ .az-app-layout .cost-layout .budget-card{margin-top:8px}
+}

@@ -43,17 +43,11 @@ import {
 } from './components.tsx'
 
 function FilteredList({ items }: { items: Entry[] }) {
-  const [size, setSize] = useState(25)
   return (
     <>
-      <Batch group={items[0]?.id+':'+items.length} size={3}>{items.slice(0, size).map((e) => (
+      <Batch mobileLimit={25} group={items[0]?.id+':'+items.length} size={3}>{items.map((e) => (
         <Row e={e} key={e.id} expanded />
       ))}</Batch>
-      {size < items.length && (
-        <button className="btn secondary full" onClick={() => setSize(size + 25)}>
-          Показать ещё
-        </button>
-      )}
       {!items.length && <Empty icon={NotebookText}>Записей не найдено</Empty>}
     </>
   )
@@ -191,7 +185,7 @@ export function Costs() {
               <small>{km > 0 ? fmt(sum / km, 2) + ' ₽/км' : 'Нет данных о пути'}</small>
             </div>
           </div>
-          {groups.map(({ kind, cost }) => (
+          <Batch size={4} group={String(period)}>{groups.map(({ kind, cost }) => (
             <button
               className={'row breakdown ' + (category === kind ? 'chosen' : '')}
               key={kind}
@@ -203,9 +197,9 @@ export function Costs() {
               <strong>{money(cost)}</strong>
               <ChevronRight size={16} />
             </button>
-          ))}
+          ))}</Batch>
           {!groups.length && <p className="hint">Добавьте первую запись с суммой расходов.</p>}
-          <BudgetCard />
+
         </section>
         <section className="card panel">
           <PanelTitle title={category ? categories[category as Kind] : 'Все расходы'}>
@@ -216,6 +210,7 @@ export function Costs() {
             )}
           </PanelTitle>
           <FilteredList items={rows} />
+          <BudgetCard />
         </section>
       </div>
     </>

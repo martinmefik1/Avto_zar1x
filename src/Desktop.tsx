@@ -7,11 +7,13 @@ function useScreen(){
  return width
 }
 
-export function Batch({children,size=4,group=''}:{children:ReactNode;size?:number;group?:string}){
+export function Batch({children,size=4,mobileLimit,group=''}:{children:ReactNode;size?:number;mobileLimit?:number;group?:string}){
  const width=useScreen()
  const [state,set]=useState({group,index:0})
- if(width<1024)return <>{children}</>
+ const [limit,extend]=useState(mobileLimit||0)
+ if(width<1024&&!mobileLimit)return <>{children}</>
  const items=Children.toArray(children)
+ if(width<1024)return <>{items.slice(0,limit)}{limit<items.length&&<button className="btn secondary full" onClick={()=>extend(limit+25)}>Показать ещё</button>}</>
  const last=Math.ceil(items.length/size)-1
  if(last<1)return <>{children}</>
  const index=state.group===group?Math.min(state.index,last):0
