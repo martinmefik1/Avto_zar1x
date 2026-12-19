@@ -2022,3 +2022,84 @@ html[data-motion=off] .az-verified,html[data-motion=off] .az-official,html[data-
  .az-rail button{font-size:12px;padding:7px;gap:6px}
 }
 @media print{.az-rail{display:none}.az-console{display:block}}
+
+@media screen{
+body:has(.az-studio){overflow:hidden}
+body .az-studio{position:fixed;inset:0;z-index:100000;box-sizing:border-box;height:100vh;height:100dvh;margin:0;padding:max(12px,env(safe-area-inset-top)) 18px max(14px,env(safe-area-inset-bottom));background:radial-gradient(ellipse at 2% 5%,#1f3330,transparent 48%),#0e1318;color:#f5faf7;gap:12px;display:flex;flex-direction:column;overflow:auto;overscroll-behavior:contain}
+.az-studio>.az-staff-head{flex:none;padding:0 2px 10px;gap:8px}
+.az-studio .az-staff-head h2{font-size:clamp(18px,2vw,25px);line-height:1.15;margin:0}
+.az-studio .az-staff-actions{margin:0}
+.az-studio .btn{min-height:36px;padding:8px 13px;font-size:13px;border-radius:12px}
+.az-studio .az-console{flex:1;min-height:0;grid-template-rows:minmax(0,1fr);align-items:stretch;gap:12px}
+.az-studio .az-rail{position:static;max-height:none;min-height:0;overflow:auto;padding:8px}
+.az-studio .az-rail nav button{min-height:clamp(29px,4.7dvh,44px);padding:4px 9px}
+.az-studio .az-rail nav small{padding:7px 9px 3px}
+.az-studio .az-rail nav>div{gap:1px}
+.az-studio .az-work{min-height:0;align-content:start;overflow:auto;gap:12px}
+.az-studio .az-staff-homecard,.az-studio .az-staff-metric{padding:13px}
+.az-studio .az-staff-welcome{padding:14px 20px}
+.az-studio .az-staff-welcome h2{font-size:23px;margin:4px 0}
+.az-studio .az-staff-homecard h3{font-size:16px;margin:0}
+.az-studio .az-staff-homecard p{font-size:13px;margin:6px 0 0}
+.az-studio.is-chat .az-work{grid-template-rows:minmax(0,1fr)}
+.az-studio .az-queue{display:grid;min-height:0;grid-template-columns:clamp(230px,23vw,360px) minmax(0,1fr);grid-template-rows:minmax(0,1fr);align-items:stretch;gap:12px}
+.az-studio .az-queue>.az-staff-card{position:relative;display:flex;flex-direction:column;min-height:0;gap:9px;padding:14px;background:#171f26;overflow:auto}
+.az-studio .az-queue h3{margin:0;font-size:16px;line-height:1.25}
+.az-studio .az-queue .az-staff-list,.az-studio .az-queue .az-staff-messages{height:auto;max-height:none;min-height:80px;flex:1;align-content:start;overscroll-behavior:contain}
+.az-studio .az-queue .az-staff-list{grid-template-columns:minmax(0,1fr)}
+.az-studio .az-queue .az-staff-case{padding:10px;overflow-wrap:anywhere}
+.az-studio .az-queue .az-staff-case small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.az-studio .az-staff-case[aria-pressed=true]{background:#bcff6210;border-color:#bdff6260;box-shadow:inset 3px 0 #caff75}
+.az-studio .az-queue .az-staff-messages{border-radius:16px;background:linear-gradient(145deg,#121a20,#101618);padding:12px}
+.az-studio .az-staff-message{flex:none;max-width:84%}
+.az-studio .az-staff-message p{margin:4px 0;font-size:14px}
+.az-desk-tools{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.az-desk-tools h3{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.az-desk-tools button{flex:none}
+.az-studio .az-back-list{display:none}
+.az-studio .az-queue .az-staff-quick{margin:0}
+.az-studio .az-queue .az-staff-quick>.stack{position:absolute;inset:9px 9px 145px;z-index:1;background:#19262b;padding:12px;border:1px solid #ffffff24;border-radius:16px;overflow:auto;box-shadow:0 12px 30px #0007}
+.az-studio .az-queue .az-staff-compose{grid-template-columns:minmax(0,1fr) auto;align-items:stretch}
+.az-studio .az-queue textarea{min-height:44px;height:54px;padding:9px;resize:none}
+.az-studio .az-queue:not(.has-details) .az-staff-case-tools{display:none}
+.az-studio .az-queue.has-details>article>:not(.az-desk-tools,.az-staff-case-tools,small){display:none}
+.az-studio .az-queue .az-staff-case-tools{overflow:auto;min-height:0;margin:0;padding:12px 2px;gap:10px}
+.az-status-line{color:#caff80;font-size:14px}
+.az-studio .az-float-text,.az-studio>.az-staff-error{position:fixed;z-index:5;top:max(18px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);margin:0;max-width:88vw}
+.az-float-text{color:#cdff88;pointer-events:none;text-shadow:0 2px 6px #000,0 1px 12px #000;font-weight:700;animation:az-done 2.1s ease both}
+@keyframes az-done{0%,100%{opacity:0;translate:0 5px}12%,80%{opacity:1;translate:0 0}}
+.az-studio>.az-staff-error{cursor:pointer;background:#47202b;padding:12px;border-radius:14px}
+.az-approval{color:#fafff9;width:min(410px,92vw);max-height:90dvh;margin:auto;padding:22px;border:1px solid #d5fdaa38;border-radius:24px;background:radial-gradient(ellipse at top left,#324637,transparent 75%),#151c21;box-shadow:0 25px 85px #0009}
+.az-approval::backdrop{background:#03080cb0;backdrop-filter:blur(8px)}
+.az-approval>div,.az-approval footer{display:flex;align-items:center;justify-content:space-between;gap:10px;color:#c7ff70}
+.az-approval>div button{background:#ffffff10;color:white;padding:8px;border-radius:12px}
+.az-approval h2{font-size:23px;margin:14px 0 8px}
+.az-approval p{color:#c6d2d1;line-height:1.5;margin:0 0 20px}
+.az-approval footer{justify-content:flex-end;flex-wrap:wrap}
+.az-web-reset-code code{overflow-wrap:anywhere;user-select:all;-webkit-user-select:all}
+@media(min-width:1051px) and (max-height:750px){
+ .az-studio .az-rail nav button{min-height:26px;font-size:12px}
+ .az-studio .az-rail nav small{padding:4px}
+ .az-studio .az-staff-welcome{display:none}
+ .az-studio .az-staff-library{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(max-width:1050px){
+ body .az-studio{padding-inline:9px;gap:7px}
+ .az-studio .az-console{grid-template-rows:auto minmax(0,1fr);gap:7px}
+ .az-studio .az-rail{display:flex;align-items:center;justify-content:space-between;padding:2px 6px;max-height:42dvh}
+ .az-studio .az-rail:has(.is-visible){display:block}
+ .az-studio .az-rail-switch{width:auto}
+ .az-studio .az-chime{margin:0;padding:0;border:0}
+ .az-studio .az-staff-role{display:none}
+ .az-studio .az-queue>.az-staff-card{padding:10px}
+}
+@media(max-width:700px){
+ .az-studio .az-queue{grid-template-columns:minmax(0,1fr)}
+ .az-studio .az-queue.has-ticket>aside,.az-studio .az-queue:not(.has-ticket)>article{display:none}
+ .az-studio .az-back-list{display:flex}
+ .az-studio .az-queue .btn{font-size:12px;padding:7px}
+ .az-studio .az-desk-tools h3{font-size:13px}
+ .az-studio .az-rail button{font-size:11px;padding:5px}
+ .az-studio .az-staff-head h2{font-size:16px}
+}
+}
