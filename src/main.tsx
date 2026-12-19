@@ -1,3 +1,4 @@
+import { StaffAlerts } from './StaffAlerts.tsx'
 import { createRoot } from 'react-dom/client'
 import { Component, lazy, Suspense, useEffect, useRef, useState } from 'react'
 import {
@@ -310,6 +311,7 @@ function BlockedScreen({until,reason}:{until:string;reason:string}) {
   </div>
 }
 function App() {
+  const [incoming,setIncoming]=useState<{uid:string;ticket:string}|null>(null)
   const [intro, setIntro] = useState<'first' | 'replay' | null>(() => (firstWatch() ? 'first' : null))
   const [day, setDay] = useState(localDate)
   const [session, setSession] = useState<Snapshot | null>(null)
@@ -766,6 +768,7 @@ function App() {
       }}
     >
       <GlobalBanner />
+      {pagesBuild&&user&&<StaffAlerts key={user.id} uid={user.id} open={ticket=>{if(!lock.current){setIncoming({uid:user.id,ticket});go('staff')}}}/>} 
       <svg width="0" height="0" className="photo-defs" aria-hidden="true">
         <defs>
           <filter
@@ -812,7 +815,7 @@ function App() {
               <h1>{page === 'feed' ? 'Лента публикаций' : pages[page]}</h1>
             </div>
             <Suspense fallback={<p role="status">Открываем раздел…</p>}>
-              {page==='staff'?<StaffMenu/>:page === 'places' ? (
+              {page==='staff'?<StaffMenu incoming={incoming?.uid===user?.id?incoming?.ticket:undefined} consumed={()=>setIncoming(null)}/>:page === 'places' ? (
                 <Places />
               ) : page === 'useful' ? (
                 <Useful />
