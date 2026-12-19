@@ -2244,3 +2244,36 @@ body .az-studio{background:radial-gradient(ellipse at 0 20%,#2d4d47,transparent 
 .az-recovery-link button{display:flex;gap:8px;align-items:center;padding:12px 14px;color:#d3ffad;background:transparent;border:none;font-weight:700}
 .az-recovery-link button+button{font-size:20px;border-left:1px solid #ffffff30}
 .az-studio .az-delivery{color:#bef7d9;font-weight:700}.az-studio .az-delivery time{color:#d3ff94}
+
+body .az-staff.az-studio{
+ background:radial-gradient(ellipse at 8% 3%,#3a887977,transparent 45%),radial-gradient(ellipse at 92% 88%,#536fa688,transparent 52%),repeating-linear-gradient(118deg,transparent 0 68px,#a6e3ff0a 69px 70px),linear-gradient(130deg,#203f4a,#243656 78%,#2b4561)!important;
+}
+body .az-studio>header.az-staff-head{position:relative;top:auto;isolation:isolate;background:linear-gradient(112deg,#36665f,#2d505fff 49%,#354d72)!important;border:1px solid #cde9ff38;border-radius:18px;box-shadow:inset 0 1px #ffffff12;padding:9px 16px;min-height:0;height:auto;z-index:2}
+.az-studio>.az-staff-head::before{content:'';position:absolute;inset:0;pointer-events:none;border-radius:inherit;background:repeating-linear-gradient(120deg,transparent 0 13px,#b7ffe417 14px 24px);mask-image:linear-gradient(90deg,transparent 20%,black 47%,transparent 70%);z-index:-1}
+body .az-studio .az-rail,body .az-studio .az-rail nav>div{background:linear-gradient(145deg,#305163eb,#2a425de8);border-color:#c2eeff38}
+body .az-studio .az-rail nav>div{background:transparent}
+body .az-studio :is(input:not([type=checkbox]):not([type=radio]),select,textarea){background:#304a63!important;color:#f6fbff;border:1px solid #abd7ff50;border-radius:12px}
+body .az-studio :is(input,textarea)::placeholder{color:#c0d0df}
+body .az-studio :is(.btn.secondary:not(.az-exit),.az-staff-tabs button:not([aria-pressed=true]),.az-staff-case:not([aria-pressed=true]),.az-staff-role){background:#3a5870!important;border-color:#bcdeff50;color:#eef9ff}
+body .az-studio .az-staff-role{color:#d6ff9a}
+body .az-studio .az-work .az-staff-card{background:linear-gradient(130deg,#30495de8,#273c55ed)}
+body .az-studio .az-staff-head .az-staff-actions{align-items:center;justify-content:flex-end;flex-wrap:wrap}
+.az-studio dialog.az-film{position:fixed;inset:0;margin:auto;width:min(620px,94vw);max-height:92dvh;overflow:auto;padding:clamp(16px,3vw,28px);border-radius:24px;color:#f5faff;background:radial-gradient(ellipse at 0 0,#387368,transparent 54%),#253e56;border:1px solid #d8fffe50;box-shadow:0 24px 100px #0b233866;white-space:normal;text-align:left}
+.az-film::backdrop{background:#19304799;backdrop-filter:blur(10px)}
+.az-film-top,.az-film-track{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.az-film-top button:not(.btn){color:#effaff;background:#d3f4ff10;border:1px solid #ffffff26;border-radius:12px;padding:10px;font-size:13px}
+.az-film-top button:disabled{opacity:.45}
+.az-film-track{margin:18px 0}.az-film-track i{flex:1;height:4px;background:#ffffff24;border-radius:8px}.az-film-track i[data-lit=true]{background:#caff87}
+.az-scene{animation:az-film-in .45s ease-out}.az-scene>small{color:#cdff9f}.az-studio .az-staff-head .az-scene h2{font-size:clamp(21px,4vw,30px);margin:8px 0 18px}
+.az-scene p{font-size:15px;line-height:1.55;color:#eef6ff;margin:16px 0;overflow-wrap:anywhere}.az-scene>p{min-height:98px}
+.az-stage{display:grid;grid-template-columns:32% 1fr;gap:10px;background:#203a51;padding:12px;border-radius:20px}
+.az-stage>div{min-width:0;background:#35536c;border-radius:14px;padding:14px;overflow-wrap:anywhere;font-size:14px}
+.az-stage>div:first-child{color:#caff8b;display:flex;align-items:flex-start;flex-direction:column;gap:9px;background:linear-gradient(150deg,#437567,#2c515d)}
+.az-stage strong{position:relative;background:#c4fd8b;color:#1e4239;display:inline-block;padding:10px 14px;border-radius:12px;animation:az-click 5s infinite}
+.az-stage svg[viewBox="0 0 24 26"]{position:absolute;right:-6px;bottom:-9px;animation:az-pointer 5s infinite}
+.az-film:has(.az-film-top button[data-paused=true]) *{animation-play-state:paused}
+@keyframes az-film-in{from{opacity:0;transform:translateY(9px)}}
+@keyframes az-pointer{0%,10%{opacity:0;transform:translate(-65px,-45px)}25%{opacity:1}56%,82%{transform:translate(-10px,-6px);opacity:1}100%{opacity:0}}
+@keyframes az-click{0%,56%,69%,100%{transform:scale(1)}61%{transform:scale(.95);background:#8ff8cd}}
+@media(max-width:650px){body .az-studio>header.az-staff-head{padding:8px 10px;flex-wrap:wrap}.az-studio .az-staff-head .az-staff-actions{gap:5px}.az-stage{grid-template-columns:1fr}.az-stage>div:first-child{flex-direction:row;align-items:center;padding:8px}.az-film-top{font-size:13px}.az-studio .az-staff-head .btn{font-size:12px;padding:7px 10px}}
+@media(prefers-reduced-motion:reduce){.az-film *{animation:none!important}}
