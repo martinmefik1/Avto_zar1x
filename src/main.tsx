@@ -768,7 +768,7 @@ function App() {
       }}
     >
       <GlobalBanner />
-      {pagesBuild&&user&&<StaffAlerts key={user.id} uid={user.id} open={ticket=>{if(!lock.current){setIncoming({uid:user.id,ticket});go('staff')}}}/>} 
+      {pagesBuild&&user?.id&&<StaffAlerts key={user.id} uid={user.id} open={ticket=>{if(user.id&&!lock.current){setIncoming({uid:user.id,ticket});go('staff')}}}/>} 
       <svg width="0" height="0" className="photo-defs" aria-hidden="true">
         <defs>
           <filter
